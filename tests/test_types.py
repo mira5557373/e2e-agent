@@ -1,7 +1,18 @@
 from dataclasses import asdict
 
-from e2e_agent.enums import ErrorKind
-from e2e_agent.types import ToolResult
+from e2e_agent.enums import ErrorKind, FailureKind
+from e2e_agent.types import (
+    SCHEMA_VERSION,
+    BudgetUsage,
+    ClassifiedFailure,
+    DraftSpec,
+    FailureSummary,
+    FlowSpec,
+    JobSpec,
+    RunArtifacts,
+    RunReport,
+    ToolResult,
+)
 
 
 def test_tool_result_ok():
@@ -85,3 +96,103 @@ def test_runner_config_defaults():
     assert rc.workers == 1
     assert rc.headed is False
     assert rc.base_branch is None
+
+
+def test_flow_spec_construction():
+    fs = FlowSpec(
+        id="checkout-guest-single",
+        title="Guest checkout — single item",
+        start_url="https://example.com/checkout",
+        role=None,
+        priority="p0",
+        prerequisites=["cart has 1 item"],
+        required_data={"items": 1},
+        required_fixtures=["seed:product:hat"],
+        must_assert=["order confirmation page reached"],
+        related_routes=["/checkout", "/cart"],
+        related_files=["app/checkout/page.tsx"],
+        estimated_tokens=8000,
+        tags=["p0", "checkout"],
+    )
+    assert fs.version == SCHEMA_VERSION
+    assert fs.human_hints == []
+
+
+def test_draft_spec_construction():
+    ds = DraftSpec(
+        path="tests/checkout/guest-single.spec.ts",
+        content="import { test } from '@playwright/test';",
+        imports=["@playwright/test"],
+        fixtures_used=["seedCart"],
+        page_object_deps=[],
+        selectors_used={"checkout_button": "getByRole('button', { name: /check out/i })"},
+        assertion_plan=["URL contains /confirmation"],
+    )
+    assert ds.version == SCHEMA_VERSION
+
+
+def test_classified_failure_construction():
+    cf = ClassifiedFailure(
+        kind=FailureKind.SELECTOR_NOT_FOUND,
+        confidence=0.85,
+        rationale="locator did not match any element",
+        suggested_fix="selector_swap",
+    )
+    assert cf.kind == FailureKind.SELECTOR_NOT_FOUND
+
+
+def test_run_report_status_literal():
+    rr = RunReport(
+        flow_id="x",
+        test_id="abc123",
+        status="green",
+        iterations=2,
+        flake_runs_passed=3,
+        duration_ms=4000,
+        playwright_version="1.50.0",
+        final_path="tests/x.spec.ts",
+        failure=None,
+        artifacts=RunArtifacts(
+            trace_zip_url=None, video_url=None, html_report_url=None,
+            screenshots=[], har_url=None, raw_logs_url=None,
+        ),
+        cost=BudgetUsage(
+            tokens={"explorer": 1000, "author": 2000, "debugger": 3000},
+            usd={"explorer": 0.01, "author": 0.02, "debugger": 0.03},
+            wall_seconds=120.5,
+            iterations=2,
+        ),
+        diff_vs_prior_green=None,
+    )
+    assert rr.status == "green"
+
+
+def test_job_spec_defaults():
+    js = JobSpec(
+        job_id="job_01HXY...",
+        mode="run",
+        prompt="test the checkout flow",
+        scope=[],
+        target_paths=[],
+    )
+    assert js.force_rerun is False
+
+
+def test_failure_summary_top_n():
+    fs = FailureSummary(
+        classes=[
+            ClassifiedFailure(kind=FailureKind.SELECTOR_NOT_FOUND, confidence=0.7,
+                              rationale="x", suggested_fix="selector_swap"),
+            ClassifiedFailure(kind=FailureKind.TIMING, confidence=0.2,
+                              rationale="y", suggested_fix="add_wait"),
+        ],
+        excerpt="Locator missing",
+        suggested_owner="test",
+        screenshot_url=None,
+        trace_url=None,
+        console_log_url=None,
+        network_log_url=None,
+        raw_report_url="s3://...",
+    )
+    assert len(fs.classes) == 2
+    assert fs.classes[0].confidence > fs.classes[1].confidence
