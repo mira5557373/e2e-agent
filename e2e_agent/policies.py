@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from e2e_agent.exceptions import PathPolicyViolation
@@ -56,3 +56,39 @@ class PathPolicy:
                     f"path {path!s} escapes project root via traversal or symlink"
                 ) from e
         return resolved
+
+
+@dataclass
+class NetworkPolicy:
+    """Constrains network egress and destructive HTTP semantics (spec §6.2)."""
+
+    base_url: str
+    allow_domains: list[str]
+    deny_domains: list[str]
+    block_external_by_default: bool = True
+    dry_run_destructive: bool = False
+    destructive_methods: tuple[str, ...] = ("POST", "PUT", "PATCH", "DELETE")
+    destructive_path_allowlist: list[str] = field(default_factory=list)
+
+    def is_destructive(self, method: str, path: str) -> bool:
+        """True if (method, path) should be stubbed under dry_run_destructive."""
+        if not self.dry_run_destructive:
+            return False
+        if method.upper() not in self.destructive_methods:
+            return False
+        return path not in self.destructive_path_allowlist
+
+    def is_domain_allowed(self, domain: str) -> bool:
+        """Deny rules win; then wildcard matches; then default behavior."""
+        if any(self._matches(domain, d) for d in self.deny_domains):
+            return False
+        if any(self._matches(domain, d) for d in self.allow_domains):
+            return True
+        return not self.block_external_by_default
+
+    @staticmethod
+    def _matches(domain: str, pattern: str) -> bool:
+        if pattern.startswith("*."):
+            suffix = pattern[1:]   # ".example.com"
+            return domain.endswith(suffix) or domain == suffix.lstrip(".")
+        return domain == pattern

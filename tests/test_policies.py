@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from e2e_agent.exceptions import PathPolicyViolation
-from e2e_agent.policies import PathPolicy
+from e2e_agent.policies import NetworkPolicy, PathPolicy
 
 
 @pytest.fixture
@@ -62,3 +62,47 @@ def test_symlink_escape_rejected(policy: PathPolicy, tmp_path: Path) -> None:
         pytest.skip("symlinks not supported on this platform / permissions")
     with pytest.raises(PathPolicyViolation):
         policy.assert_writable(link / "evil.spec.ts")
+
+
+def test_network_policy_defaults() -> None:
+    np = NetworkPolicy(base_url="https://app.example.com", allow_domains=[], deny_domains=[])
+    assert np.block_external_by_default is True
+    assert np.dry_run_destructive is False
+    assert np.destructive_methods == ("POST", "PUT", "PATCH", "DELETE")
+    assert np.destructive_path_allowlist == []
+
+
+def test_is_destructive_get_is_not() -> None:
+    np = NetworkPolicy(base_url="https://x", allow_domains=[], deny_domains=[],
+                       dry_run_destructive=True)
+    assert np.is_destructive("GET", "/anything") is False
+
+
+def test_is_destructive_post_is_yes_unless_allowlisted() -> None:
+    np = NetworkPolicy(
+        base_url="https://x", allow_domains=[], deny_domains=[],
+        dry_run_destructive=True,
+        destructive_path_allowlist=["/api/safe-stub"],
+    )
+    assert np.is_destructive("POST", "/api/orders") is True
+    assert np.is_destructive("POST", "/api/safe-stub") is False
+
+
+def test_is_destructive_off_when_flag_disabled() -> None:
+    np = NetworkPolicy(base_url="https://x", allow_domains=[], deny_domains=[],
+                       dry_run_destructive=False)
+    assert np.is_destructive("DELETE", "/api/users/1") is False
+
+
+def test_is_domain_allowed_subdomain_wildcard() -> None:
+    np = NetworkPolicy(
+        base_url="https://app.example.com",
+        allow_domains=["*.example.com", "cdn.partner.io"],
+        deny_domains=["payments.example.com"],
+    )
+    assert np.is_domain_allowed("app.example.com") is True
+    assert np.is_domain_allowed("staging.example.com") is True
+    assert np.is_domain_allowed("cdn.partner.io") is True
+    assert np.is_domain_allowed("evil.io") is False
+    # Deny wins over wildcard
+    assert np.is_domain_allowed("payments.example.com") is False
