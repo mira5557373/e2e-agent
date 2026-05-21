@@ -1,0 +1,17 @@
+"""Custom exception hierarchy for e2e_agent."""
+
+
+class E2eAgentError(Exception):
+    """Base for all package-specific exceptions."""
+
+
+class PathPolicyViolation(E2eAgentError):
+    """Raised when a file operation tries to escape the path policy scope."""
+
+
+class ConfigError(E2eAgentError):
+    """Raised when loading or validating ProjectConfig fails."""
+
+
+class RedactionError(E2eAgentError):
+    """Raised when a redaction pattern is malformed."""
