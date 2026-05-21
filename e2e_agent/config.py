@@ -6,8 +6,10 @@ needs validation; internal contracts use plain dataclasses (see types.py).
 
 from __future__ import annotations
 
-from typing import Literal
+from pathlib import Path
+from typing import Any, Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from e2e_agent.enums import SelectorStrategy
@@ -84,3 +86,49 @@ class ProjectConfig(_Strict):
             return super().model_validate(data, **kw)
         except ValidationError as e:
             raise ConfigError(str(e)) from e
+
+
+def default_config_dict() -> dict[str, Any]:
+    """Return a dict equivalent to a brand-new, viewport-only P1 default config.
+
+    Used by `e2e-agent init` (later milestone) to scaffold .e2e-agent/config.yaml.
+    """
+    return {
+        "version": 1,
+        "project_root": ".",
+        "test_dir": "tests",
+        "base_url": "http://localhost:3000",
+        "viewports": [
+            {"name": "desktop", "width": 1280, "height": 800},
+            {"name": "mobile", "width": 375, "height": 812, "is_mobile": True},
+        ],
+        "selector_strategy": "role_text_then_testid",
+        "visual_regression": False,
+        "a11y": False,
+        "budgets": {},
+        "auth_roles": [],
+        "credentials_env": ".env.e2e",
+        "network_policy": {
+            "base_url": "http://localhost:3000",
+            "allow_domains": [],
+            "deny_domains": [],
+        },
+        "runner": {},
+    }
+
+
+def load_config(path: Path) -> ProjectConfig:
+    """Load and validate a ProjectConfig from a YAML file. Raises ConfigError on any failure."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError as e:
+        raise ConfigError(f"config not found: {path}") from e
+    except OSError as e:
+        raise ConfigError(f"could not read config {path}: {e}") from e
+    try:
+        data = yaml.safe_load(raw)
+    except yaml.YAMLError as e:
+        raise ConfigError(f"malformed YAML in {path}: {e}") from e
+    if not isinstance(data, dict):
+        raise ConfigError(f"config file {path} must contain a YAML mapping at the root")
+    return ProjectConfig.model_validate(data)
