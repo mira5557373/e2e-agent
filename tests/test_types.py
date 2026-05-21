@@ -49,8 +49,11 @@ def test_tool_result_warnings_default_isolated():
 
 def test_tool_result_serializable():
     r: ToolResult[int] = ToolResult(
-        ok=False, error="x", error_kind=ErrorKind.FORBIDDEN,
-        warnings=["w1"], metadata={"k": "v"},
+        ok=False,
+        error="x",
+        error_kind=ErrorKind.FORBIDDEN,
+        warnings=["w1"],
+        metadata={"k": "v"},
     )
     d = asdict(r)
     assert d["error_kind"] == ErrorKind.FORBIDDEN  # asdict preserves enum
@@ -74,7 +77,7 @@ def test_budget_config_defaults_match_spec_p1():
     assert bc.tokens_per_job == 500_000
     assert bc.wall_time_min == 30
     assert bc.iterations_per_flow == 8
-    assert bc.concurrency == 3            # default for the type; P1 forces 1 at job dispatch
+    assert bc.concurrency == 3  # default for the type; P1 forces 1 at job dispatch
     assert bc.flake_runs == 3
     assert bc.per_spec_exec_timeout_s == 300
     assert bc.pricing_overrides == {}
@@ -153,8 +156,12 @@ def test_run_report_status_literal():
         final_path="tests/x.spec.ts",
         failure=None,
         artifacts=RunArtifacts(
-            trace_zip_url=None, video_url=None, html_report_url=None,
-            screenshots=[], har_url=None, raw_logs_url=None,
+            trace_zip_url=None,
+            video_url=None,
+            html_report_url=None,
+            screenshots=[],
+            har_url=None,
+            raw_logs_url=None,
         ),
         cost=BudgetUsage(
             tokens={"explorer": 1000, "author": 2000, "debugger": 3000},
@@ -181,10 +188,15 @@ def test_job_spec_defaults():
 def test_failure_summary_top_n():
     fs = FailureSummary(
         classes=[
-            ClassifiedFailure(kind=FailureKind.SELECTOR_NOT_FOUND, confidence=0.7,
-                              rationale="x", suggested_fix="selector_swap"),
-            ClassifiedFailure(kind=FailureKind.TIMING, confidence=0.2,
-                              rationale="y", suggested_fix="add_wait"),
+            ClassifiedFailure(
+                kind=FailureKind.SELECTOR_NOT_FOUND,
+                confidence=0.7,
+                rationale="x",
+                suggested_fix="selector_swap",
+            ),
+            ClassifiedFailure(
+                kind=FailureKind.TIMING, confidence=0.2, rationale="y", suggested_fix="add_wait"
+            ),
         ],
         excerpt="Locator missing",
         suggested_owner="test",

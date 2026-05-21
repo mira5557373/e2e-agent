@@ -8,11 +8,22 @@ def test_failure_kind_has_sixteen_members():
 
 def test_failure_kind_contains_expected_values():
     expected = {
-        "selector_not_found", "selector_ambiguous", "selector_obsolete",
-        "route_not_found", "network_failure", "network_timeout",
-        "auth_invalid", "permission_denied", "timing", "timeout",
-        "assertion_mismatch", "compile_error", "browser_crash",
-        "infinite_loop", "app_error", "unknown",
+        "selector_not_found",
+        "selector_ambiguous",
+        "selector_obsolete",
+        "route_not_found",
+        "network_failure",
+        "network_timeout",
+        "auth_invalid",
+        "permission_denied",
+        "timing",
+        "timeout",
+        "assertion_mismatch",
+        "compile_error",
+        "browser_crash",
+        "infinite_loop",
+        "app_error",
+        "unknown",
     }
     assert {k.value for k in FailureKind} == expected
 

@@ -21,7 +21,7 @@ def test_new_event_ids_are_sortable_by_time() -> None:
     a = new_event_id()
     time.sleep(0.002)
     b = new_event_id()
-    assert a < b   # ULIDs sort lexicographically by time prefix
+    assert a < b  # ULIDs sort lexicographically by time prefix
 
 
 def test_event_base_envelope_fields() -> None:
@@ -56,8 +56,14 @@ def test_job_started_payload() -> None:
 
 def test_job_completed_carries_summary() -> None:
     ev = JobCompleted(
-        event_id="x", seq=2, parent_event_id=None, job_id="job_1",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="info",
+        event_id="x",
+        seq=2,
+        parent_event_id=None,
+        job_id="job_1",
+        flow_id=None,
+        subagent="coordinator",
+        timestamp=0.0,
+        level="info",
         status="success",
         result_count=3,
         total_usd=0.42,
@@ -68,8 +74,14 @@ def test_job_completed_carries_summary() -> None:
 
 def test_job_failed_has_reason() -> None:
     ev = JobFailed(
-        event_id="x", seq=3, parent_event_id=None, job_id="job_1",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="error",
+        event_id="x",
+        seq=3,
+        parent_event_id=None,
+        job_id="job_1",
+        flow_id=None,
+        subagent="coordinator",
+        timestamp=0.0,
+        level="error",
         reason="indexer_unrecoverable",
         error="couldn't parse routes",
     )
@@ -92,10 +104,10 @@ def test_bus_emits_event_with_job_id() -> None:
     bus.subscribe(captured.append)
     bus.emit(
         JobStarted(
-            event_id="placeholder",   # will be replaced by emit()
-            seq=0,                    # will be replaced
+            event_id="placeholder",  # will be replaced by emit()
+            seq=0,  # will be replaced
             parent_event_id=None,
-            job_id="placeholder",     # will be replaced
+            job_id="placeholder",  # will be replaced
             flow_id=None,
             subagent="coordinator",
             timestamp=0.0,
@@ -112,15 +124,33 @@ def test_bus_unsubscribe() -> None:
     bus = EventBus(job_id="job_1")
     seen: list = []
     sub = bus.subscribe(seen.append)
-    bus.emit(JobStarted(
-        event_id="x", seq=0, parent_event_id=None, job_id="x",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="info", mode="run",
-    ))
+    bus.emit(
+        JobStarted(
+            event_id="x",
+            seq=0,
+            parent_event_id=None,
+            job_id="x",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            mode="run",
+        )
+    )
     bus.unsubscribe(sub)
-    bus.emit(JobStarted(
-        event_id="x", seq=0, parent_event_id=None, job_id="x",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="info", mode="run",
-    ))
+    bus.emit(
+        JobStarted(
+            event_id="x",
+            seq=0,
+            parent_event_id=None,
+            job_id="x",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            mode="run",
+        )
+    )
     assert len(seen) == 1
 
 
@@ -129,10 +159,19 @@ def test_bus_subscriber_exception_does_not_break_others() -> None:
     bus.subscribe(lambda _ev: (_ for _ in ()).throw(RuntimeError("boom")))
     seen: list = []
     bus.subscribe(seen.append)
-    bus.emit(JobStarted(
-        event_id="x", seq=0, parent_event_id=None, job_id="x",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="info", mode="run",
-    ))
+    bus.emit(
+        JobStarted(
+            event_id="x",
+            seq=0,
+            parent_event_id=None,
+            job_id="x",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            mode="run",
+        )
+    )
     assert len(seen) == 1
 
 
@@ -140,12 +179,20 @@ def test_bus_redacts_events_before_delivery() -> None:
     bus = EventBus(job_id="job_x", redactor=Redactor(RedactionPolicy()))
     seen: list = []
     bus.subscribe(seen.append)
-    bus.emit(JobFailed(
-        event_id="x", seq=0, parent_event_id=None, job_id="x",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="error",
-        reason="auth_invalid",
-        error="header was Authorization: Bearer abc",   # NB: this won't trigger
-    ))
+    bus.emit(
+        JobFailed(
+            event_id="x",
+            seq=0,
+            parent_event_id=None,
+            job_id="x",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="error",
+            reason="auth_invalid",
+            error="header was Authorization: Bearer abc",  # NB: this won't trigger
+        )
+    )
     # The string-level redactor only fires for `extra_patterns`; the integration test here
     # just confirms the bus exercises the redactor without crashing and preserves seq.
     assert seen[0].seq == 1

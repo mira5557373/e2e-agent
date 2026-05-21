@@ -113,9 +113,7 @@ class ClassifiedFailure:
     kind: FailureKind
     confidence: float
     rationale: str
-    suggested_fix: Literal[
-        "selector_swap", "add_wait", "refresh_auth", "none", "escalate_human"
-    ]
+    suggested_fix: Literal["selector_swap", "add_wait", "refresh_auth", "none", "escalate_human"]
 
 
 @dataclass

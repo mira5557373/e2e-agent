@@ -73,14 +73,17 @@ def test_network_policy_defaults() -> None:
 
 
 def test_is_destructive_get_is_not() -> None:
-    np = NetworkPolicy(base_url="https://x", allow_domains=[], deny_domains=[],
-                       dry_run_destructive=True)
+    np = NetworkPolicy(
+        base_url="https://x", allow_domains=[], deny_domains=[], dry_run_destructive=True
+    )
     assert np.is_destructive("GET", "/anything") is False
 
 
 def test_is_destructive_post_is_yes_unless_allowlisted() -> None:
     np = NetworkPolicy(
-        base_url="https://x", allow_domains=[], deny_domains=[],
+        base_url="https://x",
+        allow_domains=[],
+        deny_domains=[],
         dry_run_destructive=True,
         destructive_path_allowlist=["/api/safe-stub"],
     )
@@ -89,8 +92,9 @@ def test_is_destructive_post_is_yes_unless_allowlisted() -> None:
 
 
 def test_is_destructive_off_when_flag_disabled() -> None:
-    np = NetworkPolicy(base_url="https://x", allow_domains=[], deny_domains=[],
-                       dry_run_destructive=False)
+    np = NetworkPolicy(
+        base_url="https://x", allow_domains=[], deny_domains=[], dry_run_destructive=False
+    )
     assert np.is_destructive("DELETE", "/api/users/1") is False
 
 

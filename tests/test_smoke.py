@@ -19,16 +19,34 @@ def test_default_config_loads_and_bus_round_trips(tmp_path: Path) -> None:
     bus.subscribe(captured.append)
 
     # 3. Emit start + completion
-    bus.emit(JobStarted(
-        event_id="", seq=0, parent_event_id=None, job_id="",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="info",
-        mode="run",
-    ))
-    bus.emit(JobCompleted(
-        event_id="", seq=0, parent_event_id=None, job_id="",
-        flow_id=None, subagent="coordinator", timestamp=0.0, level="info",
-        status="success", result_count=0, total_usd=0.0,
-    ))
+    bus.emit(
+        JobStarted(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            mode="run",
+        )
+    )
+    bus.emit(
+        JobCompleted(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            status="success",
+            result_count=0,
+            total_usd=0.0,
+        )
+    )
 
     # 4. Verify ordering, ids, and that the bus injected the job_id
     assert len(captured) == 2

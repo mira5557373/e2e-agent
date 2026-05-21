@@ -90,7 +90,7 @@ class NetworkPolicy:
     @staticmethod
     def _matches(domain: str, pattern: str) -> bool:
         if pattern.startswith("*."):
-            suffix = pattern[1:]   # ".example.com"
+            suffix = pattern[1:]  # ".example.com"
             return domain.endswith(suffix) or domain == suffix.lstrip(".")
         return domain == pattern
 
@@ -102,9 +102,7 @@ class RedactionPolicy:
     redact_form_fills: bool = True
     redact_env_vars: bool = True
     redact_headers: list[str] = field(
-        default_factory=lambda: [
-            "authorization", "cookie", "x-api-key", "x-auth-token"
-        ]
+        default_factory=lambda: ["authorization", "cookie", "x-api-key", "x-auth-token"]
     )
     extra_patterns: list[str] = field(default_factory=list)
 

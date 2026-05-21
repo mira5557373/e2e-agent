@@ -92,32 +92,36 @@ class EventBus:
         self._broadcast(delivered)
         return delivered
 
-    def emit_raw(self, level: Literal["debug", "info", "warn", "error"],
-                 subagent: Literal["coordinator", "explorer", "author", "debugger"] | None,
-                 _payload: dict[str, Any]) -> Event:
+    def emit_raw(
+        self,
+        level: Literal["debug", "info", "warn", "error"],
+        subagent: Literal["coordinator", "explorer", "author", "debugger"] | None,
+        _payload: dict[str, Any],
+    ) -> Event:
         """Lightweight emitter used in tests — produces a bare Event."""
-        return self.emit(Event(
-            event_id="",
-            seq=0,
-            parent_event_id=None,
-            job_id="",
-            flow_id=None,
-            subagent=subagent,
-            timestamp=0.0,
-            level=level,
-        ))
+        return self.emit(
+            Event(
+                event_id="",
+                seq=0,
+                parent_event_id=None,
+                job_id="",
+                flow_id=None,
+                subagent=subagent,
+                timestamp=0.0,
+                level=level,
+            )
+        )
 
     def _maybe_redact(self, event: Event) -> Event:
         if self._redactor is None:
             return event
         # Convert dataclass fields to a dict, redact, and rebuild a shallow copy.
         from dataclasses import fields, replace
+
         payload = {f.name: getattr(event, f.name) for f in fields(event)}
         redacted_payload = self._redactor.redact(payload)
         assert isinstance(redacted_payload, dict)
-        return replace(event, **{
-            k: v for k, v in redacted_payload.items() if k in payload
-        })
+        return replace(event, **{k: v for k, v in redacted_payload.items() if k in payload})
 
     def _broadcast(self, event: Event) -> None:
         for sid, handler in list(self._subscribers.items()):

@@ -54,7 +54,9 @@ class NetworkPolicyModel(_Strict):
     deny_domains: list[str] = Field(default_factory=list)
     block_external_by_default: bool = True
     dry_run_destructive: bool = False
-    destructive_methods: list[str] = Field(default_factory=lambda: ["POST", "PUT", "PATCH", "DELETE"])
+    destructive_methods: list[str] = Field(
+        default_factory=lambda: ["POST", "PUT", "PATCH", "DELETE"]
+    )
     destructive_path_allowlist: list[str] = Field(default_factory=list)
 
 
