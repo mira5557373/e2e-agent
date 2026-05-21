@@ -27,3 +27,21 @@ class Event:
     level: Literal["debug", "info", "warn", "error"]
     schema_version: int = 1
     event_version: int = 1
+
+
+@dataclass
+class JobStarted(Event):
+    mode: Literal["run", "repair", "explore"] = "run"
+
+
+@dataclass
+class JobCompleted(Event):
+    status: Literal["success", "partial"] = "success"
+    result_count: int = 0
+    total_usd: float = 0.0
+
+
+@dataclass
+class JobFailed(Event):
+    reason: str = ""
+    error: str = ""
