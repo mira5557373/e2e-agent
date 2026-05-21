@@ -2,6 +2,7 @@ import time
 
 from e2e_agent.events import (
     Event,
+    EventBus,
     JobCompleted,
     JobFailed,
     JobStarted,
@@ -72,3 +73,63 @@ def test_job_failed_has_reason() -> None:
         error="couldn't parse routes",
     )
     assert ev.reason == "indexer_unrecoverable"
+
+
+def test_bus_assigns_monotonic_seq() -> None:
+    bus = EventBus(job_id="job_1")
+    received: list[int] = []
+    bus.subscribe(lambda ev: received.append(ev.seq))
+    bus.emit_raw(level="info", subagent="coordinator", _payload={})
+    bus.emit_raw(level="info", subagent="coordinator", _payload={})
+    bus.emit_raw(level="info", subagent="coordinator", _payload={})
+    assert received == [1, 2, 3]
+
+
+def test_bus_emits_event_with_job_id() -> None:
+    bus = EventBus(job_id="job_xyz")
+    captured: list = []
+    bus.subscribe(captured.append)
+    bus.emit(
+        JobStarted(
+            event_id="placeholder",   # will be replaced by emit()
+            seq=0,                    # will be replaced
+            parent_event_id=None,
+            job_id="placeholder",     # will be replaced
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            mode="run",
+        )
+    )
+    assert captured[0].job_id == "job_xyz"
+    assert captured[0].seq == 1
+    assert len(captured[0].event_id) == 26
+
+
+def test_bus_unsubscribe() -> None:
+    bus = EventBus(job_id="job_1")
+    seen: list = []
+    sub = bus.subscribe(seen.append)
+    bus.emit(JobStarted(
+        event_id="x", seq=0, parent_event_id=None, job_id="x",
+        flow_id=None, subagent="coordinator", timestamp=0.0, level="info", mode="run",
+    ))
+    bus.unsubscribe(sub)
+    bus.emit(JobStarted(
+        event_id="x", seq=0, parent_event_id=None, job_id="x",
+        flow_id=None, subagent="coordinator", timestamp=0.0, level="info", mode="run",
+    ))
+    assert len(seen) == 1
+
+
+def test_bus_subscriber_exception_does_not_break_others() -> None:
+    bus = EventBus(job_id="job_1")
+    bus.subscribe(lambda _ev: (_ for _ in ()).throw(RuntimeError("boom")))
+    seen: list = []
+    bus.subscribe(seen.append)
+    bus.emit(JobStarted(
+        event_id="x", seq=0, parent_event_id=None, job_id="x",
+        flow_id=None, subagent="coordinator", timestamp=0.0, level="info", mode="run",
+    ))
+    assert len(seen) == 1

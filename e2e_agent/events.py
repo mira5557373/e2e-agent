@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import itertools
+import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from ulid import ULID
+
+from e2e_agent.policies import Redactor
 
 
 def new_event_id() -> str:
@@ -45,3 +51,77 @@ class JobCompleted(Event):
 class JobFailed(Event):
     reason: str = ""
     error: str = ""
+
+
+logger = logging.getLogger(__name__)
+
+
+SubscriberId = int
+
+
+class EventBus:
+    """In-process pub/sub for events with monotonic per-job seq and optional redaction.
+
+    Spec §7.3: redaction middleware is applied BEFORE any subscriber sees an event.
+    """
+
+    def __init__(self, job_id: str, redactor: Redactor | None = None) -> None:
+        self.job_id = job_id
+        self._redactor = redactor
+        self._seq = itertools.count(1)
+        self._subscribers: dict[SubscriberId, Callable[[Event], None]] = {}
+        self._next_sub_id = itertools.count(1)
+
+    def subscribe(self, handler: Callable[[Event], None]) -> SubscriberId:
+        sid = next(self._next_sub_id)
+        self._subscribers[sid] = handler
+        return sid
+
+    def unsubscribe(self, sid: SubscriberId) -> None:
+        self._subscribers.pop(sid, None)
+
+    def emit(self, event: Event) -> Event:
+        """Emit an event, stamping it with this bus's job_id, next seq, and a fresh ULID."""
+        event.job_id = self.job_id
+        event.seq = next(self._seq)
+        if not event.event_id or len(event.event_id) != 26:
+            event.event_id = new_event_id()
+        if not event.timestamp:
+            event.timestamp = time.time()
+        delivered = self._maybe_redact(event)
+        self._broadcast(delivered)
+        return delivered
+
+    def emit_raw(self, level: Literal["debug", "info", "warn", "error"],
+                 subagent: Literal["coordinator", "explorer", "author", "debugger"] | None,
+                 _payload: dict[str, Any]) -> Event:
+        """Lightweight emitter used in tests — produces a bare Event."""
+        return self.emit(Event(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent=subagent,
+            timestamp=0.0,
+            level=level,
+        ))
+
+    def _maybe_redact(self, event: Event) -> Event:
+        if self._redactor is None:
+            return event
+        # Convert dataclass fields to a dict, redact, and rebuild a shallow copy.
+        from dataclasses import fields, replace
+        payload = {f.name: getattr(event, f.name) for f in fields(event)}
+        redacted_payload = self._redactor.redact(payload)
+        assert isinstance(redacted_payload, dict)
+        return replace(event, **{
+            k: v for k, v in redacted_payload.items() if k in payload
+        })
+
+    def _broadcast(self, event: Event) -> None:
+        for sid, handler in list(self._subscribers.items()):
+            try:
+                handler(event)
+            except Exception:
+                logger.exception("subscriber %s raised; continuing", sid)
