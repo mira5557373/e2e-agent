@@ -138,6 +138,7 @@ async def call_tool(
 
 
 async def _invoke(handler: Callable[..., Any], ctx: Any, **kwargs: Any) -> Any:
+    # Sync handlers run on the event loop thread; wrap with run_in_executor when real I/O tools land.
     if inspect.iscoroutinefunction(handler):
         return await handler(ctx, **kwargs)
     return handler(ctx, **kwargs)
