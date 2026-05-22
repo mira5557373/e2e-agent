@@ -49,3 +49,29 @@ class ToolRegistry:
 
     def list_all(self) -> list[ToolDef]:
         return list(self._tools.values())
+
+
+def tool_def(
+    name: str,
+    group: ToolGroup,
+    *,
+    version: int = 1,
+    timeout_s: float = 5.0,
+    description: str = "",
+    read_only: bool = False,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Decorator that attaches ToolDef metadata to a function."""
+
+    def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+        fn._tool_def = ToolDef(  # type: ignore[attr-defined]
+            name=name,
+            group=group,
+            handler=fn,
+            version=version,
+            timeout_s=timeout_s,
+            description=description,
+            read_only=read_only,
+        )
+        return fn
+
+    return decorator

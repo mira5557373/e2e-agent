@@ -3,7 +3,7 @@
 import pytest
 
 from e2e_agent.enums import ToolGroup
-from e2e_agent.tools.registry import ToolDef, ToolRegistry
+from e2e_agent.tools.registry import ToolDef, ToolRegistry, tool_def
 
 
 def _noop(ctx, **kwargs):
@@ -107,3 +107,45 @@ def test_registry_same_name_different_groups():
     assert reg.get("source.read") is t1
     assert reg.get("fs.read") is t2
     assert len(reg.list_all()) == 2
+
+
+# --- tool_def decorator tests ---
+
+
+def test_tool_def_decorator_attaches_metadata():
+    @tool_def(name="navigate", group=ToolGroup.BROWSER, timeout_s=30.0)
+    def navigate(ctx, url: str):
+        return url
+
+    assert hasattr(navigate, "_tool_def")
+    td = navigate._tool_def
+    assert td.name == "navigate"
+    assert td.group == ToolGroup.BROWSER
+    assert td.timeout_s == 30.0
+    assert td.handler is navigate
+
+
+def test_tool_def_decorator_preserves_callable():
+    @tool_def(name="read", group=ToolGroup.FS, read_only=True)
+    def read_file(ctx, path: str):
+        return f"contents of {path}"
+
+    assert read_file(None, path="/tmp/x") == "contents of /tmp/x"
+
+
+def test_tool_def_decorator_all_params():
+    @tool_def(
+        name="snapshot",
+        group=ToolGroup.BROWSER,
+        version=2,
+        timeout_s=30.0,
+        description="Condensed a11y tree",
+        read_only=True,
+    )
+    def snapshot(ctx):
+        return {}
+
+    td = snapshot._tool_def
+    assert td.version == 2
+    assert td.description == "Condensed a11y tree"
+    assert td.read_only is True
