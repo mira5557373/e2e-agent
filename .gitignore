@@ -18,3 +18,10 @@ htmlcov/
 .e2e-agent/secrets/
 .e2e-agent/jobs/
 .env.e2e
+
+# superpower-workflow runtime files
+.claude/workflow-state.json
+.claude/.workflow-phase.json
+.claude/.gap-report.json
+.claude/.workflow.lock
+.claude/workflow-*.log
