@@ -197,3 +197,66 @@ def test_bus_redacts_events_before_delivery() -> None:
     # just confirms the bus exercises the redactor without crashing and preserves seq.
     assert seen[0].seq == 1
     assert seen[0].reason == "auth_invalid"
+
+
+def test_bus_maybe_redact_preserves_subclass_fields() -> None:
+    # _maybe_redact reconstructs the event via dataclasses.replace.
+    # Confirm subclass-specific fields (status, result_count, total_usd, mode, reason, error)
+    # survive the dict -> redact -> replace round trip intact when no redaction matches.
+    bus = EventBus(job_id="job_r", redactor=Redactor(RedactionPolicy()))
+    seen: list = []
+    bus.subscribe(seen.append)
+    bus.emit(
+        JobStarted(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            mode="repair",
+        )
+    )
+    bus.emit(
+        JobCompleted(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            status="partial",
+            result_count=7,
+            total_usd=1.25,
+        )
+    )
+    bus.emit(
+        JobFailed(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="error",
+            reason="indexer_unrecoverable",
+            error="parser blew up",
+        )
+    )
+
+    assert isinstance(seen[0], JobStarted)
+    assert seen[0].mode == "repair"
+
+    assert isinstance(seen[1], JobCompleted)
+    assert seen[1].status == "partial"
+    assert seen[1].result_count == 7
+    assert seen[1].total_usd == 1.25
+
+    assert isinstance(seen[2], JobFailed)
+    assert seen[2].reason == "indexer_unrecoverable"
+    assert seen[2].error == "parser blew up"
