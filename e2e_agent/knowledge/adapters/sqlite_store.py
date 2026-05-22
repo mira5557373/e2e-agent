@@ -177,6 +177,14 @@ class SqliteStore:
         self._conn.commit()
         return len(keys_to_delete)
 
+    def expire_before(self, kind: EntryKind, cutoff_timestamp: float) -> int:
+        cursor = self._conn.execute(
+            "DELETE FROM knowledge_entries WHERE kind = ? AND last_accessed_at < ?",
+            (kind.value, cutoff_timestamp),
+        )
+        self._conn.commit()
+        return cursor.rowcount
+
     def close(self) -> None:
         self._conn.close()
 

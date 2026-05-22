@@ -7,6 +7,7 @@ import pytest
 from e2e_agent.enums import EntryKind
 from e2e_agent.exceptions import OptimisticLockError
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
+from e2e_agent.knowledge.store import StoreBackend
 from e2e_agent.types import KnowledgeEntry
 
 
@@ -15,6 +16,10 @@ def store(tmp_path: Path):
     s = SqliteStore(tmp_path / "test.sqlite")
     yield s
     s.close()
+
+
+def test_sqlite_store_satisfies_protocol(store: SqliteStore):
+    assert isinstance(store, StoreBackend)
 
 
 def test_init_creates_database_file(tmp_path: Path):
@@ -229,3 +234,61 @@ def test_evict_lru_returns_count(store: SqliteStore):
     evicted = store.evict_lru(target_bytes=0)
     assert evicted == 5
     assert store.total_size_bytes() == 0
+
+
+def test_expire_before_removes_old_entries(store: SqliteStore):
+    import time
+
+    old_entry = KnowledgeEntry(
+        kind=EntryKind.FLAKY_NOTES,
+        key="old_note",
+        sha="s1",
+        payload={"note": "flaky"},
+    )
+    store.put(old_entry)
+
+    # Backdate last_accessed_at to simulate a stale entry
+    store._conn.execute(
+        "UPDATE knowledge_entries SET last_accessed_at = ? WHERE key = ?",
+        (time.time() - 200 * 86400, "old_note"),
+    )
+    store._conn.commit()
+
+    fresh_entry = KnowledgeEntry(
+        kind=EntryKind.FLAKY_NOTES,
+        key="fresh_note",
+        sha="s2",
+        payload={"note": "recent"},
+    )
+    store.put(fresh_entry)
+
+    cutoff = time.time() - 90 * 86400
+    expired = store.expire_before(EntryKind.FLAKY_NOTES, cutoff)
+    assert expired == 1
+    assert store.get(EntryKind.FLAKY_NOTES, "old_note") is None
+    assert store.get(EntryKind.FLAKY_NOTES, "fresh_note") is not None
+
+
+def test_expire_before_only_affects_specified_kind(store: SqliteStore):
+    import time
+
+    store.put(KnowledgeEntry(kind=EntryKind.FLAKY_NOTES, key="fn1", sha="s1", payload={}))
+    store.put(KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="sm1", sha="s2", payload={}))
+
+    # Backdate both
+    store._conn.execute(
+        "UPDATE knowledge_entries SET last_accessed_at = ?",
+        (time.time() - 200 * 86400,),
+    )
+    store._conn.commit()
+
+    cutoff = time.time() - 90 * 86400
+    expired = store.expire_before(EntryKind.FLAKY_NOTES, cutoff)
+    assert expired == 1
+    assert store.get(EntryKind.SELECTOR_MAP, "sm1") is not None
+
+
+def test_expire_before_returns_zero_when_nothing_expired(store: SqliteStore):
+    store.put(KnowledgeEntry(kind=EntryKind.FLAKY_NOTES, key="fn1", sha="s1", payload={}))
+    cutoff = 0.0  # everything is newer than epoch
+    assert store.expire_before(EntryKind.FLAKY_NOTES, cutoff) == 0
