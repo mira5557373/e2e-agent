@@ -1,0 +1,107 @@
+"""SQLite-backed storage adapter for KnowledgeStore (spec section 4.5)."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from pathlib import Path
+
+from e2e_agent.enums import EntryKind
+from e2e_agent.types import KnowledgeEntry
+
+_COLUMNS = (
+    "kind, key, sha, payload, version_counter, schema_version, "
+    "created_at, updated_at, last_accessed_at, size_bytes"
+)
+
+
+class SqliteStore:
+    """SQLite adapter implementing the StoreBackend protocol."""
+
+    def __init__(self, db_path: Path) -> None:
+        self._conn = sqlite3.connect(str(db_path))
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA busy_timeout=5000")
+        self._ensure_table()
+
+    def _ensure_table(self) -> None:
+        self._conn.execute(
+            """CREATE TABLE IF NOT EXISTS knowledge_entries (
+                kind TEXT NOT NULL,
+                key TEXT NOT NULL,
+                sha TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                version_counter INTEGER NOT NULL DEFAULT 1,
+                schema_version INTEGER NOT NULL DEFAULT 1,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL,
+                last_accessed_at REAL NOT NULL,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (kind, key)
+            )"""
+        )
+        self._conn.commit()
+
+    def get(self, kind: EntryKind, key: str) -> KnowledgeEntry | None:
+        now = time.time()
+        cursor = self._conn.execute(
+            f"UPDATE knowledge_entries SET last_accessed_at = ? "
+            f"WHERE kind = ? AND key = ? "
+            f"RETURNING {_COLUMNS}",
+            (now, kind.value, key),
+        )
+        row = cursor.fetchone()
+        self._conn.commit()
+        if row is None:
+            return None
+        return self._row_to_entry(row)
+
+    def put(self, entry: KnowledgeEntry, expected_version: int | None = None) -> KnowledgeEntry:
+        now = time.time()
+        payload_json = json.dumps(entry.payload, separators=(",", ":"))
+        size = len(payload_json.encode("utf-8"))
+
+        cursor = self._conn.execute(
+            f"INSERT INTO knowledge_entries ({_COLUMNS}) "
+            f"VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?) "
+            f"ON CONFLICT(kind, key) DO UPDATE SET "
+            f"sha = excluded.sha, payload = excluded.payload, "
+            f"version_counter = knowledge_entries.version_counter + 1, "
+            f"schema_version = excluded.schema_version, "
+            f"updated_at = excluded.updated_at, "
+            f"last_accessed_at = excluded.last_accessed_at, "
+            f"size_bytes = excluded.size_bytes "
+            f"RETURNING {_COLUMNS}",
+            (
+                entry.kind.value,
+                entry.key,
+                entry.sha,
+                payload_json,
+                entry.schema_version,
+                now,
+                now,
+                now,
+                size,
+            ),
+        )
+        row = cursor.fetchone()
+        self._conn.commit()
+        return self._row_to_entry(row)
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def _row_to_entry(self, row: tuple) -> KnowledgeEntry:
+        return KnowledgeEntry(
+            kind=EntryKind(row[0]),
+            key=row[1],
+            sha=row[2],
+            payload=json.loads(row[3]),
+            version_counter=row[4],
+            schema_version=row[5],
+            created_at=row[6],
+            updated_at=row[7],
+            last_accessed_at=row[8],
+            size_bytes=row[9],
+        )

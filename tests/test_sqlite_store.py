@@ -1,0 +1,112 @@
+"""Tests for the SqliteStore knowledge-store adapter."""
+
+from pathlib import Path
+
+import pytest
+
+from e2e_agent.enums import EntryKind
+from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
+from e2e_agent.types import KnowledgeEntry
+
+
+@pytest.fixture
+def store(tmp_path: Path):
+    s = SqliteStore(tmp_path / "test.sqlite")
+    yield s
+    s.close()
+
+
+def test_init_creates_database_file(tmp_path: Path):
+    db_path = tmp_path / "knowledge.sqlite"
+    s = SqliteStore(db_path)
+    assert db_path.exists()
+    s.close()
+
+
+def test_get_returns_none_for_missing(store: SqliteStore):
+    assert store.get(EntryKind.SELECTOR_MAP, "nonexistent") is None
+
+
+def test_put_and_get_roundtrip(store: SqliteStore):
+    entry = KnowledgeEntry(
+        kind=EntryKind.SELECTOR_MAP,
+        key="/login#email",
+        sha="abc123",
+        payload={"locator": "getByRole('textbox')"},
+    )
+    stored = store.put(entry)
+    assert stored.version_counter == 1
+    assert stored.size_bytes > 0
+
+    retrieved = store.get(EntryKind.SELECTOR_MAP, "/login#email")
+    assert retrieved is not None
+    assert retrieved.kind == EntryKind.SELECTOR_MAP
+    assert retrieved.key == "/login#email"
+    assert retrieved.sha == "abc123"
+    assert retrieved.payload == {"locator": "getByRole('textbox')"}
+    assert retrieved.version_counter == 1
+
+
+def test_put_upsert_increments_version(store: SqliteStore):
+    entry = KnowledgeEntry(
+        kind=EntryKind.SELECTOR_MAP,
+        key="k1",
+        sha="sha_v1",
+        payload={"v": 1},
+    )
+    first = store.put(entry)
+    assert first.version_counter == 1
+
+    entry_v2 = KnowledgeEntry(
+        kind=EntryKind.SELECTOR_MAP,
+        key="k1",
+        sha="sha_v2",
+        payload={"v": 2},
+    )
+    second = store.put(entry_v2)
+    assert second.version_counter == 2
+    assert second.sha == "sha_v2"
+    assert second.payload == {"v": 2}
+
+    retrieved = store.get(EntryKind.SELECTOR_MAP, "k1")
+    assert retrieved is not None
+    assert retrieved.version_counter == 2
+
+
+def test_put_upsert_preserves_created_at(store: SqliteStore):
+    entry = KnowledgeEntry(
+        kind=EntryKind.CODE_SUMMARY,
+        key="src/app.tsx",
+        sha="s1",
+        payload={"summary": "app root"},
+    )
+    first = store.put(entry)
+    created = first.created_at
+
+    updated = KnowledgeEntry(
+        kind=EntryKind.CODE_SUMMARY,
+        key="src/app.tsx",
+        sha="s2",
+        payload={"summary": "updated"},
+    )
+    second = store.put(updated)
+    assert second.created_at == pytest.approx(created, abs=0.01)
+    assert second.updated_at >= first.updated_at
+
+
+def test_get_updates_last_accessed_at(store: SqliteStore):
+    import time
+
+    entry = KnowledgeEntry(
+        kind=EntryKind.ROUTES_INDEX,
+        key="/api",
+        sha="s1",
+        payload={"route": "/api"},
+    )
+    stored = store.put(entry)
+    first_access = stored.last_accessed_at
+
+    time.sleep(0.02)
+    retrieved = store.get(EntryKind.ROUTES_INDEX, "/api")
+    assert retrieved is not None
+    assert retrieved.last_accessed_at > first_access
