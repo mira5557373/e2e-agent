@@ -154,6 +154,29 @@ class SqliteStore:
         ).fetchone()
         return row[0]
 
+    def evict_lru(self, target_bytes: int) -> int:
+        current = self.total_size_bytes()
+        if current <= target_bytes:
+            return 0
+        to_free = current - target_bytes
+        rows = self._conn.execute(
+            "SELECT kind, key, size_bytes FROM knowledge_entries ORDER BY last_accessed_at ASC"
+        ).fetchall()
+        freed = 0
+        keys_to_delete: list[tuple[str, str]] = []
+        for kind_val, key, size in rows:
+            if freed >= to_free:
+                break
+            keys_to_delete.append((kind_val, key))
+            freed += size
+        for kind_val, key in keys_to_delete:
+            self._conn.execute(
+                "DELETE FROM knowledge_entries WHERE kind = ? AND key = ?",
+                (kind_val, key),
+            )
+        self._conn.commit()
+        return len(keys_to_delete)
+
     def close(self) -> None:
         self._conn.close()
 

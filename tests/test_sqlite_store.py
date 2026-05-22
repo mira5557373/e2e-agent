@@ -187,3 +187,45 @@ def test_total_size_bytes(store: SqliteStore):
 
 def test_total_size_bytes_empty(store: SqliteStore):
     assert store.total_size_bytes() == 0
+
+
+def test_evict_lru_removes_oldest_accessed(store: SqliteStore):
+    import time
+
+    store.put(
+        KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="old", sha="s1", payload={"x": "a" * 100})
+    )
+    time.sleep(0.02)
+    store.put(
+        KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="new", sha="s2", payload={"x": "b" * 100})
+    )
+
+    # Touch "new" to ensure it's most recently accessed
+    store.get(EntryKind.SELECTOR_MAP, "new")
+
+    # Evict to a budget that only fits one entry
+    single_size = store.get(EntryKind.SELECTOR_MAP, "new").size_bytes
+    evicted = store.evict_lru(target_bytes=single_size)
+    assert evicted == 1
+
+    # "old" should be gone (least recently accessed), "new" should remain
+    assert store.get(EntryKind.SELECTOR_MAP, "old") is None
+    assert store.get(EntryKind.SELECTOR_MAP, "new") is not None
+
+
+def test_evict_lru_noop_when_under_budget(store: SqliteStore):
+    store.put(KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s1", payload={}))
+    evicted = store.evict_lru(target_bytes=1_000_000)
+    assert evicted == 0
+
+
+def test_evict_lru_returns_count(store: SqliteStore):
+    for i in range(5):
+        store.put(
+            KnowledgeEntry(
+                kind=EntryKind.SELECTOR_MAP, key=f"k{i}", sha=f"s{i}", payload={"d": "x" * 50}
+            )
+        )
+    evicted = store.evict_lru(target_bytes=0)
+    assert evicted == 5
+    assert store.total_size_bytes() == 0
