@@ -44,6 +44,6 @@ def run_checks(project_root: Path) -> list[CheckResult]:
         except json.JSONDecodeError:
             results.append(CheckResult(False, "workflow.json is not valid JSON"))
     else:
-        results.append(CheckResult(False, "workflow.json not found — run `sw init`"))
+        results.append(CheckResult(False, "workflow.json not found - run `sw init`"))
 
     return results

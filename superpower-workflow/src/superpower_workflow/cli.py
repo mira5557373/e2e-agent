@@ -14,7 +14,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("init", help="Create .claude/workflow.json")
     sub.add_parser("doctor", help="Pre-flight health checks")
-    sub.add_parser("decompose", help="Spec → milestone breakdown")
+    sub.add_parser("decompose", help="Spec to milestone breakdown")
     sub.add_parser("estimate", help="Cost and duration estimate")
     sub.add_parser("status", help="Show progress")
     sub.add_parser("resume", help="Resume from failure point")
