@@ -25,3 +25,5 @@ htmlcov/
 .claude/.gap-report.json
 .claude/.workflow.lock
 .claude/workflow-*.log
+.claude/settings.json
+.claude/settings.local.json
