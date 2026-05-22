@@ -1,0 +1,3 @@
+[submodule "superpower-workflow"]
+	path = superpower-workflow
+	url = https://github.com/mira5557373/superpower-workflow.git
