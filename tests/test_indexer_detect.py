@@ -78,3 +78,39 @@ def test_detect_merges_deps_and_devdeps(tmp_path: Path):
     fp = detect_framework(tmp_path)
     assert "next" in fp.dependencies
     assert "typescript" in fp.dependencies
+
+
+def test_nextjs_app_router_detection(tmp_path: Path):
+    _write_pkg(tmp_path, {"dependencies": {"next": "14.0.0"}})
+    (tmp_path / "app").mkdir()
+    fp = detect_framework(tmp_path)
+    assert fp.router == "app"
+
+
+def test_nextjs_pages_router_detection(tmp_path: Path):
+    _write_pkg(tmp_path, {"dependencies": {"next": "12.3.0"}})
+    (tmp_path / "pages").mkdir()
+    fp = detect_framework(tmp_path)
+    assert fp.router == "pages"
+
+
+def test_nextjs_app_plus_pages_router(tmp_path: Path):
+    _write_pkg(tmp_path, {"dependencies": {"next": "14.0.0"}})
+    (tmp_path / "app").mkdir()
+    (tmp_path / "pages").mkdir()
+    fp = detect_framework(tmp_path)
+    assert fp.router == "app+pages"
+
+
+def test_nextjs_src_dir_app_router(tmp_path: Path):
+    _write_pkg(tmp_path, {"dependencies": {"next": "14.0.0"}})
+    (tmp_path / "src" / "app").mkdir(parents=True)
+    fp = detect_framework(tmp_path)
+    assert fp.src_dir is True
+    assert fp.router == "app"
+
+
+def test_nextjs_no_dirs_defaults_to_app(tmp_path: Path):
+    _write_pkg(tmp_path, {"dependencies": {"next": "14.0.0"}})
+    fp = detect_framework(tmp_path)
+    assert fp.router == "app"
