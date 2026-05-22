@@ -1,5 +1,6 @@
 """Shared pytest fixtures."""
 
+import json
 from collections.abc import Generator
 from pathlib import Path
 
@@ -64,3 +65,89 @@ def sqlite_store(knowledge_db: Path) -> Generator[SqliteStore, None, None]:
 @pytest.fixture
 def knowledge_store(sqlite_store: SqliteStore) -> KnowledgeStore:
     return KnowledgeStore(backend=sqlite_store)
+
+
+@pytest.fixture
+def nextjs_app_project(tmp_path: Path) -> Path:
+    """A Next.js App Router project for indexer tests."""
+    (tmp_path / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "test-app",
+                "dependencies": {"next": "14.2.3", "react": "^18.2.0", "react-dom": "^18.2.0"},
+                "devDependencies": {"typescript": "^5.3.0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "next.config.mjs").write_text("export default {}", encoding="utf-8")
+    (tmp_path / "tsconfig.json").write_text("{}", encoding="utf-8")
+    app = tmp_path / "app"
+    (app / "page.tsx").parent.mkdir(parents=True, exist_ok=True)
+    (app / "page.tsx").write_text("export default function Home() { return <div>Home</div> }")
+    (app / "layout.tsx").write_text(
+        "export default function Layout({children}) { return children }"
+    )
+    (app / "about" / "page.tsx").parent.mkdir(parents=True)
+    (app / "about" / "page.tsx").write_text("export default function About() { return <div/> }")
+    (app / "blog" / "[slug]" / "page.tsx").parent.mkdir(parents=True)
+    (app / "blog" / "[slug]" / "page.tsx").write_text(
+        "export default function Blog() { return <div/> }"
+    )
+    (app / "api" / "users" / "route.ts").parent.mkdir(parents=True)
+    (app / "api" / "users" / "route.ts").write_text(
+        "export async function GET() { return Response.json({}) }\n"
+        "export async function POST() { return Response.json({}) }\n"
+    )
+    (app / "api" / "users" / "[id]" / "route.ts").parent.mkdir(parents=True)
+    (app / "api" / "users" / "[id]" / "route.ts").write_text(
+        "export async function GET() {}\n"
+        "export async function PUT() {}\n"
+        "export async function DELETE() {}\n"
+    )
+    (tmp_path / "components" / "Header.tsx").parent.mkdir(parents=True)
+    (tmp_path / "components" / "Header.tsx").write_text("export function Header() {}")
+    (tmp_path / "components" / "Footer.tsx").write_text("export function Footer() {}")
+    (tmp_path / "tests").mkdir(exist_ok=True)
+    (tmp_path / ".e2e-agent").mkdir(exist_ok=True)
+    return tmp_path
+
+
+@pytest.fixture
+def nextjs_pages_project(tmp_path: Path) -> Path:
+    """A Next.js Pages Router project for indexer tests."""
+    (tmp_path / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "test-pages",
+                "dependencies": {"next": "12.3.0", "react": "^18.2.0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "next.config.js").write_text("module.exports = {}", encoding="utf-8")
+    pages = tmp_path / "pages"
+    (pages / "index.tsx").parent.mkdir(parents=True, exist_ok=True)
+    (pages / "index.tsx").write_text("export default function Home() {}")
+    (pages / "about.tsx").write_text("export default function About() {}")
+    (pages / "blog" / "[slug].tsx").parent.mkdir(parents=True)
+    (pages / "blog" / "[slug].tsx").write_text("export default function Blog() {}")
+    (pages / "_app.tsx").write_text("export default function App() {}")
+    (pages / "_document.tsx").write_text("export default function Document() {}")
+    (pages / "api" / "users.ts").parent.mkdir(parents=True)
+    (pages / "api" / "users.ts").write_text("export default function handler(req, res) {}")
+    return tmp_path
+
+
+@pytest.fixture
+def generic_project(tmp_path: Path) -> Path:
+    """A generic (non-framework) project for indexer tests."""
+    (tmp_path / "package.json").write_text(
+        json.dumps({"name": "generic-app", "dependencies": {"express": "^4.18.0"}}),
+        encoding="utf-8",
+    )
+    (tmp_path / "index.html").write_text("<html><body>Hello</body></html>")
+    (tmp_path / "about.html").write_text("<html><body>About</body></html>")
+    (tmp_path / "src" / "components" / "App.tsx").parent.mkdir(parents=True)
+    (tmp_path / "src" / "components" / "App.tsx").write_text("export function App() {}")
+    return tmp_path
