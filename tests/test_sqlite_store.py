@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from e2e_agent.enums import EntryKind
+from e2e_agent.exceptions import OptimisticLockError
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.types import KnowledgeEntry
 
@@ -110,3 +111,29 @@ def test_get_updates_last_accessed_at(store: SqliteStore):
     retrieved = store.get(EntryKind.ROUTES_INDEX, "/api")
     assert retrieved is not None
     assert retrieved.last_accessed_at > first_access
+
+
+def test_put_with_correct_expected_version(store: SqliteStore):
+    entry = KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s1", payload={"v": 1})
+    stored = store.put(entry)
+    assert stored.version_counter == 1
+
+    updated = KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s2", payload={"v": 2})
+    result = store.put(updated, expected_version=1)
+    assert result.version_counter == 2
+    assert result.payload == {"v": 2}
+
+
+def test_put_with_wrong_expected_version_raises(store: SqliteStore):
+    entry = KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s1", payload={"v": 1})
+    store.put(entry)
+
+    updated = KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s2", payload={"v": 2})
+    with pytest.raises(OptimisticLockError, match="version conflict"):
+        store.put(updated, expected_version=999)
+
+
+def test_put_with_expected_version_on_missing_entry_raises(store: SqliteStore):
+    entry = KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="missing", sha="s1", payload={})
+    with pytest.raises(OptimisticLockError, match="not found"):
+        store.put(entry, expected_version=1)

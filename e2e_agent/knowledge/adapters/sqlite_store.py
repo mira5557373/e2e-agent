@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from e2e_agent.enums import EntryKind
+from e2e_agent.exceptions import OptimisticLockError
 from e2e_agent.types import KnowledgeEntry
 
 _COLUMNS = (
@@ -61,6 +62,44 @@ class SqliteStore:
         now = time.time()
         payload_json = json.dumps(entry.payload, separators=(",", ":"))
         size = len(payload_json.encode("utf-8"))
+
+        if expected_version is not None:
+            cursor = self._conn.execute(
+                f"UPDATE knowledge_entries SET sha = ?, payload = ?, "
+                f"version_counter = version_counter + 1, schema_version = ?, "
+                f"updated_at = ?, last_accessed_at = ?, size_bytes = ? "
+                f"WHERE kind = ? AND key = ? AND version_counter = ? "
+                f"RETURNING {_COLUMNS}",
+                (
+                    entry.sha,
+                    payload_json,
+                    entry.schema_version,
+                    now,
+                    now,
+                    size,
+                    entry.kind.value,
+                    entry.key,
+                    expected_version,
+                ),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                self._conn.rollback()
+                existing = self._conn.execute(
+                    "SELECT version_counter FROM knowledge_entries WHERE kind = ? AND key = ?",
+                    (entry.kind.value, entry.key),
+                ).fetchone()
+                if existing is None:
+                    raise OptimisticLockError(
+                        f"entry ({entry.kind.value}, {entry.key}) not found; "
+                        f"cannot verify expected_version={expected_version}"
+                    )
+                raise OptimisticLockError(
+                    f"version conflict on ({entry.kind.value}, {entry.key}): "
+                    f"expected {expected_version}, found {existing[0]}"
+                )
+            self._conn.commit()
+            return self._row_to_entry(row)
 
         cursor = self._conn.execute(
             f"INSERT INTO knowledge_entries ({_COLUMNS}) "
