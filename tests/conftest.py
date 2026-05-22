@@ -10,6 +10,8 @@ from e2e_agent.events import EventBus
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
+from e2e_agent.tools.context import ToolContext
+from e2e_agent.tools.registry import ToolRegistry
 
 
 @pytest.fixture
@@ -151,3 +153,26 @@ def generic_project(tmp_path: Path) -> Path:
     (tmp_path / "src" / "components" / "App.tsx").parent.mkdir(parents=True)
     (tmp_path / "src" / "components" / "App.tsx").write_text("export function App() {}")
     return tmp_path
+
+
+@pytest.fixture
+def tool_registry() -> ToolRegistry:
+    return ToolRegistry()
+
+
+@pytest.fixture
+def tool_context(
+    tmp_project: Path,
+    path_policy: PathPolicy,
+    network_policy: NetworkPolicy,
+    bus: EventBus,
+    knowledge_store: KnowledgeStore,
+) -> ToolContext:
+    return ToolContext(
+        project_root=tmp_project,
+        path_policy=path_policy,
+        network_policy=network_policy,
+        bus=bus,
+        store=knowledge_store,
+        correlation_id="test-corr-001",
+    )
