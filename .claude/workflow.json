@@ -15,7 +15,7 @@
     "review": 40,
     "push": 3
   },
-  "max_total_budget_usd": 2000,
+  "max_total_budget_usd": 6000,
   "delay_between_phases_seconds": 10,
   "convergence": {
     "max_iterations": 5,
