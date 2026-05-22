@@ -53,3 +53,28 @@ class EntryKind(StrEnum):
     COVERAGE_MAP = "coverage_map"
     FLAKY_NOTES = "flaky_notes"
     CODE_SUMMARY = "code_summary"
+
+
+class ToolGroup(StrEnum):
+    """Tool group identifiers per spec section 6.3."""
+
+    BROWSER = "browser"
+    CDP = "cdp"
+    SOURCE = "source"
+    EXISTING_TESTS = "existing_tests"
+    FS = "fs"
+    PLAYWRIGHT_RUNNER = "playwright_runner"
+    SELECTORS = "selectors"
+    VISION = "vision"
+    HUMAN = "human"
+    VALIDATION = "validation"
+    AUDIT = "audit"
+
+
+class SubagentRole(StrEnum):
+    """Subagent roles per spec section 5."""
+
+    COORDINATOR = "coordinator"
+    EXPLORER = "explorer"
+    AUTHOR = "author"
+    DEBUGGER = "debugger"
