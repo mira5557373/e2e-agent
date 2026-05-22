@@ -23,9 +23,9 @@
     "persistent_gap_downgrade_after": 3
   },
   "verify_commands": {
-    "test": ".venv/Scripts/pytest -q",
-    "lint": ".venv/Scripts/ruff check .",
-    "format": ".venv/Scripts/ruff format --check ."
+    "test": ".venv\\Scripts\\pytest -q",
+    "lint": ".venv\\Scripts\\ruff check .",
+    "format": ".venv\\Scripts\\ruff format --check ."
   },
   "git_strategy": "main",
   "notification_webhook": null,
