@@ -18,14 +18,14 @@
 e2e_agent/
   enums.py        — FailureKind (16 classes), ErrorKind, SelectorStrategy, EntryKind
   exceptions.py   — E2eAgentError, PathPolicyViolation, ConfigError, RedactionError,
-                    KnowledgeStoreError, OptimisticLockError
+                    KnowledgeStoreError, OptimisticLockError, IndexerError
   types.py        — ToolResult[T], Viewport, BudgetConfig, AuthRole, RunnerConfig,
                     KnowledgeEntry, FlowSpec, DraftSpec, ClassifiedFailure, RunArtifacts,
                     FailureSummary, BudgetUsage, RunReport, JobSpec. SCHEMA_VERSION = 1
   policies.py     — PathPolicy (symlink-escape detection), NetworkPolicy (domain wildcards,
                     destructive-method detection), RedactionPolicy + Redactor (PII masking)
-  events.py       — Event base + JobStarted, JobCompleted, JobFailed, KnowledgeUpdated.
-                    EventBus with monotonic seq, optional Redactor, subscriber isolation
+  events.py       — Event base + JobStarted, JobCompleted, JobFailed, KnowledgeUpdated,
+                    IndexReady, IndexerWarning. EventBus with monotonic seq, optional Redactor
   config.py       — ProjectConfig (pydantic v2, strict), load_config (YAML), default_config_dict
   knowledge/
     __init__.py   — Package exports: KnowledgeStore, StoreBackend, migrate_entry
@@ -33,6 +33,16 @@ e2e_agent/
     store.py      — StoreBackend protocol, KnowledgeStore (migration, eviction, TTL, export)
     adapters/
       sqlite_store.py — SqliteStore (WAL mode, UPSERT, optimistic locking, LRU eviction)
+  indexer/
+    __init__.py   — Package exports + build_or_load_incremental async entry point
+    types.py      — FrameworkFingerprint, RouteInfo, ComponentInfo, EndpointInfo,
+                    MonorepoInfo, ProjectIndex, find_source_dir
+    detect.py     — detect_framework (Next.js + generic), detect_monorepo
+    routes.py     — extract_routes (App Router + Pages Router)
+    endpoints.py  — extract_endpoints (API routes + HTTP method detection)
+    components.py — extract_components (type classification)
+    generic_dom.py — build_generic_index (HTML routes + component dirs fallback)
+    incremental.py — compute_file_hashes, load/save cache via KnowledgeStore
 ```
 
 ## Conventions
@@ -74,9 +84,24 @@ e2e_agent/
 - KnowledgeUpdated event integrated with EventBus
 - Shared fixtures in conftest.py (knowledge_db, sqlite_store, knowledge_store)
 
+### P1.M3 — Indexer
+204 tests. Framework detection, route/endpoint/component extraction, incremental caching (spec §4.1, §4.2).
+- FrameworkFingerprint + detect_framework (Next.js Phase 1 + generic fallback)
+- Next.js router detection (App Router, Pages Router, app+pages, src/ prefix)
+- Monorepo detection (Turborepo, pnpm-workspaces, npm-workspaces, Nx)
+- App Router route extraction (route groups, dynamic/catch-all segments, parallel routes skipped)
+- Pages Router route extraction (index→/, framework files skipped)
+- API endpoint extraction with HTTP method detection (App Router) and ALL (Pages Router)
+- React component scanning with type classification (page/layout/template/component)
+- Generic DOM fallback indexer (HTML routes + component dirs)
+- Incremental SHA-based caching via KnowledgeStore
+- `build_or_load_incremental` async entry point with cache, fallback, error wrapping, IndexReady event
+- IndexReady/IndexerWarning events + IndexerError exception
+- Shared project fixtures in conftest.py (nextjs_app_project, nextjs_pages_project, generic_project)
+
 ## What's next
 
-P1.M3 through P1.M14, then P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
+P1.M4 through P1.M14, then P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
 
 ## When implementing new milestones
 
