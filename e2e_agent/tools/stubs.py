@@ -61,6 +61,30 @@ P1_TOOL_STUBS: list[ToolDef] = [
     _stub("schemas", ToolGroup.SOURCE, read_only=True),
     _stub("read", ToolGroup.SOURCE, read_only=True),
     _stub("grep", ToolGroup.SOURCE, read_only=True),
+    # existing_tests.*
+    _stub("list", ToolGroup.EXISTING_TESTS, read_only=True),
+    _stub("read", ToolGroup.EXISTING_TESTS, read_only=True),
+    _stub("coverage", ToolGroup.EXISTING_TESTS, read_only=True),
+    _stub("conventions", ToolGroup.EXISTING_TESTS, read_only=True),
+    # fs.*
+    _stub("write_spec", ToolGroup.FS),
+    _stub("patch", ToolGroup.FS),
+    _stub("diff", ToolGroup.FS, read_only=True),
+    _stub("read", ToolGroup.FS, read_only=True),
+    # playwright_runner.*
+    _stub("run", ToolGroup.PLAYWRIGHT_RUNNER, timeout_s=60.0),
+    _stub("parse_result", ToolGroup.PLAYWRIGHT_RUNNER, read_only=True),
+    _stub("update_snapshots", ToolGroup.PLAYWRIGHT_RUNNER),
+    # selectors.*
+    _stub("resolve", ToolGroup.SELECTORS, read_only=True),
+    _stub("prefer_role", ToolGroup.SELECTORS),
+    _stub("prefer_testid", ToolGroup.SELECTORS),
+    _stub("score", ToolGroup.SELECTORS, read_only=True),
+    # validation.*
+    _stub("typecheck", ToolGroup.VALIDATION),
+    _stub("lint", ToolGroup.VALIDATION),
+    # human.* (P1: confirm only; choose added in P2)
+    _stub("confirm", ToolGroup.HUMAN, timeout_s=300.0),
 ]
 
 

@@ -72,3 +72,55 @@ def test_p1_stubs_handler_raises_not_implemented():
     stub = P1_TOOL_STUBS[0]
     with pytest.raises(NotImplementedError, match=stub.qualified_name):
         stub.handler(None)
+
+
+def test_p1_stubs_existing_tests_group():
+    et = [s for s in P1_TOOL_STUBS if s.group == ToolGroup.EXISTING_TESTS]
+    names = {s.name for s in et}
+    assert names == {"list", "read", "coverage", "conventions"}
+    for stub in et:
+        assert stub.read_only is True
+
+
+def test_p1_stubs_fs_group():
+    fs = [s for s in P1_TOOL_STUBS if s.group == ToolGroup.FS]
+    names = {s.name for s in fs}
+    assert names == {"write_spec", "patch", "diff", "read"}
+    read_only = {s.name for s in fs if s.read_only}
+    assert read_only == {"diff", "read"}
+
+
+def test_p1_stubs_playwright_runner_group():
+    pr = [s for s in P1_TOOL_STUBS if s.group == ToolGroup.PLAYWRIGHT_RUNNER]
+    names = {s.name for s in pr}
+    assert names == {"run", "parse_result", "update_snapshots"}
+    assert pr[0].timeout_s == 60.0  # run has 60s timeout
+
+
+def test_p1_stubs_selectors_group():
+    sel = [s for s in P1_TOOL_STUBS if s.group == ToolGroup.SELECTORS]
+    names = {s.name for s in sel}
+    assert names == {"resolve", "prefer_role", "prefer_testid", "score"}
+
+
+def test_p1_stubs_validation_group():
+    val = [s for s in P1_TOOL_STUBS if s.group == ToolGroup.VALIDATION]
+    names = {s.name for s in val}
+    assert names == {"typecheck", "lint"}
+
+
+def test_p1_stubs_human_group():
+    human = [s for s in P1_TOOL_STUBS if s.group == ToolGroup.HUMAN]
+    assert len(human) == 1
+    assert human[0].name == "confirm"
+    assert human[0].timeout_s == 300.0
+
+
+def test_p1_stubs_total_count():
+    assert len(P1_TOOL_STUBS) == 36
+
+
+def test_p1_stubs_no_vision_or_audit():
+    groups = {s.group for s in P1_TOOL_STUBS}
+    assert ToolGroup.VISION not in groups
+    assert ToolGroup.AUDIT not in groups
