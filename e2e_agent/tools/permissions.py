@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from e2e_agent.enums import SubagentRole, ToolGroup
-from e2e_agent.tools.registry import ToolDef, ToolRegistry  # noqa: F401 — ToolRegistry for Task 8
+from e2e_agent.tools.registry import ToolDef
 
 # None means all tools in the group are allowed.
 # A set means only the named tools are allowed.
