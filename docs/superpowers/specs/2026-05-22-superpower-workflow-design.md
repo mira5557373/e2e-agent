@@ -1,7 +1,7 @@
 # superpower-workflow — Design Spec
 
 **Date:** 2026-05-22
-**Spec version:** 1.1 (validation revision)
+**Spec version:** 1.2 (ultrathink validation)
 **Status:** Approved for implementation planning
 **Owner:** project author
 **Runtime:** Python 3.11+
@@ -124,6 +124,17 @@ The Stop hook (`convergence_gate.py`) enforces review loops:
 
 **Lifecycle:** The orchestrator creates `.workflow-phase.json` at the start of Phase A and Phase C, and deletes it at the end of each phase. The skill writes `.gap-report.json` during its analysis. Both files are transient.
 
+**`.workflow-phase.json` schema:**
+```json
+{
+  "phase": "ultrathink",
+  "iteration": 0,
+  "max_iterations": 5,
+  "previous_important_gaps": null
+}
+```
+`phase` is `"ultrathink"` (Phase A) or `"review"` (Phase C). `previous_important_gaps` is updated by the hook after each pass to enable convergence trending checks in §11.1.
+
 **Safety:** Hook checks for `.workflow-phase.json` first. If absent (normal interactive session), exits 0 immediately. Interactive sessions are never affected.
 
 ### 3.4 The Gap Report Contract
@@ -151,6 +162,7 @@ Skills write `.claude/.gap-report.json` with this exact schema:
 - `architectural_gaps` counts 🔴-architectural gaps (needs human judgment). These are **informational only** — the hook ignores them for convergence. They are reported in status/logs.
 - `tests_green` and `lint_clean` reflect the state after this pass's fixes.
 - `converged` is informational (for logging/status). The hook computes convergence from gap counts + test/lint status, not from this field.
+- If a verify command is `null` in `workflow.json`, the corresponding status field (`tests_green` or `lint_clean`) defaults to `true`.
 
 ---
 
@@ -184,8 +196,10 @@ sw run --dry-run                     # Preview without executing
 sw status                            # Completed milestones, current/failed milestone,
                                      #   remaining milestones, cumulative cost, ETA
 
-sw resume                            # Smart resume from exact failure point
-                                     #   Checks git log for Phase B partial progress
+sw resume                            # Smart resume from exact failure point:
+                                     #   Phase A/C: restart the phase (coherent artifacts)
+                                     #   Phase B: check git log for committed tasks;
+                                     #     ≥50% done → advance to C, <50% → --resume session
 ```
 
 ### 4.2 Pre-Flight Checks (`sw run`)
@@ -269,9 +283,9 @@ State writes are **atomic** (write to `.tmp`, then `os.replace()`). State tracks
 ```json
 {
   "current_milestone_index": 3,
-  "current_step": null,
-  "last_phase_session_id": null,
-  "plan_commit_sha": null,
+  "current_step": null,              // null | "plan" | "implement" | "review" | "push"
+  "last_phase_session_id": null,     // session_id from --output-format json
+  "plan_commit_sha": null,           // HEAD SHA captured after Phase A
   "completed": ["p1-m1-foundations", "p1-m2-knowledgestore", "p1-m3-indexer"],
   "total_cost_usd": 127.45,
   "spec_sha": "abc123",
@@ -308,14 +322,16 @@ State writes are **atomic** (write to `.tmp`, then `os.replace()`). State tracks
 9. **Write `.gap-report.json`** with exact schema (§3.4).
 10. **Verify** (implementation mode): run test + lint. Must be green.
 
-**Convergence criteria:**
+**Convergence criteria** (same formula as §11.1):
 
 ```
 converged = (
     critical_gaps == 0 AND
-    (important_new <= 3 OR important_new <= previous_pass * 0.5)
+    (important_gaps <= 3 OR important_gaps <= previous_pass_important * 0.5)
 ) OR pass >= max_iterations
 ```
+
+Where `important_gaps` is the value in the current gap report and `previous_pass_important` is tracked in `.workflow-phase.json` (updated by the hook after each pass).
 
 Persistent important gaps (same gap across 3 consecutive passes) → auto-downgrade to 🟢 Acceptable with logged warning.
 
@@ -364,6 +380,7 @@ Context: {context_summary}
 1. Read the spec at {spec_path}, focusing on sections {sections}.
 2. Use the superpowers:writing-plans skill to create a TDD implementation plan
    (10-25 tasks). Save to docs/superpowers/plans/{date}-{name}.md
+   ({date} = current date in YYYY-MM-DD format)
 3. Run ultrathink-gap-analysis on the plan.
 4. Fix critical gaps inline. Write .claude/.gap-report.json.
 5. Commit the final plan.
@@ -392,7 +409,7 @@ You are executing Phase C (Review + Fix) for milestone {name}.
 Context: {context_summary}
 
 1. Run post-impl-review on all files changed since {plan_commit_sha}.
-2. Fix ALL critical and important issues.
+2. Fix ALL critical-mechanical and important issues. Flag architectural gaps in the report.
 3. Commit fixes as a single commit.
 4. Write .claude/.gap-report.json.
 
@@ -435,14 +452,14 @@ Capped at 200 words to prevent prompt bloat.
 | Budget exceeded (Phase B) | Conditional | Advance to Phase C (review partial work) |
 | Budget exceeded (Phase C) | Non-fatal | Log warning, advance to Phase D (push what exists) |
 | Total budget exceeded | Fatal | Stop run entirely |
-| Oversized plan (>25 tasks) | Recoverable | Log suggestion to split milestone |
+| Oversized plan (>25 tasks) | Fatal (milestone) | Skip to next milestone; log: "Plan exceeded 25 tasks — consider splitting" |
 | Malformed gap report | Retryable | Hook sends "rewrite gap report" via exit 2 |
 | Git push fails | Non-fatal | Tag locally, log warning, continue |
 
 ### 8.2 Phase B Timeout Recovery
 
 If Phase B times out with partial progress:
-- Check `git log` for committed tasks since `pre-{milestone}` tag
+- Check `git log` for committed tasks since `pre-impl/{milestone}` tag
 - If ≥50% tasks completed: advance to Phase C (review partial implementation)
 - If <50% tasks completed: retry Phase B with `claude -p --resume {session_id}` (session ID captured from Phase B's JSON output)
 
@@ -495,7 +512,7 @@ If the spec is <200 lines and describes a single feature, the decomposer creates
 
 ```
 superpower-workflow/
-├── pyproject.toml                    # pip installable
+├── pyproject.toml                    # pip installable; entry point: sw = superpower_workflow.cli:main
 ├── README.md
 ├── LICENSE (MIT)
 ├── src/superpower_workflow/
@@ -568,7 +585,7 @@ converged = (
 ) OR pass >= max_iterations (default 5)
 ```
 
-`important_gaps` refers to the value in the current pass's gap report (remaining after fixes). `previous_pass_important` is the `important_gaps` from the prior pass.
+`important_gaps` refers to the value in the current pass's gap report (remaining after fixes). `previous_pass_important` is read from `.workflow-phase.json` (updated by the hook after each pass). On the first pass (no prior data), `previous_pass_important` is treated as infinity — only the `important_gaps <= 3` condition applies.
 
 ### 11.2 Implementation Review (Phase C)
 
@@ -663,3 +680,4 @@ This spec was validated through 4 ultrathink passes during brainstorming:
 - **Pass 4:** 20 gaps (prompts, recovery, runtime)
 - **Total: 93 gaps** — all critical and important resolved in design
 - **Spec self-review (v1.1):** 16 issues found (contradictions, ambiguities, missing field semantics, cross-platform issues, cross-section inconsistencies). All fixed inline.
+- **Ultrathink validation (v1.2):** 15 additional issues found (tag name inconsistency in §8.2, missing .workflow-phase.json schema, Phase A convergence data flow gap, prompt/skill contradiction on architectural gaps, oversized plan not treated as fatal, undefined first-pass convergence, missing current_step values, missing entry point spec). All fixed inline.
