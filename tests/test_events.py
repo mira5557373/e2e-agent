@@ -92,9 +92,9 @@ def test_bus_assigns_monotonic_seq() -> None:
     bus = EventBus(job_id="job_1")
     received: list[int] = []
     bus.subscribe(lambda ev: received.append(ev.seq))
-    bus.emit_raw(level="info", subagent="coordinator", _payload={})
-    bus.emit_raw(level="info", subagent="coordinator", _payload={})
-    bus.emit_raw(level="info", subagent="coordinator", _payload={})
+    bus.emit_raw(level="info", subagent="coordinator")
+    bus.emit_raw(level="info", subagent="coordinator")
+    bus.emit_raw(level="info", subagent="coordinator")
     assert received == [1, 2, 3]
 
 

@@ -7,7 +7,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 from ulid import ULID
 
@@ -96,7 +96,6 @@ class EventBus:
         self,
         level: Literal["debug", "info", "warn", "error"],
         subagent: Literal["coordinator", "explorer", "author", "debugger"] | None,
-        _payload: dict[str, Any],
     ) -> Event:
         """Lightweight emitter used in tests — produces a bare Event."""
         return self.emit(
