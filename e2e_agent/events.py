@@ -74,6 +74,35 @@ class IndexerWarning(Event):
     reason: str = ""
 
 
+@dataclass
+class FlowDiscovered(Event):
+    """Emitted when the Explorer discovers a new FlowSpec candidate (spec section 7.2)."""
+
+    title: str = ""
+    priority: str = ""
+    route: str = ""
+
+
+@dataclass
+class FlowSkipped(Event):
+    """Emitted when a candidate flow is deduped or filtered (spec section 7.2)."""
+
+    route: str = ""
+    reason: str = ""
+
+
+@dataclass
+class FlowsPlanned(Event):
+    """Emitted when the Explorer finishes discovery (spec section 7.2)."""
+
+    total_discovered: int = 0
+    total_skipped: int = 0
+    p0_count: int = 0
+    p1_count: int = 0
+    p2_count: int = 0
+    routes_explored_pct: float = 0.0
+
+
 logger = logging.getLogger(__name__)
 
 
