@@ -11,6 +11,8 @@ from e2e_agent.indexer.types import FrameworkFingerprint, RouteInfo, find_source
 _PAGE_FILES = {"page.tsx", "page.jsx", "page.js", "page.ts"}
 _LAYOUT_FILES = {"layout.tsx", "layout.jsx", "layout.js", "layout.ts"}
 _DYNAMIC_SEGMENT_RE = re.compile(r"\[+\.{0,3}([a-zA-Z_]\w*)\]+")
+_PAGE_EXTENSIONS = {".tsx", ".jsx", ".js", ".ts"}
+_SKIP_PAGE_FILES = {"_app", "_document", "_error", "_middleware"}
 
 
 def extract_routes(
@@ -31,6 +33,11 @@ def extract_routes(
         app_dir = find_source_dir(project_root, fingerprint, "app")
         if app_dir:
             routes.extend(_scan_app_router(app_dir, project_root, bus))
+
+    if fingerprint.router in ("pages", "app+pages"):
+        pages_dir = find_source_dir(project_root, fingerprint, "pages")
+        if pages_dir:
+            routes.extend(_scan_pages_router(pages_dir, project_root, bus))
 
     return sorted(routes, key=lambda r: r.path)
 
@@ -71,6 +78,42 @@ def _scan_app_router(
                 dynamic_segments=dynamic,
                 methods=["GET"],
                 has_layout=has_layout,
+            )
+        )
+    return routes
+
+
+def _scan_pages_router(
+    pages_dir: Path, project_root: Path, bus: EventBus | None = None
+) -> list[RouteInfo]:
+    """Walk the ``pages/`` tree and collect RouteInfo for each page file."""
+    routes = []
+    for file_path in pages_dir.rglob("*"):
+        if not file_path.is_file() or file_path.suffix not in _PAGE_EXTENSIONS:
+            continue
+        try:
+            rel = file_path.relative_to(pages_dir)
+        except ValueError:
+            continue
+        if rel.parts and rel.parts[0] == "api":
+            continue
+        if file_path.stem in _SKIP_PAGE_FILES:
+            continue
+
+        parts = list(rel.parent.parts) + [file_path.stem]
+        if parts[-1] == "index":
+            parts = parts[:-1]
+
+        path = "/" + "/".join(parts) if parts else "/"
+        dynamic = _DYNAMIC_SEGMENT_RE.findall(path)
+
+        routes.append(
+            RouteInfo(
+                path=path,
+                file_path=str(file_path.relative_to(project_root)).replace("\\", "/"),
+                dynamic_segments=dynamic,
+                methods=["GET"],
+                has_layout=False,
             )
         )
     return routes
