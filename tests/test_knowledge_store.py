@@ -1,5 +1,6 @@
 """Tests for the KnowledgeStore high-level wrapper."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -127,3 +128,42 @@ def test_expire_stale_targets_flaky_notes(store: KnowledgeStore, backend: Sqlite
     assert expired == 1
     assert store.get(EntryKind.FLAKY_NOTES, "fn1") is None
     assert store.get(EntryKind.SELECTOR_MAP, "sm1") is not None
+
+
+def test_export_produces_valid_json(store: KnowledgeStore):
+    store.put(EntryKind.SELECTOR_MAP, "k1", "s1", {"loc": "a"})
+    store.put(EntryKind.CODE_SUMMARY, "k2", "s2", {"sum": "b"})
+
+    result = store.export()
+    assert result["schema_version"] == CURRENT_SCHEMA_VERSION
+    assert "exported_at" in result
+    assert len(result["entries"]) == 2
+
+    # Verify it's JSON-serializable
+    serialized = json.dumps(result)
+    roundtripped = json.loads(serialized)
+    assert roundtripped["schema_version"] == CURRENT_SCHEMA_VERSION
+    assert len(roundtripped["entries"]) == 2
+
+
+def test_export_empty_store(store: KnowledgeStore):
+    result = store.export()
+    assert result["entries"] == []
+    assert result["schema_version"] == CURRENT_SCHEMA_VERSION
+
+
+def test_export_entry_structure(store: KnowledgeStore):
+    store.put(EntryKind.SELECTOR_MAP, "k1", "sha_abc", {"locator": "x"})
+
+    result = store.export()
+    entry = result["entries"][0]
+    assert entry["kind"] == "selector_map"
+    assert entry["key"] == "k1"
+    assert entry["sha"] == "sha_abc"
+    assert entry["payload"] == {"locator": "x"}
+    assert entry["version_counter"] == 1
+    assert entry["schema_version"] == CURRENT_SCHEMA_VERSION
+    assert "created_at" in entry
+    assert "updated_at" in entry
+    assert "last_accessed_at" in entry
+    assert entry["size_bytes"] > 0

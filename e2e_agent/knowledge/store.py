@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import time
 from typing import Any, Protocol, runtime_checkable
 
@@ -83,6 +84,14 @@ class KnowledgeStore:
     def expire_stale(self) -> int:
         cutoff = time.time() - self._flaky_ttl_days * 86400
         return self._backend.expire_before(EntryKind.FLAKY_NOTES, cutoff)
+
+    def export(self) -> dict[str, Any]:
+        entries = self.list_entries()
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "exported_at": time.time(),
+            "entries": [dataclasses.asdict(e) for e in entries],
+        }
 
     def close(self) -> None:
         self._backend.close()
