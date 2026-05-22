@@ -1,0 +1,64 @@
+"""P1 tool stub definitions (spec section 6.3, 12).
+
+Each stub is a ToolDef with a _not_implemented handler. Actual implementations
+replace these in later milestones. register_p1_tools() bulk-registers all stubs
+into a ToolRegistry.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from e2e_agent.enums import ToolGroup
+from e2e_agent.tools.permissions import DEFAULT_TIMEOUTS
+from e2e_agent.tools.registry import ToolDef, ToolRegistry
+
+
+def _make_not_implemented(qualified_name: str) -> Any:
+    def handler(ctx: Any, **kwargs: Any) -> None:
+        raise NotImplementedError(f"{qualified_name} not yet implemented")
+
+    return handler
+
+
+def _stub(name: str, group: ToolGroup, *, read_only: bool = False, **overrides: Any) -> ToolDef:
+    return ToolDef(
+        name=name,
+        group=group,
+        handler=_make_not_implemented(f"{group}.{name}"),
+        timeout_s=overrides.get("timeout_s", DEFAULT_TIMEOUTS.get(group, 5.0)),
+        description=f"{group}.{name} (stub)",
+        read_only=read_only,
+        version=1,
+    )
+
+
+P1_TOOL_STUBS: list[ToolDef] = [
+    # browser.* (spec section 6.3)
+    _stub("navigate", ToolGroup.BROWSER),
+    _stub("click", ToolGroup.BROWSER),
+    _stub("fill", ToolGroup.BROWSER),
+    _stub("press_key", ToolGroup.BROWSER),
+    _stub("select_option", ToolGroup.BROWSER),
+    _stub("snapshot", ToolGroup.BROWSER, read_only=True),
+    _stub("screenshot", ToolGroup.BROWSER, read_only=True),
+    _stub("wait", ToolGroup.BROWSER, read_only=True),
+    _stub("evaluate", ToolGroup.BROWSER),
+    # cdp.* P1 subset (spec section 12: console + network + exceptions)
+    _stub("console", ToolGroup.CDP, read_only=True),
+    _stub("network", ToolGroup.CDP, read_only=True),
+    _stub("exceptions", ToolGroup.CDP, read_only=True),
+    # source.*
+    _stub("routes", ToolGroup.SOURCE, read_only=True),
+    _stub("components", ToolGroup.SOURCE, read_only=True),
+    _stub("endpoints", ToolGroup.SOURCE, read_only=True),
+    _stub("schemas", ToolGroup.SOURCE, read_only=True),
+    _stub("read", ToolGroup.SOURCE, read_only=True),
+    _stub("grep", ToolGroup.SOURCE, read_only=True),
+]
+
+
+def register_p1_tools(registry: ToolRegistry) -> None:
+    """Register all P1 tool stubs into a ToolRegistry."""
+    for stub in P1_TOOL_STUBS:
+        registry.register(stub)
