@@ -122,3 +122,19 @@ def test_load_config_malformed_yaml_raises_config_error(tmp_path: Path) -> None:
     p.write_text("not: : yaml: :")
     with pytest.raises(ConfigError):
         load_config(p)
+
+
+def test_load_config_empty_file_raises_config_error(tmp_path: Path) -> None:
+    # yaml.safe_load("") returns None, which is not a mapping at the root.
+    p = tmp_path / "empty.yaml"
+    p.write_text("")
+    with pytest.raises(ConfigError, match="mapping at the root"):
+        load_config(p)
+
+
+def test_load_config_top_level_list_rejected(tmp_path: Path) -> None:
+    # YAML root is a sequence, not a mapping — must be rejected.
+    p = tmp_path / "list.yaml"
+    p.write_text("- one\n- two\n")
+    with pytest.raises(ConfigError, match="mapping at the root"):
+        load_config(p)
