@@ -43,3 +43,17 @@ def test_generic_skips_excluded_dirs(tmp_path: Path):
     routes, endpoints, components = build_generic_index(tmp_path)
     assert len(routes) == 1
     assert routes[0].path == "/"
+
+
+def test_generic_not_excluded_by_ancestor_dir_name(tmp_path: Path):
+    """Regression: ancestor dirs matching excluded names must not cause false exclusions."""
+    project = tmp_path / "dist" / "site"
+    project.mkdir(parents=True)
+    (project / "index.html").write_text("<html></html>")
+    (project / "src" / "components" / "App.tsx").parent.mkdir(parents=True)
+    (project / "src" / "components" / "App.tsx").write_text("export function App() {}")
+    routes, endpoints, components = build_generic_index(project)
+    assert len(routes) == 1
+    assert routes[0].path == "/"
+    assert len(components) == 1
+    assert components[0].name == "App"

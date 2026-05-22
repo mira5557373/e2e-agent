@@ -26,7 +26,7 @@ def extract_components(
         for file_path in scan_dir.rglob("*"):
             if not file_path.is_file() or file_path.suffix not in _COMPONENT_EXTENSIONS:
                 continue
-            if _in_excluded_dir(file_path):
+            if _in_excluded_dir(file_path, project_root):
                 continue
             try:
                 rel = str(file_path.relative_to(project_root)).replace("\\", "/")
@@ -57,6 +57,9 @@ def _find_component_dirs(project_root: Path, fingerprint: FrameworkFingerprint) 
     return dirs
 
 
-def _in_excluded_dir(path: Path) -> bool:
-    """Check whether a path traverses any excluded directory."""
-    return bool(_EXCLUDED_DIRS & set(path.parts))
+def _in_excluded_dir(path: Path, base: Path) -> bool:
+    """Check whether the path relative to *base* traverses any excluded directory."""
+    try:
+        return bool(_EXCLUDED_DIRS & set(path.relative_to(base).parts))
+    except ValueError:
+        return True

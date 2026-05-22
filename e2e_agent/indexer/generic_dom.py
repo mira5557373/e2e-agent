@@ -29,7 +29,7 @@ def _scan_html_routes(project_root: Path) -> list[RouteInfo]:
     """Discover routes from static HTML files."""
     routes: list[RouteInfo] = []
     for html_file in project_root.rglob("*.html"):
-        if _in_excluded_dir(html_file):
+        if _in_excluded_dir(html_file, project_root):
             continue
         rel = html_file.relative_to(project_root)
         parts = list(rel.parent.parts)
@@ -55,7 +55,11 @@ def _scan_generic_components(project_root: Path) -> list[ComponentInfo]:
         if not comp_dir.is_dir():
             continue
         for f in comp_dir.rglob("*"):
-            if f.is_file() and f.suffix in _COMPONENT_EXTENSIONS and not _in_excluded_dir(f):
+            if (
+                f.is_file()
+                and f.suffix in _COMPONENT_EXTENSIONS
+                and not _in_excluded_dir(f, project_root)
+            ):
                 components.append(
                     ComponentInfo(
                         name=f.stem,
@@ -65,6 +69,9 @@ def _scan_generic_components(project_root: Path) -> list[ComponentInfo]:
     return sorted(components, key=lambda c: c.file_path)
 
 
-def _in_excluded_dir(path: Path) -> bool:
-    """Check whether a path traverses any excluded directory."""
-    return bool(_EXCLUDED_DIRS & set(path.parts))
+def _in_excluded_dir(path: Path, base: Path) -> bool:
+    """Check whether the path relative to *base* traverses any excluded directory."""
+    try:
+        return bool(_EXCLUDED_DIRS & set(path.relative_to(base).parts))
+    except ValueError:
+        return True

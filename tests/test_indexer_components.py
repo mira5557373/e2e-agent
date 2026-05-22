@@ -62,3 +62,14 @@ def test_components_file_path_uses_forward_slashes(tmp_path: Path):
     comps = extract_components(tmp_path, fp)
     for c in comps:
         assert "\\" not in c.file_path
+
+
+def test_components_not_excluded_by_ancestor_dir_name(tmp_path: Path):
+    """Regression: ancestor dirs matching excluded names must not cause false exclusions."""
+    project = tmp_path / "build" / "my-app"
+    (project / "components" / "Widget.tsx").parent.mkdir(parents=True)
+    (project / "components" / "Widget.tsx").write_text("export function Widget() {}")
+    fp = FrameworkFingerprint(name="nextjs", router="app", src_dir=False)
+    comps = extract_components(project, fp)
+    assert len(comps) == 1
+    assert comps[0].name == "Widget"

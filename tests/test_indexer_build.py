@@ -102,3 +102,31 @@ async def test_build_wraps_exception_in_indexer_error(tmp_path: Path, monkeypatc
     monkeypatch.setattr(indexer_mod, "_build_index", _boom)
     with pytest.raises(IndexerError, match="indexer_unrecoverable"):
         await build_or_load_incremental(tmp_path)
+
+
+async def test_build_not_excluded_by_ancestor_dir_name(tmp_path: Path):
+    """Regression: project under a directory matching an excluded name still works."""
+    project = tmp_path / "build" / "webapp"
+    project.mkdir(parents=True)
+    (project / "package.json").write_text('{"dependencies": {"express": "^4"}}')
+    (project / "index.html").write_text("<html></html>")
+    index = await build_or_load_incremental(project)
+    assert index.framework.name == "generic"
+    assert len(index.routes) == 1
+    assert index.routes[0].path == "/"
+
+
+async def test_build_cache_consistent_with_utility_files(
+    tmp_path: Path, knowledge_store: KnowledgeStore
+):
+    """Regression: cache must hit even when project has non-route utility files."""
+    (tmp_path / "package.json").write_text('{"dependencies": {"express": "^4"}}')
+    (tmp_path / "index.html").write_text("<html></html>")
+    (tmp_path / "src" / "utils.ts").parent.mkdir(parents=True)
+    (tmp_path / "src" / "utils.ts").write_text("export function helper() {}")
+
+    index1 = await build_or_load_incremental(tmp_path, store=knowledge_store)
+    index2 = await build_or_load_incremental(tmp_path, store=knowledge_store)
+    assert index2.framework.name == index1.framework.name
+    assert len(index2.routes) == len(index1.routes)
+    assert index2.file_hashes == index1.file_hashes

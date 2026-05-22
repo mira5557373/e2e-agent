@@ -99,18 +99,7 @@ def _build_index(
 
     monorepo = detect_monorepo(project_root)
 
-    all_paths: list[Path] = []
-    for item in routes:
-        all_paths.append(project_root / item.file_path)
-    for item in endpoints:
-        all_paths.append(project_root / item.file_path)
-    for item in components:
-        all_paths.append(project_root / item.file_path)
-    pkg_json = project_root / "package.json"
-    if pkg_json.is_file():
-        all_paths.append(pkg_json)
-    for cf in fingerprint.config_files:
-        all_paths.append(project_root / cf)
+    all_paths = _discover_source_files(project_root)
     file_hashes = incremental.compute_file_hashes(project_root, all_paths)
 
     index = ProjectIndex(
@@ -145,7 +134,7 @@ def _discover_source_files(project_root: Path) -> list[Path]:
             continue
         if f.suffix not in _SOURCE_EXTENSIONS:
             continue
-        if _EXCLUDED_DIRS & set(f.parts):
+        if _EXCLUDED_DIRS & set(f.relative_to(project_root).parts):
             continue
         found.append(f)
     # Also include known config files
