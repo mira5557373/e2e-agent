@@ -6,8 +6,9 @@ from e2e_agent.tools.permissions import (
     P1_ACTIVE_GROUPS,
     ROLE_TOOL_MATRIX,
     is_tool_allowed,
+    tools_for_role,
 )
-from e2e_agent.tools.registry import ToolDef
+from e2e_agent.tools.registry import ToolDef, ToolRegistry
 
 
 def _noop(ctx, **kw):
@@ -184,3 +185,114 @@ def test_coordinator_has_human_confirm():
 
 def test_coordinator_denied_browser():
     assert is_tool_allowed(SubagentRole.COORDINATOR, _td("navigate", ToolGroup.BROWSER)) is False
+
+
+# --- tools_for_role filtering ---
+
+
+def _populated_registry() -> ToolRegistry:
+    """Registry with one tool per group for filtering tests."""
+    reg = ToolRegistry()
+    for name, group in [
+        ("navigate", ToolGroup.BROWSER),
+        ("snapshot", ToolGroup.BROWSER),
+        ("console", ToolGroup.CDP),
+        ("routes", ToolGroup.SOURCE),
+        ("read", ToolGroup.SOURCE),
+        ("grep", ToolGroup.SOURCE),
+        ("list", ToolGroup.EXISTING_TESTS),
+        ("read", ToolGroup.EXISTING_TESTS),
+        ("conventions", ToolGroup.EXISTING_TESTS),
+        ("write_spec", ToolGroup.FS),
+        ("patch", ToolGroup.FS),
+        ("diff", ToolGroup.FS),
+        ("read", ToolGroup.FS),
+        ("run", ToolGroup.PLAYWRIGHT_RUNNER),
+        ("resolve", ToolGroup.SELECTORS),
+        ("prefer_role", ToolGroup.SELECTORS),
+        ("typecheck", ToolGroup.VALIDATION),
+        ("lint", ToolGroup.VALIDATION),
+        ("confirm", ToolGroup.HUMAN),
+    ]:
+        reg.register(ToolDef(name=name, group=group, handler=_noop))
+    return reg
+
+
+def test_tools_for_explorer():
+    reg = _populated_registry()
+    tools = tools_for_role(SubagentRole.EXPLORER, reg)
+    qnames = {t.qualified_name for t in tools}
+    assert "browser.navigate" in qnames
+    assert "browser.snapshot" in qnames
+    assert "cdp.console" in qnames
+    assert "source.routes" in qnames
+    assert "source.read" in qnames
+    assert "existing_tests.list" in qnames
+    assert "selectors.resolve" in qnames
+    assert "fs.write_spec" not in qnames
+    assert "playwright_runner.run" not in qnames
+    assert "validation.typecheck" not in qnames
+
+
+def test_tools_for_author():
+    reg = _populated_registry()
+    tools = tools_for_role(SubagentRole.AUTHOR, reg)
+    qnames = {t.qualified_name for t in tools}
+    assert "source.read" in qnames
+    assert "source.grep" in qnames
+    assert "source.routes" not in qnames
+    assert "existing_tests.read" in qnames
+    assert "existing_tests.conventions" in qnames
+    assert "existing_tests.list" not in qnames
+    assert "fs.write_spec" in qnames
+    assert "fs.diff" in qnames
+    assert "fs.read" in qnames
+    assert "fs.patch" not in qnames
+    assert "selectors.resolve" in qnames
+    assert "selectors.prefer_role" in qnames
+    assert "validation.typecheck" in qnames
+    assert "validation.lint" in qnames
+    assert "browser.navigate" not in qnames
+
+
+def test_tools_for_debugger():
+    reg = _populated_registry()
+    tools = tools_for_role(SubagentRole.DEBUGGER, reg)
+    qnames = {t.qualified_name for t in tools}
+    assert "browser.snapshot" in qnames
+    assert "browser.navigate" not in qnames
+    assert "cdp.console" in qnames
+    assert "fs.read" in qnames
+    assert "fs.patch" in qnames
+    assert "fs.write_spec" not in qnames
+    assert "playwright_runner.run" in qnames
+    assert "selectors.resolve" in qnames
+    assert "selectors.prefer_role" not in qnames
+
+
+def test_tools_for_coordinator():
+    reg = _populated_registry()
+    tools = tools_for_role(SubagentRole.COORDINATOR, reg)
+    qnames = {t.qualified_name for t in tools}
+    assert qnames == {"human.confirm"}
+
+
+def test_tools_for_role_sorted():
+    reg = _populated_registry()
+    tools = tools_for_role(SubagentRole.EXPLORER, reg)
+    qnames = [t.qualified_name for t in tools]
+    assert qnames == sorted(qnames)
+
+
+def test_tools_for_role_empty_registry():
+    reg = ToolRegistry()
+    tools = tools_for_role(SubagentRole.EXPLORER, reg)
+    assert tools == []
+
+
+def test_tools_for_role_excludes_inactive_groups():
+    reg = ToolRegistry()
+    reg.register(ToolDef(name="a11y_axe", group=ToolGroup.AUDIT, handler=_noop))
+    reg.register(ToolDef(name="classify", group=ToolGroup.VISION, handler=_noop))
+    tools = tools_for_role(SubagentRole.DEBUGGER, reg, active_groups=P1_ACTIVE_GROUPS)
+    assert tools == []

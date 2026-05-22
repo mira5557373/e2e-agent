@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from e2e_agent.enums import SubagentRole, ToolGroup
-from e2e_agent.tools.registry import ToolDef
+from e2e_agent.tools.registry import ToolDef, ToolRegistry
 
 # None means all tools in the group are allowed.
 # A set means only the named tools are allowed.
@@ -74,3 +74,19 @@ def is_tool_allowed(role: SubagentRole, tool: ToolDef) -> bool:
     if allowed is None:
         return True
     return tool.name in allowed
+
+
+def tools_for_role(
+    role: SubagentRole,
+    registry: ToolRegistry,
+    *,
+    active_groups: frozenset[ToolGroup] = P1_ACTIVE_GROUPS,
+) -> list[ToolDef]:
+    """Return the tools a subagent role is allowed to call (spec section 6.4)."""
+    result = []
+    for td in registry.list_all():
+        if td.group not in active_groups:
+            continue
+        if is_tool_allowed(role, td):
+            result.append(td)
+    return sorted(result, key=lambda t: t.qualified_name)
