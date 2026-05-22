@@ -1,9 +1,11 @@
 """Tests for ToolDef, ToolRegistry, tool_def decorator, and call_tool."""
 
+import asyncio
+
 import pytest
 
-from e2e_agent.enums import ToolGroup
-from e2e_agent.tools.registry import ToolDef, ToolRegistry, tool_def
+from e2e_agent.enums import ErrorKind, ToolGroup
+from e2e_agent.tools.registry import ToolDef, ToolRegistry, call_tool, tool_def
 
 
 def _noop(ctx, **kwargs):
@@ -149,3 +151,90 @@ def test_tool_def_decorator_all_params():
     assert td.version == 2
     assert td.description == "Condensed a11y tree"
     assert td.read_only is True
+
+
+# --- call_tool tests ---
+
+
+class _FakeCtx:
+    correlation_id = "corr-test-123"
+
+
+async def test_call_tool_wraps_raw_return():
+    td = ToolDef(name="greet", group=ToolGroup.SOURCE, handler=lambda ctx, **kw: "hello")
+    result = await call_tool(td, _FakeCtx())
+    assert result.ok is True
+    assert result.value == "hello"
+    assert result.correlation_id == "corr-test-123"
+    assert result.tool_version == 1
+
+
+async def test_call_tool_passes_through_tool_result():
+    from e2e_agent.types import ToolResult
+
+    def handler(ctx, **kw):
+        return ToolResult(ok=True, value=42, warnings=["check this"])
+
+    td = ToolDef(name="calc", group=ToolGroup.SOURCE, handler=handler)
+    result = await call_tool(td, _FakeCtx())
+    assert result.ok is True
+    assert result.value == 42
+    assert result.warnings == ["check this"]
+    assert result.correlation_id == "corr-test-123"
+
+
+async def test_call_tool_measures_duration():
+    async def slow(ctx, **kw):
+        await asyncio.sleep(0.05)
+        return "done"
+
+    td = ToolDef(name="slow", group=ToolGroup.SOURCE, handler=slow, timeout_s=5.0)
+    result = await call_tool(td, _FakeCtx())
+    assert result.ok is True
+    assert result.duration_ms >= 40
+
+
+async def test_call_tool_timeout():
+    async def hang(ctx, **kw):
+        await asyncio.sleep(10)
+
+    td = ToolDef(name="hang", group=ToolGroup.BROWSER, handler=hang, timeout_s=0.05)
+    result = await call_tool(td, _FakeCtx())
+    assert result.ok is False
+    assert result.error_kind == ErrorKind.TIMEOUT
+    assert "timed out" in result.error
+    assert result.duration_ms >= 40
+
+
+async def test_call_tool_exception():
+    def boom(ctx, **kw):
+        raise RuntimeError("kaboom")
+
+    td = ToolDef(name="boom", group=ToolGroup.FS, handler=boom)
+    result = await call_tool(td, _FakeCtx())
+    assert result.ok is False
+    assert result.error_kind == ErrorKind.UNKNOWN
+    assert "kaboom" in result.error
+
+
+async def test_call_tool_async_handler():
+    async def async_read(ctx, **kw):
+        return "async_data"
+
+    td = ToolDef(name="read", group=ToolGroup.SOURCE, handler=async_read)
+    result = await call_tool(td, _FakeCtx())
+    assert result.ok is True
+    assert result.value == "async_data"
+
+
+async def test_call_tool_policy_violation_returns_forbidden():
+    from e2e_agent.exceptions import PathPolicyViolation
+
+    def restricted(ctx, **kw):
+        raise PathPolicyViolation("path /etc/passwd escapes project root")
+
+    td = ToolDef(name="read", group=ToolGroup.FS, handler=restricted)
+    result = await call_tool(td, _FakeCtx())
+    assert result.ok is False
+    assert result.error_kind == ErrorKind.FORBIDDEN
+    assert "escapes project root" in result.error

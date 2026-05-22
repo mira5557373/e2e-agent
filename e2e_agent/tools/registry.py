@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+import inspect
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from e2e_agent.enums import ToolGroup
+from e2e_agent.enums import ErrorKind, ToolGroup
+from e2e_agent.exceptions import PathPolicyViolation
+from e2e_agent.types import ToolResult
 
 
 @dataclass
@@ -75,3 +80,64 @@ def tool_def(
         return fn
 
     return decorator
+
+
+async def call_tool(
+    tool_def: ToolDef,
+    ctx: Any,
+    **kwargs: Any,
+) -> ToolResult:
+    """Invoke a tool with timeout enforcement and ToolResult wrapping (spec section 6.1)."""
+    start = time.monotonic()
+    cid = getattr(ctx, "correlation_id", "")
+    try:
+        raw = await asyncio.wait_for(
+            _invoke(tool_def.handler, ctx, **kwargs),
+            timeout=tool_def.timeout_s,
+        )
+        elapsed = int((time.monotonic() - start) * 1000)
+        if isinstance(raw, ToolResult):
+            raw.duration_ms = elapsed
+            raw.correlation_id = cid
+            raw.tool_version = tool_def.version
+            return raw
+        return ToolResult(
+            ok=True,
+            value=raw,
+            duration_ms=elapsed,
+            correlation_id=cid,
+            tool_version=tool_def.version,
+        )
+    except TimeoutError:
+        return ToolResult(
+            ok=False,
+            error=f"{tool_def.qualified_name} timed out after {tool_def.timeout_s}s",
+            error_kind=ErrorKind.TIMEOUT,
+            duration_ms=int((time.monotonic() - start) * 1000),
+            correlation_id=cid,
+            tool_version=tool_def.version,
+        )
+    except PathPolicyViolation as exc:
+        return ToolResult(
+            ok=False,
+            error=str(exc),
+            error_kind=ErrorKind.FORBIDDEN,
+            duration_ms=int((time.monotonic() - start) * 1000),
+            correlation_id=cid,
+            tool_version=tool_def.version,
+        )
+    except Exception as exc:
+        return ToolResult(
+            ok=False,
+            error=str(exc),
+            error_kind=ErrorKind.UNKNOWN,
+            duration_ms=int((time.monotonic() - start) * 1000),
+            correlation_id=cid,
+            tool_version=tool_def.version,
+        )
+
+
+async def _invoke(handler: Callable[..., Any], ctx: Any, **kwargs: Any) -> Any:
+    if inspect.iscoroutinefunction(handler):
+        return await handler(ctx, **kwargs)
+    return handler(ctx, **kwargs)
