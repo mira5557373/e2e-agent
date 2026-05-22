@@ -24,3 +24,28 @@ class ToolDef:
     @property
     def qualified_name(self) -> str:
         return f"{self.group}.{self.name}"
+
+
+class ToolRegistry:
+    """Central registry of tool definitions (spec section 6.4)."""
+
+    def __init__(self) -> None:
+        self._tools: dict[str, ToolDef] = {}
+
+    def register(self, tool_def: ToolDef) -> None:
+        qn = tool_def.qualified_name
+        if qn in self._tools:
+            raise ValueError(f"tool already registered: {qn}")
+        self._tools[qn] = tool_def
+
+    def get(self, qualified_name: str) -> ToolDef:
+        try:
+            return self._tools[qualified_name]
+        except KeyError:
+            raise KeyError(f"tool not found: {qualified_name}") from None
+
+    def list_group(self, group: ToolGroup) -> list[ToolDef]:
+        return [t for t in self._tools.values() if t.group == group]
+
+    def list_all(self) -> list[ToolDef]:
+        return list(self._tools.values())
