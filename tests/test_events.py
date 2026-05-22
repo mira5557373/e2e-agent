@@ -6,6 +6,7 @@ from e2e_agent.events import (
     JobCompleted,
     JobFailed,
     JobStarted,
+    KnowledgeUpdated,
     new_event_id,
 )
 from e2e_agent.policies import RedactionPolicy, Redactor
@@ -260,3 +261,35 @@ def test_bus_maybe_redact_preserves_subclass_fields() -> None:
     assert isinstance(seen[2], JobFailed)
     assert seen[2].reason == "indexer_unrecoverable"
     assert seen[2].error == "parser blew up"
+
+
+def test_knowledge_updated_event():
+    evt = KnowledgeUpdated(
+        event_id="",
+        seq=0,
+        parent_event_id=None,
+        job_id="",
+        flow_id=None,
+        subagent="coordinator",
+        timestamp=0.0,
+        level="info",
+        kind="selector_map",
+        keys_changed=["/login#email", "/signup#name"],
+    )
+    assert evt.kind == "selector_map"
+    assert evt.keys_changed == ["/login#email", "/signup#name"]
+
+
+def test_knowledge_updated_defaults():
+    evt = KnowledgeUpdated(
+        event_id="",
+        seq=0,
+        parent_event_id=None,
+        job_id="",
+        flow_id=None,
+        subagent=None,
+        timestamp=0.0,
+        level="info",
+    )
+    assert evt.kind == ""
+    assert evt.keys_changed == []

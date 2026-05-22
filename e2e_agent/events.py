@@ -6,7 +6,7 @@ import itertools
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from ulid import ULID
@@ -51,6 +51,12 @@ class JobCompleted(Event):
 class JobFailed(Event):
     reason: str = ""
     error: str = ""
+
+
+@dataclass
+class KnowledgeUpdated(Event):
+    kind: str = ""
+    keys_changed: list[str] = field(default_factory=list)
 
 
 logger = logging.getLogger(__name__)
