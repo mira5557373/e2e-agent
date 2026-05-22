@@ -8,7 +8,7 @@ from e2e_agent.enums import EntryKind
 from e2e_agent.events import EventBus, FlowDiscovered, FlowSkipped, FlowsPlanned
 from e2e_agent.explorer.convert import candidate_to_flowspec
 from e2e_agent.explorer.dedup import dedup_flows
-from e2e_agent.explorer.scan import quick_scan
+from e2e_agent.explorer.scan import is_api_route, quick_scan
 from e2e_agent.explorer.stopping import check_stopping
 from e2e_agent.explorer.types import ExplorerConfig
 from e2e_agent.indexer.types import ProjectIndex
@@ -58,7 +58,7 @@ class ExplorerSession:
         priority_order = {"p0": 0, "p1": 1, "p2": 2}
         kept.sort(key=lambda c: priority_order.get(c.priority, 3))
 
-        ui_route_count = sum(1 for r in self._index.routes if not r.path.startswith("/api"))
+        ui_route_count = sum(1 for r in self._index.routes if not is_api_route(r.path))
 
         for candidate in kept:
             stop = check_stopping(

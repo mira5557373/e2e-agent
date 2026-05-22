@@ -1,6 +1,6 @@
 """Tests for quick scan: route -> CandidateFlow derivation."""
 
-from e2e_agent.explorer.scan import quick_scan
+from e2e_agent.explorer.scan import is_api_route, quick_scan
 from e2e_agent.indexer.types import (
     FrameworkFingerprint,
     ProjectIndex,
@@ -227,3 +227,44 @@ def test_quick_scan_prompt_matches_hyphenated_segments():
     )
     result = quick_scan(index, "http://localhost:3000", prompt="test forgot flow")
     assert "prompt_match" in result[0].tags
+
+
+def test_quick_scan_prompt_tags_p0_without_boost():
+    index = _make_index(
+        [
+            RouteInfo(path="/login", file_path="app/login/page.tsx"),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000", prompt="test login")
+    assert result[0].priority == "p0"
+    assert "prompt_match" in result[0].tags
+
+
+def test_is_api_route_exact_api():
+    assert is_api_route("/api") is True
+
+
+def test_is_api_route_api_subpath():
+    assert is_api_route("/api/users") is True
+
+
+def test_is_api_route_non_api():
+    assert is_api_route("/about") is False
+
+
+def test_is_api_route_api_prefix_not_subpath():
+    assert is_api_route("/apartment") is False
+    assert is_api_route("/api-docs") is False
+    assert is_api_route("/applied") is False
+
+
+def test_quick_scan_does_not_filter_api_prefix_routes():
+    index = _make_index(
+        [
+            RouteInfo(path="/apartment", file_path="app/apartment/page.tsx"),
+            RouteInfo(path="/api/users", file_path="app/api/users/route.ts"),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000")
+    assert len(result) == 1
+    assert result[0].route == "/apartment"

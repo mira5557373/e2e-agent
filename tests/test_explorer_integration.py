@@ -95,6 +95,7 @@ def test_package_exports():
         classify_priority,
         dedup_flows,
         intent_hash,
+        is_api_route,
         quick_scan,
     )
 
@@ -107,4 +108,5 @@ def test_package_exports():
     assert classify_priority is not None
     assert dedup_flows is not None
     assert intent_hash is not None
+    assert is_api_route is not None
     assert quick_scan is not None

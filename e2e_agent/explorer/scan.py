@@ -18,7 +18,7 @@ def quick_scan(
     """Derive candidate flows from routes without launching the browser."""
     candidates: list[CandidateFlow] = []
     for route in index.routes:
-        if _is_api_route(route.path):
+        if is_api_route(route.path):
             continue
         candidates.append(_route_to_candidate(route))
     if prompt:
@@ -26,7 +26,8 @@ def quick_scan(
     return candidates
 
 
-def _is_api_route(path: str) -> bool:
+def is_api_route(path: str) -> bool:
+    """Return True for API-only routes that should not generate UI test flows."""
     return path.startswith("/api/") or path == "/api"
 
 
