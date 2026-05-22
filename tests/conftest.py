@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 
 from e2e_agent.events import EventBus
+from e2e_agent.explorer.types import ExplorerConfig
+from e2e_agent.indexer.types import FrameworkFingerprint, ProjectIndex, RouteInfo
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
@@ -175,4 +177,31 @@ def tool_context(
         bus=bus,
         store=knowledge_store,
         correlation_id="test-corr-001",
+    )
+
+
+@pytest.fixture
+def explorer_config() -> ExplorerConfig:
+    return ExplorerConfig(base_url="http://localhost:3000")
+
+
+@pytest.fixture
+def explorer_index() -> ProjectIndex:
+    """A ProjectIndex with a mix of P0/P1/P2 routes for explorer tests."""
+    return ProjectIndex(
+        framework=FrameworkFingerprint(name="nextjs", version="14.2.3", router="app"),
+        routes=[
+            RouteInfo(path="/", file_path="app/page.tsx"),
+            RouteInfo(path="/login", file_path="app/login/page.tsx"),
+            RouteInfo(path="/signup", file_path="app/signup/page.tsx"),
+            RouteInfo(path="/dashboard", file_path="app/dashboard/page.tsx"),
+            RouteInfo(path="/search", file_path="app/search/page.tsx"),
+            RouteInfo(path="/about", file_path="app/about/page.tsx"),
+            RouteInfo(
+                path="/blog/[slug]",
+                file_path="app/blog/[slug]/page.tsx",
+                dynamic_segments=["slug"],
+            ),
+            RouteInfo(path="/api/users", file_path="app/api/users/route.ts"),
+        ],
     )
