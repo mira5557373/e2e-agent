@@ -6,10 +6,11 @@ User-facing config types (ProjectConfig) live in config.py and use pydantic.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any, Generic, Literal, TypeVar
 
-from e2e_agent.enums import ErrorKind, FailureKind
+from e2e_agent.enums import EntryKind, ErrorKind, FailureKind
 
 T = TypeVar("T")
 
@@ -71,6 +72,22 @@ class RunnerConfig:
 
 
 SCHEMA_VERSION = 1
+
+
+@dataclass
+class KnowledgeEntry:
+    """A single entry in the KnowledgeStore (spec section 4.5)."""
+
+    kind: EntryKind
+    key: str
+    sha: str
+    payload: dict[str, Any]
+    version_counter: int = 1
+    schema_version: int = SCHEMA_VERSION
+    created_at: float = field(default_factory=time.time)
+    updated_at: float = field(default_factory=time.time)
+    last_accessed_at: float = field(default_factory=time.time)
+    size_bytes: int = 0
 
 
 @dataclass

@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from e2e_agent.enums import ErrorKind, FailureKind
+from e2e_agent.enums import EntryKind, ErrorKind, FailureKind
 from e2e_agent.types import (
     SCHEMA_VERSION,
     BudgetUsage,
@@ -9,6 +9,7 @@ from e2e_agent.types import (
     FailureSummary,
     FlowSpec,
     JobSpec,
+    KnowledgeEntry,
     RunArtifacts,
     RunReport,
     ToolResult,
@@ -208,3 +209,39 @@ def test_failure_summary_top_n():
     )
     assert len(fs.classes) == 2
     assert fs.classes[0].confidence > fs.classes[1].confidence
+
+
+def test_knowledge_entry_construction():
+    entry = KnowledgeEntry(
+        kind=EntryKind.SELECTOR_MAP,
+        key="/login#email",
+        sha="abc123def456",
+        payload={"locator": "getByRole('textbox', {name: 'Email'})"},
+    )
+    assert entry.kind == EntryKind.SELECTOR_MAP
+    assert entry.key == "/login#email"
+    assert entry.sha == "abc123def456"
+    assert entry.payload == {"locator": "getByRole('textbox', {name: 'Email'})"}
+    assert entry.version_counter == 1
+    assert entry.schema_version == SCHEMA_VERSION
+    assert entry.size_bytes == 0
+
+
+def test_knowledge_entry_timestamps_auto_set():
+    entry = KnowledgeEntry(
+        kind=EntryKind.CODE_SUMMARY,
+        key="src/index.tsx",
+        sha="deadbeef",
+        payload={"summary": "main entry point"},
+    )
+    assert entry.created_at > 0
+    assert entry.updated_at > 0
+    assert entry.last_accessed_at > 0
+
+
+def test_knowledge_entry_payload_isolation():
+    payload = {"data": [1, 2, 3]}
+    e1 = KnowledgeEntry(kind=EntryKind.FLAKY_NOTES, key="k1", sha="s1", payload=payload)
+    e2 = KnowledgeEntry(kind=EntryKind.FLAKY_NOTES, key="k2", sha="s2", payload=payload)
+    e1.payload["data"].append(4)
+    assert e2.payload["data"] == [1, 2, 3, 4]  # dataclass shares refs (by design)
