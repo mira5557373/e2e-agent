@@ -1,10 +1,13 @@
 """Shared pytest fixtures."""
 
+from collections.abc import Generator
 from pathlib import Path
 
 import pytest
 
 from e2e_agent.events import EventBus
+from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
+from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
 
 
@@ -44,3 +47,20 @@ def redactor() -> Redactor:
 @pytest.fixture
 def bus(redactor: Redactor) -> EventBus:
     return EventBus(job_id="job_test", redactor=redactor)
+
+
+@pytest.fixture
+def knowledge_db(tmp_path: Path) -> Path:
+    return tmp_path / "knowledge.sqlite"
+
+
+@pytest.fixture
+def sqlite_store(knowledge_db: Path) -> Generator[SqliteStore, None, None]:
+    store = SqliteStore(knowledge_db)
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def knowledge_store(sqlite_store: SqliteStore) -> KnowledgeStore:
+    return KnowledgeStore(backend=sqlite_store)
