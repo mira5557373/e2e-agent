@@ -2,8 +2,9 @@
 
 import pytest
 
-from e2e_agent.enums import ToolGroup
-from e2e_agent.tools.registry import ToolRegistry
+from e2e_agent.enums import SubagentRole, ToolGroup
+from e2e_agent.tools.permissions import P1_ACTIVE_GROUPS, tools_for_role
+from e2e_agent.tools.registry import ToolDef, ToolRegistry
 from e2e_agent.tools.stubs import P1_TOOL_STUBS, register_p1_tools
 
 
@@ -124,3 +125,37 @@ def test_p1_stubs_no_vision_or_audit():
     groups = {s.group for s in P1_TOOL_STUBS}
     assert ToolGroup.VISION not in groups
     assert ToolGroup.AUDIT not in groups
+
+
+def test_p1_absent_groups_not_in_tools_for_role():
+    """Vision and audit tools are absent in P1 — tools_for_role never returns them."""
+    reg = ToolRegistry()
+    register_p1_tools(reg)
+    for role in SubagentRole:
+        tools = tools_for_role(role, reg, active_groups=P1_ACTIVE_GROUPS)
+        groups = {t.group for t in tools}
+        assert ToolGroup.VISION not in groups, f"{role} returned vision tools"
+        assert ToolGroup.AUDIT not in groups, f"{role} returned audit tools"
+
+
+def test_p1_absent_groups_rejected_by_active_filter():
+    """Even if audit/vision tools are registered, active_groups filters them out."""
+    reg = ToolRegistry()
+    register_p1_tools(reg)
+    # Manually add an audit tool to simulate P2 registration
+    reg.register(ToolDef(name="a11y_axe", group=ToolGroup.AUDIT, handler=lambda ctx: None))
+    # With P1 active groups, audit should be excluded
+    tools = tools_for_role(SubagentRole.DEBUGGER, reg, active_groups=P1_ACTIVE_GROUPS)
+    qnames = {t.qualified_name for t in tools}
+    assert "audit.a11y_axe" not in qnames
+
+
+def test_p1_absent_groups_allowed_with_expanded_active():
+    """In P2+ with expanded active groups, audit tools ARE returned for Debugger."""
+    reg = ToolRegistry()
+    register_p1_tools(reg)
+    reg.register(ToolDef(name="a11y_axe", group=ToolGroup.AUDIT, handler=lambda ctx: None))
+    p2_groups = P1_ACTIVE_GROUPS | {ToolGroup.AUDIT, ToolGroup.VISION}
+    tools = tools_for_role(SubagentRole.DEBUGGER, reg, active_groups=p2_groups)
+    qnames = {t.qualified_name for t in tools}
+    assert "audit.a11y_axe" in qnames
