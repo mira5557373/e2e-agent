@@ -6,7 +6,9 @@ import json
 import re
 from pathlib import Path
 
-from e2e_agent.indexer.types import FrameworkFingerprint
+import yaml
+
+from e2e_agent.indexer.types import FrameworkFingerprint, MonorepoInfo
 
 _VERSION_PREFIX_RE = re.compile(r"^[\^~>=<\s]+")
 
@@ -85,3 +87,90 @@ def _detect_nextjs_router(project_root: Path, src_dir: bool) -> str:
     if has_pages:
         return "pages"
     return "app"
+
+
+def detect_monorepo(project_root: Path) -> MonorepoInfo | None:
+    """Detect monorepo tooling and enumerate workspace packages."""
+    pkg = _read_package_json(project_root)
+
+    if (project_root / "turbo.json").is_file():
+        packages = _resolve_workspace_packages(project_root, pkg)
+        return MonorepoInfo(
+            tool="turborepo",
+            packages=packages,
+            app_package=_find_app_package(project_root, packages),
+        )
+
+    if (project_root / "nx.json").is_file():
+        packages = _resolve_workspace_packages(project_root, pkg)
+        return MonorepoInfo(
+            tool="nx",
+            packages=packages,
+            app_package=_find_app_package(project_root, packages),
+        )
+
+    if (project_root / "pnpm-workspace.yaml").is_file():
+        packages = _read_pnpm_workspaces(project_root)
+        return MonorepoInfo(
+            tool="pnpm-workspaces",
+            packages=packages,
+            app_package=_find_app_package(project_root, packages),
+        )
+
+    if pkg and "workspaces" in pkg:
+        globs = _extract_workspace_globs(pkg["workspaces"])
+        if globs:
+            packages = _expand_globs(project_root, globs)
+            return MonorepoInfo(
+                tool="npm-workspaces",
+                packages=packages,
+                app_package=_find_app_package(project_root, packages),
+            )
+
+    return None
+
+
+def _resolve_workspace_packages(project_root: Path, pkg: dict | None) -> list[str]:
+    if pkg and "workspaces" in pkg:
+        globs = _extract_workspace_globs(pkg["workspaces"])
+        return _expand_globs(project_root, globs)
+    return []
+
+
+def _extract_workspace_globs(workspaces: list | dict) -> list[str]:
+    if isinstance(workspaces, list):
+        return workspaces
+    if isinstance(workspaces, dict) and "packages" in workspaces:
+        return workspaces["packages"]
+    return []
+
+
+def _read_pnpm_workspaces(project_root: Path) -> list[str]:
+    ws_path = project_root / "pnpm-workspace.yaml"
+    try:
+        data = yaml.safe_load(ws_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and "packages" in data:
+            return _expand_globs(project_root, data["packages"])
+    except (yaml.YAMLError, OSError):
+        pass
+    return []
+
+
+def _expand_globs(project_root: Path, patterns: list[str]) -> list[str]:
+    results = []
+    for pattern in patterns:
+        for match in sorted(project_root.glob(pattern)):
+            if match.is_dir() and (match / "package.json").is_file():
+                results.append(str(match.relative_to(project_root)).replace("\\", "/"))
+    return results
+
+
+def _find_app_package(project_root: Path, packages: list[str]) -> str | None:
+    web_frameworks = {"next", "nuxt", "remix", "@remix-run/react", "gatsby", "svelte", "sveltekit"}
+    for pkg_path in packages:
+        pkg_json = _read_package_json(project_root / pkg_path)
+        if pkg_json:
+            deps = {**pkg_json.get("dependencies", {}), **pkg_json.get("devDependencies", {})}
+            if deps.keys() & web_frameworks:
+                return pkg_path
+    return None

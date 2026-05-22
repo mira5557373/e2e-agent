@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from e2e_agent.indexer.detect import detect_framework
+from e2e_agent.indexer.detect import detect_framework, detect_monorepo
 
 
 def _write_pkg(tmp_path: Path, data: dict) -> None:
@@ -114,3 +114,69 @@ def test_nextjs_no_dirs_defaults_to_app(tmp_path: Path):
     _write_pkg(tmp_path, {"dependencies": {"next": "14.0.0"}})
     fp = detect_framework(tmp_path)
     assert fp.router == "app"
+
+
+def test_detect_monorepo_turborepo(tmp_path: Path):
+    _write_pkg(tmp_path, {"workspaces": ["apps/*", "packages/*"]})
+    (tmp_path / "turbo.json").write_text("{}", encoding="utf-8")
+    apps_web = tmp_path / "apps" / "web"
+    apps_web.mkdir(parents=True)
+    (apps_web / "package.json").write_text(
+        json.dumps({"name": "web", "dependencies": {"next": "14.0.0"}}), encoding="utf-8"
+    )
+    result = detect_monorepo(tmp_path)
+    assert result is not None
+    assert result.tool == "turborepo"
+    assert "apps/web" in result.packages
+    assert result.app_package == "apps/web"
+
+
+def test_detect_monorepo_pnpm_workspaces(tmp_path: Path):
+    _write_pkg(tmp_path, {"name": "root"})
+    (tmp_path / "pnpm-workspace.yaml").write_text(
+        "packages:\n  - 'apps/*'\n  - 'packages/*'\n", encoding="utf-8"
+    )
+    apps_web = tmp_path / "apps" / "web"
+    apps_web.mkdir(parents=True)
+    (apps_web / "package.json").write_text(
+        json.dumps({"name": "web", "dependencies": {"next": "14.0.0"}}), encoding="utf-8"
+    )
+    result = detect_monorepo(tmp_path)
+    assert result is not None
+    assert result.tool == "pnpm-workspaces"
+    assert "apps/web" in result.packages
+
+
+def test_detect_monorepo_npm_workspaces(tmp_path: Path):
+    _write_pkg(tmp_path, {"workspaces": ["packages/*"]})
+    pkg_ui = tmp_path / "packages" / "ui"
+    pkg_ui.mkdir(parents=True)
+    (pkg_ui / "package.json").write_text(json.dumps({"name": "ui"}), encoding="utf-8")
+    result = detect_monorepo(tmp_path)
+    assert result is not None
+    assert result.tool == "npm-workspaces"
+    assert "packages/ui" in result.packages
+
+
+def test_detect_monorepo_none(tmp_path: Path):
+    _write_pkg(tmp_path, {"name": "simple-app"})
+    result = detect_monorepo(tmp_path)
+    assert result is None
+
+
+def test_detect_monorepo_finds_app_package(tmp_path: Path):
+    _write_pkg(tmp_path, {"workspaces": ["apps/*"]})
+    (tmp_path / "turbo.json").write_text("{}", encoding="utf-8")
+    web = tmp_path / "apps" / "web"
+    web.mkdir(parents=True)
+    (web / "package.json").write_text(
+        json.dumps({"name": "web", "dependencies": {"next": "14.0.0"}}), encoding="utf-8"
+    )
+    lib = tmp_path / "apps" / "docs"
+    lib.mkdir(parents=True)
+    (lib / "package.json").write_text(
+        json.dumps({"name": "docs", "dependencies": {"astro": "^4.0.0"}}), encoding="utf-8"
+    )
+    result = detect_monorepo(tmp_path)
+    assert result is not None
+    assert result.app_package == "apps/web"
