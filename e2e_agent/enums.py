@@ -42,3 +42,14 @@ class SelectorStrategy(StrEnum):
     ROLE_TEXT_THEN_TESTID = "role_text_then_testid"
     TESTID_STRICT = "testid_strict"
     CSS_FALLBACK = "css_fallback"
+
+
+class EntryKind(StrEnum):
+    """KnowledgeStore entry kinds (spec section 4.5)."""
+
+    ROUTES_INDEX = "routes_index"
+    SELECTOR_MAP = "selector_map"
+    LOGIN_RECIPES = "login_recipes"
+    COVERAGE_MAP = "coverage_map"
+    FLAKY_NOTES = "flaky_notes"
+    CODE_SUMMARY = "code_summary"

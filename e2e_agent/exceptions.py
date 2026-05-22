@@ -15,3 +15,11 @@ class ConfigError(E2eAgentError):
 
 class RedactionError(E2eAgentError):
     """Raised when a redaction pattern is malformed."""
+
+
+class KnowledgeStoreError(E2eAgentError):
+    """Base for knowledge-store failures."""
+
+
+class OptimisticLockError(KnowledgeStoreError):
+    """Raised when a write conflicts with a concurrent update."""
