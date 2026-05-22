@@ -16,16 +16,23 @@
 
 ```
 e2e_agent/
-  enums.py        — FailureKind (16 classes), ErrorKind, SelectorStrategy
-  exceptions.py   — E2eAgentError, PathPolicyViolation, ConfigError, RedactionError
+  enums.py        — FailureKind (16 classes), ErrorKind, SelectorStrategy, EntryKind
+  exceptions.py   — E2eAgentError, PathPolicyViolation, ConfigError, RedactionError,
+                    KnowledgeStoreError, OptimisticLockError
   types.py        — ToolResult[T], Viewport, BudgetConfig, AuthRole, RunnerConfig,
-                    FlowSpec, DraftSpec, ClassifiedFailure, RunArtifacts, FailureSummary,
-                    BudgetUsage, RunReport, JobSpec. SCHEMA_VERSION = 1
+                    KnowledgeEntry, FlowSpec, DraftSpec, ClassifiedFailure, RunArtifacts,
+                    FailureSummary, BudgetUsage, RunReport, JobSpec. SCHEMA_VERSION = 1
   policies.py     — PathPolicy (symlink-escape detection), NetworkPolicy (domain wildcards,
                     destructive-method detection), RedactionPolicy + Redactor (PII masking)
-  events.py       — Event base + JobStarted, JobCompleted, JobFailed. EventBus with
-                    monotonic seq, optional Redactor, subscriber isolation
+  events.py       — Event base + JobStarted, JobCompleted, JobFailed, KnowledgeUpdated.
+                    EventBus with monotonic seq, optional Redactor, subscriber isolation
   config.py       — ProjectConfig (pydantic v2, strict), load_config (YAML), default_config_dict
+  knowledge/
+    __init__.py   — Package exports: KnowledgeStore, StoreBackend, migrate_entry
+    schemas.py    — CURRENT_SCHEMA_VERSION, migrate_entry (version check + migration on read)
+    store.py      — StoreBackend protocol, KnowledgeStore (migration, eviction, TTL, export)
+    adapters/
+      sqlite_store.py — SqliteStore (WAL mode, UPSERT, optimistic locking, LRU eviction)
 ```
 
 ## Conventions
@@ -47,17 +54,29 @@ e2e_agent/
 2. The agent MUST NOT commit secrets to git
 3. The agent MUST NOT egress to non-allowlisted domains when `NetworkPolicy.block_external_by_default=true`
 
-## What's built (P1.M1 — Foundations)
+## What's built
 
-61 tests passing. Tag: `p1-m1`. Modules listed above are complete. Key patterns established:
+### P1.M1 — Foundations
+61 tests. Tag: `p1-m1`. Core types, enums, policies, events, config.
 - Atomic event delivery via EventBus with redaction middleware
 - PathPolicy prevents symlink escape and directory traversal
 - NetworkPolicy with deny-wins wildcard matching
 - Config loading from YAML with pydantic validation wrapping ValidationError → ConfigError
 
+### P1.M2 — KnowledgeStore
+115 tests. SHA-keyed, per-project knowledge cache (spec §4.5).
+- StoreBackend protocol + SqliteStore adapter (WAL, UPSERT, RETURNING)
+- Optimistic concurrency via version_counter
+- LRU eviction with configurable size budget (default 100 MB)
+- TTL expiry on cold flaky_notes (default 90 days)
+- Schema versioning + migration on read
+- JSON export for `kb export` CLI
+- KnowledgeUpdated event integrated with EventBus
+- Shared fixtures in conftest.py (knowledge_db, sqlite_store, knowledge_store)
+
 ## What's next
 
-P1.M2 through P1.M14, then P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
+P1.M3 through P1.M14, then P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
 
 ## When implementing new milestones
 
