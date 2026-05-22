@@ -1,13 +1,12 @@
-"""Atomic state management for workflow and phase execution."""
+"""Atomic state persistence for workflow-state.json, workflow-phase.json, and lockfile."""
+
+from __future__ import annotations
 
 import json
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import yaml
-
-# Constants for state files and locks
 STATE_FILE = "workflow-state.json"
 PHASE_FILE = ".workflow-phase.json"
 GAP_REPORT_FILE = ".gap-report.json"
@@ -16,8 +15,6 @@ LOCK_FILE = ".workflow.lock"
 
 @dataclass
 class WorkflowState:
-    """Current state of the workflow execution."""
-
     current_milestone_index: int = 0
     current_step: str | None = None
     last_phase_session_id: str | None = None
@@ -31,168 +28,71 @@ class WorkflowState:
 
 @dataclass
 class PhaseState:
-    """State of a single workflow phase."""
-
     phase: str
     iteration: int = 0
     max_iterations: int = 5
     previous_important_gaps: int | None = None
 
 
+def _atomic_write(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2))
+    os.replace(str(tmp), str(path))
+
+
 def load_state(claude_dir: Path) -> WorkflowState:
-    """Load workflow state from file, return defaults if missing.
-
-    Args:
-        claude_dir: Path to .claude directory
-
-    Returns:
-        WorkflowState with saved values or defaults
-    """
-    state_path = claude_dir / STATE_FILE
-    if not state_path.exists():
+    path = claude_dir / STATE_FILE
+    if not path.exists():
         return WorkflowState()
-
     try:
-        with open(state_path) as f:
-            data = json.load(f)
-        return WorkflowState(**data)
-    except (json.JSONDecodeError, TypeError, ValueError):
+        raw = json.loads(path.read_text())
+        return WorkflowState(
+            **{k: v for k, v in raw.items() if k in WorkflowState.__dataclass_fields__}
+        )
+    except (json.JSONDecodeError, TypeError):
         return WorkflowState()
 
 
 def save_state(claude_dir: Path, state: WorkflowState) -> None:
-    """Save workflow state to file atomically.
-
-    Uses write-to-tmp-then-replace for atomicity.
-
-    Args:
-        claude_dir: Path to .claude directory
-        state: WorkflowState to save
-    """
-    state_path = claude_dir / STATE_FILE
-    tmp_path = claude_dir / f"{STATE_FILE}.tmp"
-
-    data = asdict(state)
-
-    # Write to temporary file
-    with open(tmp_path, "w") as f:
-        json.dump(data, f, indent=2)
-
-    # Atomic replace
-    os.replace(tmp_path, state_path)
+    claude_dir.mkdir(parents=True, exist_ok=True)
+    _atomic_write(claude_dir / STATE_FILE, asdict(state))
 
 
 def load_phase_state(claude_dir: Path) -> PhaseState | None:
-    """Load phase state from file, return None if missing.
-
-    Args:
-        claude_dir: Path to .claude directory
-
-    Returns:
-        PhaseState if file exists, None otherwise
-    """
-    phase_path = claude_dir / PHASE_FILE
-    if not phase_path.exists():
+    path = claude_dir / PHASE_FILE
+    if not path.exists():
         return None
-
     try:
-        with open(phase_path) as f:
-            data = json.load(f)
-        return PhaseState(**data)
-    except (json.JSONDecodeError, TypeError, ValueError):
+        raw = json.loads(path.read_text())
+        return PhaseState(**{k: v for k, v in raw.items() if k in PhaseState.__dataclass_fields__})
+    except (json.JSONDecodeError, TypeError):
         return None
 
 
 def save_phase_state(claude_dir: Path, phase: PhaseState) -> None:
-    """Save phase state to file atomically.
-
-    Uses write-to-tmp-then-replace for atomicity.
-
-    Args:
-        claude_dir: Path to .claude directory
-        phase: PhaseState to save
-    """
-    phase_path = claude_dir / PHASE_FILE
-    tmp_path = claude_dir / f"{PHASE_FILE}.tmp"
-
-    data = asdict(phase)
-
-    # Write to temporary file
-    with open(tmp_path, "w") as f:
-        json.dump(data, f, indent=2)
-
-    # Atomic replace
-    os.replace(tmp_path, phase_path)
+    _atomic_write(claude_dir / PHASE_FILE, asdict(phase))
 
 
 def clear_phase_state(claude_dir: Path) -> None:
-    """Delete phase state file and gap report file.
-
-    Handles missing files gracefully.
-
-    Args:
-        claude_dir: Path to .claude directory
-    """
-    phase_path = claude_dir / PHASE_FILE
-    gap_path = claude_dir / GAP_REPORT_FILE
-
-    # Remove phase file if it exists
-    if phase_path.exists():
-        phase_path.unlink()
-
-    # Remove gap report file if it exists
-    if gap_path.exists():
-        gap_path.unlink()
+    for name in (PHASE_FILE, GAP_REPORT_FILE):
+        p = claude_dir / name
+        p.unlink(missing_ok=True)
 
 
 def acquire_lock(claude_dir: Path) -> bool:
-    """Acquire lock file, return False if already locked.
-
-    Args:
-        claude_dir: Path to .claude directory
-
-    Returns:
-        True if lock acquired, False if already locked
-    """
-    lock_path = claude_dir / LOCK_FILE
-
-    if lock_path.exists():
+    lock = claude_dir / LOCK_FILE
+    if lock.exists():
         return False
-
-    # Create lock file
-    lock_path.touch()
+    lock.write_text(str(os.getpid()))
     return True
 
 
 def release_lock(claude_dir: Path) -> None:
-    """Remove lock file.
-
-    Args:
-        claude_dir: Path to .claude directory
-    """
-    lock_path = claude_dir / LOCK_FILE
-    if lock_path.exists():
-        lock_path.unlink()
+    (claude_dir / LOCK_FILE).unlink(missing_ok=True)
 
 
 def load_config(claude_dir: Path) -> dict:
-    """Load config from config.yaml.
-
-    Args:
-        claude_dir: Path to .claude directory
-
-    Returns:
-        Configuration dictionary
-
-    Raises:
-        FileNotFoundError: If config.yaml does not exist
-    """
-    config_path = claude_dir / "config.yaml"
-
-    if not config_path.exists():
-        raise FileNotFoundError(f"Config file not found: {config_path}")
-
-    with open(config_path) as f:
-        config = yaml.safe_load(f)
-
-    return config if config is not None else {}
+    path = claude_dir / "workflow.json"
+    if not path.exists():
+        raise FileNotFoundError(f"workflow.json not found at {claude_dir}")
+    return json.loads(path.read_text())

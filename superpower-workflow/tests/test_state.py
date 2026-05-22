@@ -189,26 +189,19 @@ class TestLocking:
 
 
 class TestConfig:
-    """Test config loading."""
-
     def test_load_config_valid(self, tmp_claude_dir):
-        """load_config reads and parses config.yaml correctly."""
-        config_path = tmp_claude_dir / "config.yaml"
-        config_data = """
-claude_dir: /path/to/.claude
-model: claude-opus-4
-max_retries: 3
-"""
-        config_path.write_text(config_data)
-
-        config = load_config(tmp_claude_dir)
-
-        assert config["claude_dir"] == "/path/to/.claude"
-        assert config["model"] == "claude-opus-4"
-        assert config["max_retries"] == 3
+        config = {
+            "schema_version": 1,
+            "spec": "spec.md",
+            "model": "opus",
+            "milestones": [],
+        }
+        (tmp_claude_dir / "workflow.json").write_text(json.dumps(config))
+        loaded = load_config(tmp_claude_dir)
+        assert loaded["model"] == "opus"
+        assert loaded["schema_version"] == 1
 
     def test_load_config_missing_raises(self, tmp_claude_dir):
-        """load_config raises FileNotFoundError when config.yaml is missing."""
         with pytest.raises(FileNotFoundError):
             load_config(tmp_claude_dir)
 
