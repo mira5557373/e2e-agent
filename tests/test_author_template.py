@@ -1,11 +1,16 @@
 """Tests for Author template helpers and spec rendering."""
 
 from e2e_agent.author.template import (
+    build_selectors_used,
+    extract_imports,
     render_assertion,
+    render_spec,
     selector_for_button,
     selector_for_field,
 )
+from e2e_agent.author.types import AuthorConfig
 from e2e_agent.enums import SelectorStrategy
+from e2e_agent.types import FlowSpec
 
 # --- selector_for_field ---
 
@@ -81,3 +86,134 @@ def test_render_assertion_unknown():
     result = render_assertion("custom check XYZ", "/page")
     assert "// Assert:" in result
     assert "custom check XYZ" in result
+
+
+# --- Helpers for render_spec tests ---
+
+
+def _make_flow(**overrides) -> FlowSpec:
+    defaults = dict(
+        id="FLOW0001",
+        title="About page navigation",
+        start_url="http://localhost:3000/about",
+        role=None,
+        priority="p2",
+        prerequisites=[],
+        required_data={},
+        required_fixtures=[],
+        must_assert=["page loads without error"],
+        related_routes=["/about"],
+        related_files=["app/about/page.tsx"],
+        estimated_tokens=1500,
+        tags=[],
+    )
+    defaults.update(overrides)
+    return FlowSpec(**defaults)
+
+
+def _make_config(**overrides) -> AuthorConfig:
+    defaults = dict(test_dir="tests", base_url="http://localhost:3000")
+    defaults.update(overrides)
+    return AuthorConfig(**defaults)
+
+
+# --- render_spec basic ---
+
+
+def test_render_spec_basic():
+    content = render_spec(_make_flow(), _make_config())
+    assert "import { test, expect } from '@playwright/test';" in content
+    assert "test.describe('About page navigation'" in content
+    assert "page.goto('/about')" in content
+    assert "waitForLoadState" in content
+
+
+def test_render_spec_with_form_data():
+    flow = _make_flow(
+        title="Login authentication",
+        start_url="http://localhost:3000/login",
+        required_data={"email": "user@example.com", "password": "secret"},
+        must_assert=["redirect to dashboard"],
+    )
+    content = render_spec(flow, _make_config())
+    assert "getByLabel(/email/i)" in content
+    assert ".fill('user@example.com')" in content
+    assert "getByLabel(/password/i)" in content
+    assert ".fill('secret')" in content
+    assert ".click()" in content
+    assert "dashboard" in content
+
+
+def test_render_spec_testid_strategy():
+    flow = _make_flow(
+        required_data={"email": "test@test.com"},
+    )
+    config = _make_config(selector_strategy=SelectorStrategy.TESTID_STRICT)
+    content = render_spec(flow, config)
+    assert "getByTestId('email')" in content
+    assert "getByTestId('submit-btn')" in content
+
+
+def test_render_spec_with_auth_role():
+    flow = _make_flow(role="admin")
+    content = render_spec(flow, _make_config())
+    assert "storageState" in content
+    assert "admin" in content
+
+
+def test_render_spec_no_auth_role():
+    flow = _make_flow(role=None)
+    content = render_spec(flow, _make_config())
+    assert "storageState" not in content
+
+
+def test_render_spec_ends_with_newline():
+    content = render_spec(_make_flow(), _make_config())
+    assert content.endswith("\n")
+
+
+# --- extract_imports ---
+
+
+def test_extract_imports():
+    content = render_spec(_make_flow(), _make_config())
+    imports = extract_imports(content)
+    assert len(imports) >= 1
+    assert any("@playwright/test" in imp for imp in imports)
+
+
+def test_extract_imports_empty():
+    assert extract_imports("no imports here\njust code") == []
+
+
+# --- build_selectors_used ---
+
+
+def test_build_selectors_used_with_data():
+    flow = _make_flow(required_data={"email": "a@b.com", "password": "x"})
+    config = _make_config()
+    selectors = build_selectors_used(flow, config)
+    assert "navigation" in selectors
+    assert "email_input" in selectors
+    assert "password_input" in selectors
+    assert "submit_button" in selectors
+
+
+def test_build_selectors_used_no_form_data():
+    flow = _make_flow(required_data={})
+    selectors = build_selectors_used(flow, _make_config())
+    assert "navigation" in selectors
+    assert len(selectors) == 1
+
+
+def test_render_spec_title_with_single_quote():
+    flow = _make_flow(title="User's profile page")
+    content = render_spec(flow, _make_config())
+    assert "User\\'s profile page" in content
+
+
+def test_render_spec_empty_must_assert():
+    flow = _make_flow(must_assert=[])
+    content = render_spec(flow, _make_config())
+    assert "test.describe" in content
+    assert content.endswith("\n")
