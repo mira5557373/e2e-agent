@@ -23,3 +23,7 @@ class KnowledgeStoreError(E2eAgentError):
 
 class OptimisticLockError(KnowledgeStoreError):
     """Raised when a write conflicts with a concurrent update."""
+
+
+class IndexerError(E2eAgentError):
+    """Raised when the indexer encounters an unrecoverable failure."""

@@ -3,6 +3,8 @@ import time
 from e2e_agent.events import (
     Event,
     EventBus,
+    IndexerWarning,
+    IndexReady,
     JobCompleted,
     JobFailed,
     JobStarted,
@@ -293,3 +295,76 @@ def test_knowledge_updated_defaults():
     )
     assert evt.kind == ""
     assert evt.keys_changed == []
+
+
+def test_index_ready_event():
+    evt = IndexReady(
+        event_id="",
+        seq=0,
+        parent_event_id=None,
+        job_id="",
+        flow_id=None,
+        subagent="coordinator",
+        timestamp=0.0,
+        level="info",
+        framework="nextjs",
+        monorepo_layout="turborepo",
+        routes=12,
+        components=8,
+        endpoints=5,
+    )
+    assert evt.framework == "nextjs"
+    assert evt.monorepo_layout == "turborepo"
+    assert evt.routes == 12
+    assert evt.components == 8
+    assert evt.endpoints == 5
+
+
+def test_index_ready_defaults():
+    evt = IndexReady(
+        event_id="",
+        seq=0,
+        parent_event_id=None,
+        job_id="",
+        flow_id=None,
+        subagent=None,
+        timestamp=0.0,
+        level="info",
+    )
+    assert evt.framework == ""
+    assert evt.monorepo_layout is None
+    assert evt.routes == 0
+    assert evt.components == 0
+    assert evt.endpoints == 0
+
+
+def test_indexer_warning_event():
+    evt = IndexerWarning(
+        event_id="",
+        seq=0,
+        parent_event_id=None,
+        job_id="",
+        flow_id=None,
+        subagent="coordinator",
+        timestamp=0.0,
+        level="warn",
+        file="app/broken/page.tsx",
+        reason="syntax error on line 42",
+    )
+    assert evt.file == "app/broken/page.tsx"
+    assert evt.reason == "syntax error on line 42"
+
+
+def test_indexer_warning_defaults():
+    evt = IndexerWarning(
+        event_id="",
+        seq=0,
+        parent_event_id=None,
+        job_id="",
+        flow_id=None,
+        subagent=None,
+        timestamp=0.0,
+        level="warn",
+    )
+    assert evt.file == ""
+    assert evt.reason == ""

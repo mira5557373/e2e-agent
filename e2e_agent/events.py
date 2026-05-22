@@ -59,6 +59,21 @@ class KnowledgeUpdated(Event):
     keys_changed: list[str] = field(default_factory=list)
 
 
+@dataclass
+class IndexReady(Event):
+    framework: str = ""
+    monorepo_layout: str | None = None
+    routes: int = 0
+    components: int = 0
+    endpoints: int = 0
+
+
+@dataclass
+class IndexerWarning(Event):
+    file: str = ""
+    reason: str = ""
+
+
 logger = logging.getLogger(__name__)
 
 

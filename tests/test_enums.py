@@ -1,5 +1,10 @@
 from e2e_agent.enums import EntryKind, ErrorKind, FailureKind, SelectorStrategy
-from e2e_agent.exceptions import E2eAgentError, KnowledgeStoreError, OptimisticLockError
+from e2e_agent.exceptions import (
+    E2eAgentError,
+    IndexerError,
+    KnowledgeStoreError,
+    OptimisticLockError,
+)
 
 
 def test_failure_kind_has_sixteen_members():
@@ -69,3 +74,9 @@ def test_entry_kind_is_str():
 def test_knowledge_store_error_hierarchy():
     assert issubclass(KnowledgeStoreError, E2eAgentError)
     assert issubclass(OptimisticLockError, KnowledgeStoreError)
+
+
+def test_indexer_error_hierarchy():
+    assert issubclass(IndexerError, E2eAgentError)
+    err = IndexerError("indexer_unrecoverable: test")
+    assert "indexer_unrecoverable" in str(err)
