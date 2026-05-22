@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 from e2e_agent.author.types import AuthorConfig
 from e2e_agent.enums import SelectorStrategy
-from e2e_agent.types import FlowSpec
+from e2e_agent.types import FlowSpec, Viewport
 
 
 def selector_for_field(field_name: str, strategy: SelectorStrategy) -> str:
@@ -60,25 +60,96 @@ def _extract_redirect_target(assertion: str) -> str:
 def render_spec(flow: FlowSpec, config: AuthorConfig) -> str:
     """Render a Playwright TypeScript spec from a FlowSpec."""
     lines: list[str] = []
-    lines.append("import { test, expect } from '@playwright/test';")
+    _add_imports(lines, config)
     lines.append("")
 
     route = _extract_route(flow.start_url)
+    multi_vp = len(config.viewports) > 1
+
+    if multi_vp:
+        _add_viewport_const(lines, config.viewports)
+        lines.append("")
+
     lines.append(f"test.describe('{_escape_ts(flow.title)}', () => {{")
 
     if flow.role:
         lines.append(f"  test.use({{ storageState: '.e2e-agent/auth/{flow.role}.json' }});")
         lines.append("")
 
+    if multi_vp:
+        _add_viewport_tests(lines, flow, config, route)
+    else:
+        _add_single_test(lines, flow, config, route)
+
+    if config.a11y:
+        lines.append("")
+        _add_a11y_test(lines, route)
+
+    if config.visual_regression:
+        lines.append("")
+        _add_visual_test(lines, route)
+
+    lines.append("});")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _add_imports(lines: list[str], config: AuthorConfig) -> None:
+    lines.append("import { test, expect } from '@playwright/test';")
+    if config.a11y:
+        lines.append("import AxeBuilder from '@axe-core/playwright';")
+
+
+def _add_viewport_const(lines: list[str], viewports: list[Viewport]) -> None:
+    lines.append("const VIEWPORTS = [")
+    for vp in viewports:
+        mobile = "true" if vp.is_mobile else "false"
+        lines.append(
+            f"  {{ name: '{vp.name}', width: {vp.width},"
+            f" height: {vp.height}, isMobile: {mobile} }},"
+        )
+    lines.append("];")
+
+
+def _add_single_test(lines: list[str], flow: FlowSpec, config: AuthorConfig, route: str) -> None:
     action = _test_action(flow)
     lines.append(f"  test('should {action}', async ({{ page }}) => {{")
     lines.append(f"    await page.goto('{route}');")
     _add_form_fills(lines, flow, config, indent=4)
     _add_assertions(lines, flow, route, indent=4)
     lines.append("  });")
-    lines.append("});")
-    lines.append("")
-    return "\n".join(lines)
+
+
+def _add_viewport_tests(lines: list[str], flow: FlowSpec, config: AuthorConfig, route: str) -> None:
+    action = _test_action(flow)
+    lines.append("  for (const vp of VIEWPORTS) {")
+    lines.append(f"    test(`${{vp.name}}: should {action}`, async ({{ browser }}) => {{")
+    lines.append("      const context = await browser.newContext({")
+    lines.append("        viewport: { width: vp.width, height: vp.height },")
+    lines.append("        isMobile: vp.isMobile,")
+    lines.append("      });")
+    lines.append("      const page = await context.newPage();")
+    lines.append(f"      await page.goto('{route}');")
+    _add_form_fills(lines, flow, config, indent=6)
+    _add_assertions(lines, flow, route, indent=6)
+    lines.append("      await context.close();")
+    lines.append("    });")
+    lines.append("  }")
+
+
+def _add_a11y_test(lines: list[str], route: str) -> None:
+    lines.append("  test('should have no accessibility violations', async ({ page }) => {")
+    lines.append(f"    await page.goto('{route}');")
+    lines.append("    const results = await new AxeBuilder({ page }).analyze();")
+    lines.append("    expect(results.violations).toEqual([]);")
+    lines.append("  });")
+
+
+def _add_visual_test(lines: list[str], route: str) -> None:
+    lines.append("  test('should match visual snapshot', async ({ page }) => {")
+    lines.append(f"    await page.goto('{route}');")
+    lines.append("    await expect(page).toHaveScreenshot();")
+    lines.append("  });")
 
 
 def extract_imports(content: str) -> list[str]:

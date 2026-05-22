@@ -10,7 +10,7 @@ from e2e_agent.author.template import (
 )
 from e2e_agent.author.types import AuthorConfig
 from e2e_agent.enums import SelectorStrategy
-from e2e_agent.types import FlowSpec
+from e2e_agent.types import FlowSpec, Viewport
 
 # --- selector_for_field ---
 
@@ -217,3 +217,75 @@ def test_render_spec_empty_must_assert():
     content = render_spec(flow, _make_config())
     assert "test.describe" in content
     assert content.endswith("\n")
+
+
+# --- viewport / a11y / visual regression ---
+
+
+def test_render_spec_multi_viewport():
+    flow = _make_flow()
+    config = _make_config(
+        viewports=[
+            Viewport(name="desktop", width=1280, height=800),
+            Viewport(name="mobile", width=375, height=812, is_mobile=True),
+        ]
+    )
+    content = render_spec(flow, config)
+    assert "VIEWPORTS" in content
+    assert "desktop" in content
+    assert "mobile" in content
+    assert "browser.newContext" in content
+    assert "context.close()" in content
+
+
+def test_render_spec_single_viewport_no_loop():
+    flow = _make_flow()
+    config = _make_config(viewports=[Viewport(name="desktop", width=1280, height=800)])
+    content = render_spec(flow, config)
+    assert "VIEWPORTS" not in content
+    assert "browser.newContext" not in content
+
+
+def test_render_spec_a11y_block():
+    flow = _make_flow()
+    config = _make_config(a11y=True)
+    content = render_spec(flow, config)
+    assert "AxeBuilder" in content
+    assert "accessibility violations" in content
+    assert "results.violations" in content
+
+
+def test_render_spec_visual_regression_block():
+    flow = _make_flow()
+    config = _make_config(visual_regression=True)
+    content = render_spec(flow, config)
+    assert "toHaveScreenshot" in content
+    assert "visual snapshot" in content
+
+
+def test_render_spec_all_features():
+    flow = _make_flow(
+        required_data={"email": "a@b.com"},
+        must_assert=["page loads without error"],
+    )
+    config = _make_config(
+        viewports=[
+            Viewport(name="desktop", width=1280, height=800),
+            Viewport(name="mobile", width=375, height=812, is_mobile=True),
+        ],
+        a11y=True,
+        visual_regression=True,
+    )
+    content = render_spec(flow, config)
+    assert "VIEWPORTS" in content
+    assert "AxeBuilder" in content
+    assert "toHaveScreenshot" in content
+    assert ".fill(" in content
+
+
+def test_render_spec_a11y_import():
+    flow = _make_flow()
+    config = _make_config(a11y=True)
+    content = render_spec(flow, config)
+    imports = extract_imports(content)
+    assert any("AxeBuilder" in imp for imp in imports)
