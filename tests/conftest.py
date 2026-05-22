@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from e2e_agent.author.types import AuthorConfig
 from e2e_agent.events import EventBus
 from e2e_agent.explorer.types import ExplorerConfig
 from e2e_agent.indexer.types import FrameworkFingerprint, ProjectIndex, RouteInfo
@@ -205,3 +206,8 @@ def explorer_index() -> ProjectIndex:
             RouteInfo(path="/api/users", file_path="app/api/users/route.ts"),
         ],
     )
+
+
+@pytest.fixture
+def author_config() -> AuthorConfig:
+    return AuthorConfig(test_dir="tests", base_url="http://localhost:3000")
