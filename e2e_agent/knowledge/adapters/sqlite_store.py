@@ -128,6 +128,32 @@ class SqliteStore:
         self._conn.commit()
         return self._row_to_entry(row)
 
+    def delete(self, kind: EntryKind, key: str) -> bool:
+        cursor = self._conn.execute(
+            "DELETE FROM knowledge_entries WHERE kind = ? AND key = ?",
+            (kind.value, key),
+        )
+        self._conn.commit()
+        return cursor.rowcount > 0
+
+    def list_entries(self, kind: EntryKind | None = None) -> list[KnowledgeEntry]:
+        if kind is not None:
+            rows = self._conn.execute(
+                f"SELECT {_COLUMNS} FROM knowledge_entries WHERE kind = ? ORDER BY key",
+                (kind.value,),
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                f"SELECT {_COLUMNS} FROM knowledge_entries ORDER BY kind, key"
+            ).fetchall()
+        return [self._row_to_entry(row) for row in rows]
+
+    def total_size_bytes(self) -> int:
+        row = self._conn.execute(
+            "SELECT COALESCE(SUM(size_bytes), 0) FROM knowledge_entries"
+        ).fetchone()
+        return row[0]
+
     def close(self) -> None:
         self._conn.close()
 

@@ -137,3 +137,53 @@ def test_put_with_expected_version_on_missing_entry_raises(store: SqliteStore):
     entry = KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="missing", sha="s1", payload={})
     with pytest.raises(OptimisticLockError, match="not found"):
         store.put(entry, expected_version=1)
+
+
+def test_delete_existing_entry(store: SqliteStore):
+    entry = KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s1", payload={"a": 1})
+    store.put(entry)
+    assert store.delete(EntryKind.SELECTOR_MAP, "k1") is True
+    assert store.get(EntryKind.SELECTOR_MAP, "k1") is None
+
+
+def test_delete_missing_entry_returns_false(store: SqliteStore):
+    assert store.delete(EntryKind.SELECTOR_MAP, "nonexistent") is False
+
+
+def test_list_entries_all(store: SqliteStore):
+    store.put(KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s1", payload={}))
+    store.put(KnowledgeEntry(kind=EntryKind.CODE_SUMMARY, key="k2", sha="s2", payload={}))
+    store.put(KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k3", sha="s3", payload={}))
+
+    entries = store.list_entries()
+    assert len(entries) == 3
+
+
+def test_list_entries_filtered_by_kind(store: SqliteStore):
+    store.put(KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s1", payload={}))
+    store.put(KnowledgeEntry(kind=EntryKind.CODE_SUMMARY, key="k2", sha="s2", payload={}))
+    store.put(KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k3", sha="s3", payload={}))
+
+    entries = store.list_entries(kind=EntryKind.SELECTOR_MAP)
+    assert len(entries) == 2
+    assert all(e.kind == EntryKind.SELECTOR_MAP for e in entries)
+
+
+def test_list_entries_empty(store: SqliteStore):
+    assert store.list_entries() == []
+
+
+def test_total_size_bytes(store: SqliteStore):
+    store.put(
+        KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k1", sha="s1", payload={"data": "a"})
+    )
+    store.put(
+        KnowledgeEntry(kind=EntryKind.SELECTOR_MAP, key="k2", sha="s2", payload={"data": "b"})
+    )
+
+    total = store.total_size_bytes()
+    assert total > 0
+
+
+def test_total_size_bytes_empty(store: SqliteStore):
+    assert store.total_size_bytes() == 0
