@@ -103,6 +103,38 @@ class FlowsPlanned(Event):
     routes_explored_pct: float = 0.0
 
 
+@dataclass
+class DraftStarted(Event):
+    """Emitted when the Author begins drafting a spec (spec section 7.2)."""
+
+    mode: str = "new"
+
+
+@dataclass
+class DraftCompleted(Event):
+    """Emitted when the Author successfully produces a draft (spec section 7.2)."""
+
+    path: str = ""
+    selectors_count: int = 0
+    assertions_count: int = 0
+
+
+@dataclass
+class DraftFailed(Event):
+    """Emitted when the Author fails to produce a draft (spec section 7.2)."""
+
+    reason: str = ""
+
+
+@dataclass
+class DraftValidationRun(Event):
+    """Emitted after each validation attempt on a draft (spec section 5.2)."""
+
+    attempt: int = 0
+    typecheck_ok: bool = False
+    lint_ok: bool = False
+
+
 logger = logging.getLogger(__name__)
 
 
