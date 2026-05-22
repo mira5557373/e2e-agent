@@ -1,7 +1,7 @@
 # superpower-workflow — Design Spec
 
 **Date:** 2026-05-22
-**Spec version:** 1.0
+**Spec version:** 1.1 (validation revision)
 **Status:** Approved for implementation planning
 **Owner:** project author
 **Runtime:** Python 3.11+
@@ -49,7 +49,7 @@ HUMAN (interactive)                    AUTOMATION (unattended)
 ### Goals
 - Fully unattended execution of the 10-step per-milestone workflow
 - Reusable across any project with a superpowers spec
-- Convergence-based review loops (not fixed iteration counts)
+- Convergence-based review loops (gap-count-driven, with max_iterations as a safety cap)
 - Resumable from any failure point
 - Cost-controlled with per-phase and total budget caps
 - Cross-platform (Windows, macOS, Linux)
@@ -96,9 +96,10 @@ sw run
   ├── Pre-flight checks (lockfile, clean git, green tests, budget)
   ├── Auto-decompose if no milestones in config
   ├── For each milestone:
-  │   ├── git tag pre-{milestone}              (rollback point)
   │   ├── Phase A: claude -p "Plan + Ultrathink"
   │   │   └── Stop hook enforces convergence loop
+  │   ├── Capture plan_commit_sha (HEAD after Phase A)
+  │   ├── git tag pre-impl/{milestone}         (rollback point)
   │   ├── Phase B: claude -p "Implement"
   │   ├── Phase C: claude -p "Review + Fix"
   │   │   └── Stop hook enforces convergence loop
@@ -121,6 +122,8 @@ The Stop hook (`convergence_gate.py`) enforces review loops:
 
 **Hook NEVER runs tests.** It only reads the gap report. Testing is the skill's responsibility.
 
+**Lifecycle:** The orchestrator creates `.workflow-phase.json` at the start of Phase A and Phase C, and deletes it at the end of each phase. The skill writes `.gap-report.json` during its analysis. Both files are transient.
+
 **Safety:** Hook checks for `.workflow-phase.json` first. If absent (normal interactive session), exits 0 immediately. Interactive sessions are never affected.
 
 ### 3.4 The Gap Report Contract
@@ -131,16 +134,23 @@ Skills write `.claude/.gap-report.json` with this exact schema:
 {
   "pass": 2,
   "critical_gaps": 0,
+  "architectural_gaps": 1,
   "important_gaps": 2,
   "minor_gaps": 5,
   "deferred_gaps": 3,
   "total_gaps_found": 10,
   "gaps_fixed_this_pass": 4,
+  "tests_green": true,
+  "lint_clean": true,
   "converged": true
 }
 ```
 
-**Critical:** `critical_gaps` and `important_gaps` count gaps **remaining after this pass's fixes**, not total ever found. This is the convergence signal.
+**Field semantics:**
+- `critical_gaps` and `important_gaps` count gaps **remaining after this pass's fixes**, not total ever found. These are the convergence signals.
+- `architectural_gaps` counts 🔴-architectural gaps (needs human judgment). These are **informational only** — the hook ignores them for convergence. They are reported in status/logs.
+- `tests_green` and `lint_clean` reflect the state after this pass's fixes.
+- `converged` is informational (for logging/status). The hook computes convergence from gap counts + test/lint status, not from this field.
 
 ---
 
@@ -182,7 +192,7 @@ sw resume                            # Smart resume from exact failure point
 
 1. Acquire lockfile `.claude/.workflow.lock` (abort if locked)
 2. Check `git status --porcelain` (abort if uncommitted changes)
-3. Run verify commands (abort if tests/lint not green)
+3. Run verify commands (abort if not green; skip if `verify_commands` value is `null`)
 4. Check milestones exist (auto-decompose if not)
 5. Validate milestone dependency ordering
 6. Snapshot spec SHA for consistency during run
@@ -222,9 +232,9 @@ sw resume                            # Smart resume from exact failure point
     "persistent_gap_downgrade_after": 3
   },
   "verify_commands": {
-    "test": ".venv/Scripts/pytest -q",
-    "lint": ".venv/Scripts/ruff check .",
-    "format": ".venv/Scripts/ruff format --check ."
+    "test": "python -m pytest -q",
+    "lint": "python -m ruff check .",
+    "format": "python -m ruff format --check ."
   },
   "git_strategy": "main",
   "notification_webhook": null,
@@ -259,7 +269,9 @@ State writes are **atomic** (write to `.tmp`, then `os.replace()`). State tracks
 ```json
 {
   "current_milestone_index": 3,
-  "current_phase": null,
+  "current_step": null,
+  "last_phase_session_id": null,
+  "plan_commit_sha": null,
   "completed": ["p1-m1-foundations", "p1-m2-knowledgestore", "p1-m3-indexer"],
   "total_cost_usd": 127.45,
   "spec_sha": "abc123",
@@ -313,7 +325,7 @@ Persistent important gaps (same gap across 3 consecutive passes) → auto-downgr
 
 **Trigger:** Orchestrator invokes during Phase C, or user invokes after completing implementation.
 
-**Scope:** Files from `git diff --name-only <plan-commit>..HEAD`.
+**Scope:** Files from `git diff --name-only <plan-commit>..HEAD`, where `plan_commit_sha` is captured by the orchestrator after Phase A completes and stored in `workflow-state.json`.
 
 **Differences from ultrathink:**
 - Stricter convergence: `important_gaps == 0` (not just critical)
@@ -339,7 +351,7 @@ Each `claude -p` invocation uses TWO channels:
 Do NOT ask clarifying questions. Use best judgment and note uncertainties.
 Follow all instructions in CLAUDE.md if present.
 If your context was compacted, re-read the plan or spec before continuing.
-Use conventional commits. Follow TDD when implementing.
+Use conventional commits. Follow TDD when implementing code.
 ```
 
 ### 7.2 Phase A Prompt (Plan + Ultrathink)
@@ -355,8 +367,6 @@ Context: {context_summary}
 3. Run ultrathink-gap-analysis on the plan.
 4. Fix critical gaps inline. Write .claude/.gap-report.json.
 5. Commit the final plan.
-
-Verification: {verify_test}, {verify_lint}, {verify_format}
 ```
 
 ### 7.3 Phase B Prompt (Implement)
@@ -397,6 +407,8 @@ git push origin {branch} --tags
 If push fails, report TAG_ONLY.
 ```
 
+`{branch}` is derived from `git_strategy`: `"main"` → `main`, `"branch_per_milestone"` → `milestone/{name}`.
+
 ### 7.6 Context Generation
 
 The `{context_summary}` placeholder is auto-generated by the orchestrator from git history:
@@ -419,7 +431,9 @@ Capped at 200 words to prevent prompt bloat.
 | Network failure | Retryable | 3 retries, exponential backoff (10s/30s/90s) |
 | Phase timeout (2h) | Conditional | Check git log for progress; resume or retry |
 | Tests fail after max review iterations | Fatal | Stop, log error with gap report contents |
-| Budget exceeded (per-phase) | Fatal | Stop phase, advance to next or halt |
+| Budget exceeded (Phase A) | Fatal | Halt milestone (can't implement without a plan) |
+| Budget exceeded (Phase B) | Conditional | Advance to Phase C (review partial work) |
+| Budget exceeded (Phase C) | Non-fatal | Log warning, advance to Phase D (push what exists) |
 | Total budget exceeded | Fatal | Stop run entirely |
 | Oversized plan (>25 tasks) | Recoverable | Log suggestion to split milestone |
 | Malformed gap report | Retryable | Hook sends "rewrite gap report" via exit 2 |
@@ -430,16 +444,16 @@ Capped at 200 words to prevent prompt bloat.
 If Phase B times out with partial progress:
 - Check `git log` for committed tasks since `pre-{milestone}` tag
 - If ≥50% tasks completed: advance to Phase C (review partial implementation)
-- If <50% tasks completed: retry Phase B with `claude -p --continue`
+- If <50% tasks completed: retry Phase B with `claude -p --resume {session_id}` (session ID captured from Phase B's JSON output)
 
 ### 8.3 Rollback
 
-Before Phase B, the orchestrator creates `git tag pre-{milestone}`. If Phase C exhausts retries:
+Before Phase B, the orchestrator creates `git tag pre-impl/{milestone}`. If Phase C exhausts retries:
 
 ```
 FATAL: Milestone {name} failed after {n} review iterations.
   2 critical gaps remaining.
-  Rollback: git reset --hard pre-{name}
+  Rollback: git reset --hard pre-impl/{name}
   Then: sw resume
 ```
 
@@ -451,7 +465,7 @@ FATAL: Milestone {name} failed after {n} review iterations.
 
 `sw decompose` runs two `claude -p` calls:
 
-**Pass 1 — Propose:**
+**Pass 1 — Propose** (uses `--json-schema` to enforce structured output):
 ```
 Read the spec at {spec_path}. Identify implementation milestones.
 Rules:
@@ -459,7 +473,7 @@ Rules:
 - Group by dependency (foundations first)
 - Each milestone independently testable
 - Name format: {phase}-m{N}-{short-name}
-Output as JSON matching the milestones schema.
+Output as JSON array of milestones, each with: name, spec_sections, description, depends_on.
 ```
 
 **Pass 2 — Validate:**
@@ -550,9 +564,11 @@ sw run                               # Execute unattended
 ```
 converged = (
     critical_gaps == 0 AND
-    (important_new <= 3 OR important_new <= previous_pass * 0.5)
+    (important_gaps <= 3 OR important_gaps <= previous_pass_important * 0.5)
 ) OR pass >= max_iterations (default 5)
 ```
+
+`important_gaps` refers to the value in the current pass's gap report (remaining after fixes). `previous_pass_important` is the `important_gaps` from the prior pass.
 
 ### 11.2 Implementation Review (Phase C)
 
@@ -560,9 +576,11 @@ converged = (
 converged = (
     critical_gaps == 0 AND
     important_gaps == 0 AND
-    tests_green AND lint_clean
+    tests_green == true AND lint_clean == true
 ) OR pass >= max_iterations (default 5)
 ```
+
+`tests_green` and `lint_clean` are read from the gap report, where the skill records them after running verify commands.
 
 ### 11.3 Persistent Gap Auto-Downgrade
 
@@ -644,3 +662,4 @@ This spec was validated through 4 ultrathink passes during brainstorming:
 - **Pass 3:** 25 gaps (operations, reliability, edge cases)
 - **Pass 4:** 20 gaps (prompts, recovery, runtime)
 - **Total: 93 gaps** — all critical and important resolved in design
+- **Spec self-review (v1.1):** 16 issues found (contradictions, ambiguities, missing field semantics, cross-platform issues, cross-section inconsistencies). All fixed inline.
