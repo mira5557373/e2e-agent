@@ -13,7 +13,12 @@ from e2e_agent.policies import NetworkPolicy, PathPolicy
 
 @dataclass
 class ToolContext:
-    """Execution context passed to every tool call."""
+    """Execution context passed to every tool call.
+
+    The config field carries the ProjectConfig (or None before the Coordinator wires it).
+    Typed as Any to avoid coupling this module to the pydantic config layer; tool
+    implementations import ProjectConfig themselves when they need specific fields.
+    """
 
     project_root: Path
     path_policy: PathPolicy
