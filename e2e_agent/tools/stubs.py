@@ -21,12 +21,18 @@ def _make_not_implemented(qualified_name: str) -> Any:
     return handler
 
 
-def _stub(name: str, group: ToolGroup, *, read_only: bool = False, **overrides: Any) -> ToolDef:
+def _stub(
+    name: str,
+    group: ToolGroup,
+    *,
+    read_only: bool = False,
+    timeout_s: float | None = None,
+) -> ToolDef:
     return ToolDef(
         name=name,
         group=group,
         handler=_make_not_implemented(f"{group}.{name}"),
-        timeout_s=overrides.get("timeout_s", DEFAULT_TIMEOUTS.get(group, 5.0)),
+        timeout_s=timeout_s if timeout_s is not None else DEFAULT_TIMEOUTS.get(group, 5.0),
         description=f"{group}.{name} (stub)",
         read_only=read_only,
         version=1,
