@@ -12,6 +12,8 @@ from e2e_agent.indexer.types import ProjectIndex, RouteInfo
 def quick_scan(
     index: ProjectIndex,
     base_url: str,
+    *,
+    prompt: str | None = None,
 ) -> list[CandidateFlow]:
     """Derive candidate flows from routes without launching the browser."""
     candidates: list[CandidateFlow] = []
@@ -19,6 +21,8 @@ def quick_scan(
         if _is_api_route(route.path):
             continue
         candidates.append(_route_to_candidate(route))
+    if prompt:
+        _apply_prompt_hints(candidates, prompt)
     return candidates
 
 
@@ -67,3 +71,21 @@ def _route_to_intent(route: str) -> str:
     cleaned = re.sub(r"\[\w+\]", "item", cleaned)
     parts = [p for p in cleaned.strip("/").split("/") if p]
     return "_".join(parts).lower().replace("-", "_") + "_navigation"
+
+
+def _apply_prompt_hints(candidates: list[CandidateFlow], prompt: str) -> None:
+    prompt_lower = prompt.lower()
+    words = set(re.findall(r"\b\w+\b", prompt_lower))
+    for candidate in candidates:
+        segments = [
+            p for p in candidate.route.lower().strip("/").split("/") if p and not p.startswith("[")
+        ]
+        route_parts: set[str] = set()
+        for seg in segments:
+            route_parts.update(seg.split("-"))
+        if route_parts & words:
+            if candidate.priority == "p2":
+                candidate.priority = "p1"
+            elif candidate.priority == "p1":
+                candidate.priority = "p0"
+            candidate.tags.append("prompt_match")

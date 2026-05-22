@@ -156,3 +156,74 @@ def test_quick_scan_dynamic_route_title():
     result = quick_scan(index, "http://localhost:3000")
     assert "Blog" in result[0].title
     assert "Detail" in result[0].title
+
+
+def test_quick_scan_prompt_boosts_p2_to_p1():
+    index = _make_index(
+        [
+            RouteInfo(path="/about", file_path="app/about/page.tsx"),
+            RouteInfo(path="/blog", file_path="app/blog/page.tsx"),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000", prompt="test the about page")
+    about = [c for c in result if c.route == "/about"][0]
+    blog = [c for c in result if c.route == "/blog"][0]
+    assert about.priority == "p1"
+    assert "prompt_match" in about.tags
+    assert blog.priority == "p2"
+    assert "prompt_match" not in blog.tags
+
+
+def test_quick_scan_prompt_boosts_p1_to_p0():
+    index = _make_index(
+        [
+            RouteInfo(path="/search", file_path="app/search/page.tsx"),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000", prompt="verify search works")
+    assert result[0].priority == "p0"
+    assert "prompt_match" in result[0].tags
+
+
+def test_quick_scan_prompt_does_not_boost_p0():
+    index = _make_index(
+        [
+            RouteInfo(path="/login", file_path="app/login/page.tsx"),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000", prompt="test login")
+    assert result[0].priority == "p0"
+
+
+def test_quick_scan_no_prompt_no_boost():
+    index = _make_index(
+        [
+            RouteInfo(path="/about", file_path="app/about/page.tsx"),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000")
+    assert result[0].priority == "p2"
+    assert "prompt_match" not in result[0].tags
+
+
+def test_quick_scan_prompt_ignores_dynamic_segments():
+    index = _make_index(
+        [
+            RouteInfo(
+                path="/blog/[slug]", file_path="app/blog/[slug]/page.tsx", dynamic_segments=["slug"]
+            ),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000", prompt="test blog pages")
+    assert result[0].priority == "p1"
+    assert "prompt_match" in result[0].tags
+
+
+def test_quick_scan_prompt_matches_hyphenated_segments():
+    index = _make_index(
+        [
+            RouteInfo(path="/forgot-password", file_path="app/forgot-password/page.tsx"),
+        ]
+    )
+    result = quick_scan(index, "http://localhost:3000", prompt="test forgot flow")
+    assert "prompt_match" in result[0].tags
