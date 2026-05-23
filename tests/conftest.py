@@ -516,6 +516,9 @@ class FakeRedis:
     async def set(self, key, value, **kw):
         self._data[key] = value
 
+    async def setex(self, key, ttl, value):
+        self._data[key] = value
+
     async def exists(self, key):
         return 1 if key in self._data else 0
 
