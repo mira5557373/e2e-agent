@@ -28,19 +28,19 @@ from e2e_agent.indexer.types import (
 from e2e_agent.knowledge.store import KnowledgeStore
 
 __all__ = [
-    "build_generic_index",
-    "build_or_load_incremental",
     "ComponentInfo",
-    "detect_framework",
-    "detect_monorepo",
     "EndpointInfo",
-    "extract_components",
-    "extract_endpoints",
-    "extract_routes",
     "FrameworkFingerprint",
     "MonorepoInfo",
     "ProjectIndex",
     "RouteInfo",
+    "build_generic_index",
+    "build_or_load_incremental",
+    "detect_framework",
+    "detect_monorepo",
+    "extract_components",
+    "extract_endpoints",
+    "extract_routes",
     "find_source_dir",
 ]
 

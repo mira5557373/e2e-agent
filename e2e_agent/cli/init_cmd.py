@@ -124,6 +124,14 @@ async def cmd_init(*, project_root: Path, yes: bool = False) -> int:
     if config_path.exists():
         _scaffold_skill_md(project_root)
         _ensure_root_gitignore(project_root)
+        base_url = "http://localhost:3000"
+        try:
+            data = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and "base_url" in data:
+                base_url = data["base_url"]
+        except Exception:
+            pass
+        scaffold_playwright_config(project_root, base_url=base_url)
         print(f"Already initialized: {config_path}")
         return SUCCESS
 

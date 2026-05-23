@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-import dataclasses  # noqa: F401 — used in later test classes
-import importlib  # noqa: F401 — used in later test classes
-import inspect  # noqa: F401 — used in later test classes
-import pkgutil  # noqa: F401 — used in later test classes
-import re as re_mod  # noqa: F401 — used in later test classes
-import tomllib  # noqa: F401 — used in later test classes
-from pathlib import Path  # noqa: F401 — used in later test classes
+import dataclasses
+import importlib
+import inspect
+import pkgutil
+import re as re_mod
+import tomllib
+from pathlib import Path
 
-import pytest  # noqa: F401
+import pytest
 
 import e2e_agent
-import e2e_agent.events  # noqa: F401 — used in later test classes
-from e2e_agent.config import ProjectConfig, default_config_dict, load_config  # noqa: F401
-from e2e_agent.exceptions import ConfigError  # noqa: F401
+import e2e_agent.events
+from e2e_agent.config import ProjectConfig, default_config_dict, load_config
+from e2e_agent.exceptions import ConfigError
 
 
 class TestRootPackageAPI:

@@ -116,7 +116,7 @@ e2e_agent/
 
 ### P1.M14 — Polish
 ~30 tests. Final P1 hardening.
-- Root `__init__.py` with curated `__all__` (40 public symbols)
+- Root `__init__.py` with curated `__all__` (39 public symbols)
 - PEP 561 `py.typed` marker for downstream type checkers
 - Version consistency: `__version__` matches pyproject.toml
 - Circular import detection test across all submodules

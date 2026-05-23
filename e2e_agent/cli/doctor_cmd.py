@@ -101,6 +101,8 @@ def check_tool_registry() -> DoctorCheck:
 
 
 def format_checks(checks: list[DoctorCheck]) -> str:
+    if not checks:
+        return "  0/0 checks passed"
     lines: list[str] = []
     max_name = max(len(c.name) for c in checks)
     for c in checks:

@@ -59,6 +59,18 @@ class NetworkPolicyModel(_Strict):
     )
     destructive_path_allowlist: list[str] = Field(default_factory=list)
 
+    @field_validator("base_url")
+    @classmethod
+    def _validate_base_url(cls, v: str) -> str:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(v)
+        if parsed.scheme not in ("http", "https"):
+            raise ValueError(f"base_url must use http or https scheme, got {parsed.scheme!r}")
+        if not parsed.netloc:
+            raise ValueError("base_url must include a host")
+        return v
+
 
 class RunnerConfigModel(_Strict):
     mode: Literal["managed", "byo"] = "managed"

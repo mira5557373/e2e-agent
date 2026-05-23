@@ -48,7 +48,7 @@ def test_invalid_selector_strategy_rejected() -> None:
                 "budgets": {},
                 "auth_roles": [],
                 "credentials_env": ".env.e2e",
-                "network_policy": {"base_url": "x", "allow_domains": [], "deny_domains": []},
+                "network_policy": {"base_url": "http://x", "allow_domains": [], "deny_domains": []},
                 "runner": {},
             }
         )
@@ -69,7 +69,7 @@ def test_unknown_field_rejected() -> None:
                 "budgets": {},
                 "auth_roles": [],
                 "credentials_env": ".env.e2e",
-                "network_policy": {"base_url": "x", "allow_domains": [], "deny_domains": []},
+                "network_policy": {"base_url": "http://x", "allow_domains": [], "deny_domains": []},
                 "runner": {},
                 "totally_unknown_field": "boom",
             }
@@ -170,6 +170,12 @@ class TestBaseUrlValidation:
         d["base_url"] = "https://app.example.com:8080"
         cfg = ProjectConfig.model_validate(d)
         assert cfg.base_url == "https://app.example.com:8080"
+
+    def test_rejects_invalid_network_policy_base_url(self):
+        d = default_config_dict()
+        d["network_policy"]["base_url"] = "ftp://example.com"
+        with pytest.raises(ConfigError, match="base_url"):
+            ProjectConfig.model_validate(d)
 
     def test_rejects_invalid_base_url_from_yaml(self, tmp_path):
         p = tmp_path / "bad_url.yaml"

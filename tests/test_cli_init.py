@@ -151,6 +151,22 @@ class TestRootGitignore:
         assert ".env.e2e" in gi.read_text(encoding="utf-8")
 
 
+class TestReinitPlaywrightConfig:
+    async def test_reinit_creates_missing_playwright_config(self, bare_project: Path):
+        """Re-init path should scaffold playwright.config.ts if missing."""
+        await cmd_init(project_root=bare_project, yes=True)
+        (bare_project / "playwright.config.ts").unlink()
+        assert not (bare_project / "playwright.config.ts").exists()
+        await cmd_init(project_root=bare_project, yes=True)
+        assert (bare_project / "playwright.config.ts").exists()
+
+    async def test_reinit_preserves_existing_playwright_config(self, bare_project: Path):
+        await cmd_init(project_root=bare_project, yes=True)
+        (bare_project / "playwright.config.ts").write_text("custom config")
+        await cmd_init(project_root=bare_project, yes=True)
+        assert (bare_project / "playwright.config.ts").read_text() == "custom config"
+
+
 class TestCmdInitPlaywright:
     async def test_scaffolds_playwright_config(self, bare_project: Path):
         await cmd_init(project_root=bare_project, yes=True)
