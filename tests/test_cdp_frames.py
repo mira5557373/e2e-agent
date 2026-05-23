@@ -3,6 +3,10 @@
 
 from __future__ import annotations
 
+import base64
+from pathlib import Path
+
+from e2e_agent.cdp.frames import FrameBuffer
 from e2e_agent.events import Event, EventBus, ScreencastFrame
 
 
@@ -78,3 +82,111 @@ class TestScreencastFrameEvent:
         from e2e_agent.cli.output import SURFACE_TYPES
 
         assert ScreencastFrame not in SURFACE_TYPES
+
+
+# ---------------------------------------------------------------------------
+# FrameBuffer tests
+# ---------------------------------------------------------------------------
+
+
+class TestFrameBufferThrottle:
+    def test_first_frame_always_accepted(self):
+        buf = FrameBuffer(max_fps=2.0)
+        assert buf.should_accept(now=0.0) is True
+
+    def test_second_frame_within_interval_rejected(self):
+        buf = FrameBuffer(max_fps=2.0)
+        buf.accept("AA", now=0.0)
+        assert buf.should_accept(now=0.1) is False
+
+    def test_frame_after_interval_accepted(self):
+        buf = FrameBuffer(max_fps=2.0)
+        buf.accept("AA", now=0.0)
+        assert buf.should_accept(now=0.5) is True
+
+    def test_zero_fps_accepts_all(self):
+        buf = FrameBuffer(max_fps=0.0)
+        buf.accept("AA", now=0.0)
+        assert buf.should_accept(now=0.001) is True
+
+    def test_high_fps_short_interval(self):
+        buf = FrameBuffer(max_fps=30.0)
+        buf.accept("AA", now=0.0)
+        assert buf.should_accept(now=0.03) is False
+        assert buf.should_accept(now=0.04) is True
+
+
+class TestFrameBufferInline:
+    def test_small_frame_returned_inline(self):
+        buf = FrameBuffer(max_inline_bytes=100)
+        short_data = "AAAA"  # 4 bytes, well under limit
+        jpeg_b64, artifact_url = buf.accept(short_data, now=0.0)
+        assert jpeg_b64 == short_data
+        assert artifact_url is None
+
+    def test_exact_limit_returned_inline(self):
+        buf = FrameBuffer(max_inline_bytes=10)
+        data = "A" * 10
+        jpeg_b64, artifact_url = buf.accept(data, now=0.0)
+        assert jpeg_b64 == data
+        assert artifact_url is None
+
+
+class TestFrameBufferArtifact:
+    def test_large_frame_saved_to_disk(self, tmp_path: Path):
+        buf = FrameBuffer(max_inline_bytes=10, artifact_dir=tmp_path / "screencast")
+        raw_jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 20
+        large_data = base64.b64encode(raw_jpeg).decode()
+        jpeg_b64, artifact_url = buf.accept(large_data, now=0.0)
+
+        assert jpeg_b64 is None
+        assert artifact_url is not None
+        saved = Path(artifact_url)
+        assert saved.exists()
+        assert saved.read_bytes() == raw_jpeg
+        assert saved.suffix == ".jpg"
+
+    def test_large_frame_without_artifact_dir_still_inline(self):
+        buf = FrameBuffer(max_inline_bytes=10, artifact_dir=None)
+        large_data = "A" * 20
+        jpeg_b64, artifact_url = buf.accept(large_data, now=0.0)
+        assert jpeg_b64 == large_data
+        assert artifact_url is None
+
+    def test_artifact_dir_created_on_demand(self, tmp_path: Path):
+        artifact_dir = tmp_path / "nested" / "screencast"
+        buf = FrameBuffer(max_inline_bytes=5, artifact_dir=artifact_dir)
+        raw = b"\x00" * 10
+        buf.accept(base64.b64encode(raw).decode(), now=0.0)
+        assert artifact_dir.exists()
+
+
+class TestFrameBufferCounters:
+    def test_initial_counters_zero(self):
+        buf = FrameBuffer()
+        assert buf.frames_accepted == 0
+        assert buf.frames_dropped == 0
+
+    def test_accept_increments_accepted(self):
+        buf = FrameBuffer()
+        buf.accept("AA", now=0.0)
+        buf.accept("BB", now=1.0)
+        assert buf.frames_accepted == 2
+        assert buf.frames_dropped == 0
+
+    def test_drop_increments_dropped(self):
+        buf = FrameBuffer()
+        buf.drop()
+        buf.drop()
+        assert buf.frames_dropped == 2
+        assert buf.frames_accepted == 0
+
+    def test_mixed_accept_and_drop(self):
+        buf = FrameBuffer()
+        buf.accept("AA", now=0.0)
+        buf.drop()
+        buf.accept("BB", now=1.0)
+        buf.drop()
+        buf.drop()
+        assert buf.frames_accepted == 2
+        assert buf.frames_dropped == 3
