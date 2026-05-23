@@ -7,13 +7,16 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from e2e_agent.service.auth.deps import ActiveUserDep
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.deps import get_config, get_db
-from e2e_agent.service.models import Job, Project
+from e2e_agent.service.models import EventRow, Job, Project
 from e2e_agent.service.routers.schemas import (
+    EventListResponse,
+    EventResponse,
     JobResponse,
     job_response_from_model,
 )
@@ -45,3 +48,38 @@ async def get_job(
 ) -> JobResponse:
     job, _ = await _load_user_job(job_id, user, db)
     return job_response_from_model(job)
+
+
+@jobs_router.get("/jobs/{job_id}/events")
+async def get_events(
+    job_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+    since: int = 0,
+    limit: int = 500,
+) -> EventListResponse:
+    job, _ = await _load_user_job(job_id, user, db)
+    from e2e_agent.service.routers.quotas import EVENTS_PAGE_LIMIT
+
+    capped = min(limit, EVENTS_PAGE_LIMIT)
+    stmt = (
+        select(EventRow)
+        .where(EventRow.job_id == job.id, EventRow.seq > since)
+        .order_by(EventRow.seq)
+        .limit(capped)
+    )
+    result = await db.execute(stmt)
+    rows = result.scalars().all()
+    return EventListResponse(
+        events=[
+            EventResponse(
+                event_id=row.event_id,
+                seq=row.seq,
+                type=row.type,
+                parent_event_id=row.parent_event_id,
+                payload=row.payload_json,
+                created_at=row.created_at.isoformat(),
+            )
+            for row in rows
+        ]
+    )

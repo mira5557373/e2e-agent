@@ -62,3 +62,74 @@ class TestGetJob:
     async def test_rejects_unauthenticated(self, api_client):
         resp = await api_client.get(f"/jobs/{uuid.uuid4()}")
         assert resp.status_code in (401, 403)
+
+
+class TestGetEvents:
+    async def test_returns_events(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id, git_url="https://g.com/ev", base_url="https://e.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run")
+            session.add(job)
+            await session.flush()
+            from e2e_agent.service.models import EventRow
+            for i in range(3):
+                session.add(EventRow(
+                    job_id=job.id, seq=i + 1, event_id=f"EVT{i:024d}",
+                    type="StepStarted", payload_json={"step": i},
+                ))
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.get(
+            f"/jobs/{job_id}/events", headers=auth_headers(token),
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["events"]) == 3
+
+    async def test_filters_by_since(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id, git_url="https://g.com/since", base_url="https://s.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run")
+            session.add(job)
+            await session.flush()
+            from e2e_agent.service.models import EventRow
+            for i in range(5):
+                session.add(EventRow(
+                    job_id=job.id, seq=i + 1, event_id=f"SNC{i:024d}",
+                    type="StepStarted",
+                ))
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.get(
+            f"/jobs/{job_id}/events?since=3", headers=auth_headers(token),
+        )
+        data = resp.json()
+        assert len(data["events"]) == 2
+        assert data["events"][0]["seq"] == 4
+
+    async def test_returns_empty_list(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id, git_url="https://g.com/empty", base_url="https://em.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run")
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.get(
+            f"/jobs/{job_id}/events", headers=auth_headers(token),
+        )
+        assert resp.json()["events"] == []
