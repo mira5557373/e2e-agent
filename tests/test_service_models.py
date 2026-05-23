@@ -9,7 +9,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from e2e_agent.service.database import Base
-from e2e_agent.service.models import PAT, Flow, Job, Project, Run, User
+from e2e_agent.service.models import (
+    PAT,
+    ArtifactMeta,
+    AuditLog,
+    CostEvent,
+    EventRow,
+    Flow,
+    Job,
+    KnowledgeEntryRow,
+    Project,
+    Run,
+    User,
+)
 
 
 @pytest.fixture
@@ -202,3 +214,116 @@ class TestRunSchema:
     def test_flow_fk(self):
         fks = {fk.column.table.name for fk in Run.__table__.c.flow_id.foreign_keys}
         assert "flows" in fks
+
+
+class TestEventRowSchema:
+    def test_table_name(self):
+        assert EventRow.__tablename__ == "events"
+
+    def test_columns(self):
+        cols = {c.name for c in EventRow.__table__.columns}
+        assert cols == {
+            "id", "job_id", "seq", "event_id", "parent_event_id",
+            "type", "payload_json", "created_at",
+        }
+
+    def test_job_fk(self):
+        fks = {fk.column.table.name for fk in EventRow.__table__.c.job_id.foreign_keys}
+        assert "jobs" in fks
+
+    def test_event_id_unique(self):
+        assert EventRow.__table__.c.event_id.unique
+
+
+class TestKnowledgeEntryRowSchema:
+    def test_table_name(self):
+        assert KnowledgeEntryRow.__tablename__ == "knowledge_entries"
+
+    def test_columns(self):
+        cols = {c.name for c in KnowledgeEntryRow.__table__.columns}
+        assert cols == {
+            "id", "project_id", "kind", "file_path", "sha",
+            "version_counter", "payload_json", "encrypted",
+        }
+
+    def test_project_fk(self):
+        fks = {
+            fk.column.table.name
+            for fk in KnowledgeEntryRow.__table__.c.project_id.foreign_keys
+        }
+        assert "projects" in fks
+
+    def test_composite_unique_index(self):
+        idx_names = {idx.name for idx in KnowledgeEntryRow.__table__.indexes}
+        assert "ix_ke_project_kind_path" in idx_names
+
+
+class TestArtifactMetaSchema:
+    def test_table_name(self):
+        assert ArtifactMeta.__tablename__ == "artifacts_meta"
+
+    def test_columns(self):
+        cols = {c.name for c in ArtifactMeta.__table__.columns}
+        assert cols == {
+            "id", "job_id", "kind", "s3_key", "sha256",
+            "size_bytes", "content_type", "retention_until",
+        }
+
+    def test_job_fk(self):
+        fks = {fk.column.table.name for fk in ArtifactMeta.__table__.c.job_id.foreign_keys}
+        assert "jobs" in fks
+
+
+class TestCostEventSchema:
+    def test_table_name(self):
+        assert CostEvent.__tablename__ == "cost_events"
+
+    def test_columns(self):
+        cols = {c.name for c in CostEvent.__table__.columns}
+        assert cols == {
+            "id", "job_id", "tokens", "usd",
+            "sandbox_cpu_seconds", "storage_bytes", "recorded_at",
+        }
+
+    def test_job_fk(self):
+        fks = {fk.column.table.name for fk in CostEvent.__table__.c.job_id.foreign_keys}
+        assert "jobs" in fks
+
+
+class TestAuditLogSchema:
+    def test_table_name(self):
+        assert AuditLog.__tablename__ == "audit_log"
+
+    def test_columns(self):
+        cols = {c.name for c in AuditLog.__table__.columns}
+        assert cols == {
+            "id", "actor_id", "action", "target_id",
+            "payload_json", "created_at",
+        }
+
+    def test_actor_fk(self):
+        fks = {fk.column.table.name for fk in AuditLog.__table__.c.actor_id.foreign_keys}
+        assert "users" in fks
+
+
+class TestAllTablesComplete:
+    EXPECTED_TABLES = {
+        "users", "pats", "projects", "jobs", "runs", "flows",
+        "events", "knowledge_entries", "artifacts_meta", "cost_events", "audit_log",
+    }
+
+    def test_table_count(self):
+        assert len(Base.metadata.tables) == 11
+
+    def test_all_table_names(self):
+        assert set(Base.metadata.tables.keys()) == self.EXPECTED_TABLES
+
+    async def test_create_all_tables(self, model_engine):
+        from sqlalchemy import text
+
+        async with model_engine.connect() as conn:
+            result = await conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table'")
+            )
+            tables = {row[0] for row in result.fetchall()}
+        assert self.EXPECTED_TABLES.issubset(tables)
