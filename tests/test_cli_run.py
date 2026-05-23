@@ -95,7 +95,12 @@ class TestBuildCoordinatorConfig:
         coord_cfg = build_coordinator_config(cfg, configured_project)
         assert coord_cfg.base_url == "http://localhost:3000"
         assert coord_cfg.test_dir == "tests"
-        assert coord_cfg.concurrency == 1
+        assert coord_cfg.concurrency == cfg.budgets.concurrency
+
+    def test_concurrency_maps_from_budgets(self, configured_project: Path):
+        cfg = load_project_config(configured_project)
+        coord_cfg = build_coordinator_config(cfg, configured_project)
+        assert coord_cfg.concurrency == cfg.budgets.concurrency
 
 
 class TestMapExitCode:
