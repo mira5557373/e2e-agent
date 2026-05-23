@@ -1,44 +1,93 @@
 {
-  "pass": 1,
-  "critical_gaps": 0,
-  "architectural_gaps": 0,
-  "important_gaps": 2,
-  "minor_gaps": 0,
-  "deferred_gaps": 5,
-  "total_gaps_found": 23,
-  "gaps_fixed_this_pass": 16,
+  "milestone": "p1-m14-polish",
+  "reviewed_at": "2026-05-23",
+  "commit_before_fixes": "8b6c8fd",
+  "commit_after_fixes": "99a2c43",
   "tests_green": true,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "fixed_mechanical": [
-      "GAP-M1: Task 6 _ensure_root_gitignore added to early-return path in cmd_init",
-      "GAP-M2: Task 5 shows exact old→new diffs for existing test_config.py base_url fixes",
-      "GAP-M3: Task 7 shows complete updated import block for test_cli_doctor.py",
-      "GAP-M4: CLAUDE.md test count corrected from ~20 to ~30",
-      "GAP-M5: test_package.py consolidated imports at top in Task 1 (all tasks share them)"
-    ],
-    "fixed_minor": [
-      "GAP-B2: Commit steps now reference ruff check consistently",
-      "GAP-B3: Task 7 test verifies count >= 10 (not just digit exists)",
-      "GAP-B5: Task 10 now includes test_cli_version_output test",
-      "GAP-B6: Task 5 now includes test_rejects_invalid_base_url_from_yaml (YAML-path test)",
-      "GAP-B4: BOM edge case acknowledged (comment-first entry mitigates)",
-      "GAP-B8: Task 8 event_type test handles both default and default_factory"
-    ],
-    "fixed_important": [
-      "GAP-I3: Added new Task 12 for error message quality tests (workflow.json 'error messages' goal)"
-    ],
-    "remaining_important": [
-      "GAP-I1: CLI UX improvements (colored output, progress indicators) — deferred, not blocking P1 ship; current output is functional",
-      "GAP-I4: Doctor URL reachability check (spec §13) — network operation requiring mocking; target URL often not running during development; warn-only value"
-    ],
-    "deferred_acceptable": [
-      "GAP-A1: Cost tracking accuracy benchmark (runtime metric, needs real API calls, not unit-testable)",
-      "GAP-A2: p50/p95 wall time benchmark (runtime metric, needs real app targets)",
-      "GAP-A3: Dogfood survey prep (process task, not code)",
-      "GAP-A4: --no-commit-summary opt-out (P2 feature per spec)",
-      "GAP-A5: Browser binary skew check in doctor (P3 sandbox concern)"
-    ]
-  }
+  "test_count": 1260,
+  "critical_gaps": 0,
+  "important_gaps": 0,
+  "minor_gaps": 7,
+  "gaps_fixed": [
+    {
+      "severity": "important",
+      "file": "e2e_agent/config.py",
+      "description": "NetworkPolicyModel.base_url lacked http/https scheme validation, inconsistent with ProjectConfig.base_url validator",
+      "fix": "Added field_validator to NetworkPolicyModel matching ProjectConfig pattern"
+    },
+    {
+      "severity": "important",
+      "file": "e2e_agent/cli/init_cmd.py",
+      "description": "Re-init path (config already exists) skipped scaffold_playwright_config, so interrupted first init + re-init would not create playwright.config.ts",
+      "fix": "Added scaffold_playwright_config call to early-return path, reading base_url from existing config"
+    },
+    {
+      "severity": "important",
+      "file": "e2e_agent/indexer/__init__.py",
+      "description": "__all__ not sorted per convention (lowercase build_* before uppercase ComponentInfo)",
+      "fix": "Re-sorted __all__ with uppercase entries first (Python default sort order)"
+    },
+    {
+      "severity": "important",
+      "file": "tests/test_config.py",
+      "description": "Test data used invalid 'x' for network_policy.base_url, would break with new validation",
+      "fix": "Updated to 'http://x'; added test_rejects_invalid_network_policy_base_url"
+    },
+    {
+      "severity": "minor",
+      "file": "CLAUDE.md",
+      "description": "Documented 40 public symbols but __all__ has 39",
+      "fix": "Corrected to 39"
+    },
+    {
+      "severity": "minor",
+      "file": "e2e_agent/cli/doctor_cmd.py",
+      "description": "format_checks crashes with ValueError on empty input list",
+      "fix": "Added early return for empty list"
+    },
+    {
+      "severity": "minor",
+      "file": "tests/test_package.py",
+      "description": "Unnecessary # noqa: F401 comments on imports that are used in the module",
+      "fix": "Removed noqa comments; ruff still clean"
+    }
+  ],
+  "gaps_remaining": [
+    {
+      "severity": "minor",
+      "file": "e2e_agent/cli/doctor_cmd.py",
+      "description": "Async subprocess calls (check_node, check_npx, check_playwright) lack timeouts; a hanging process blocks cmd_doctor indefinitely"
+    },
+    {
+      "severity": "minor",
+      "file": "tests/test_cli_init.py",
+      "description": "Several init tests call cmd_init(yes=True) without mocking subprocess, potentially running real npm install"
+    },
+    {
+      "severity": "minor",
+      "file": "e2e_agent/cli/init_cmd.py",
+      "description": "_ensure_root_gitignore uses exact line matching; whitespace-padded entries would not be detected as duplicates"
+    },
+    {
+      "severity": "minor",
+      "file": "tests/test_cli_init.py",
+      "description": "No test coverage for framework-specific base_url detection (Vite, Remix)"
+    },
+    {
+      "severity": "minor",
+      "file": "e2e_agent/cli/init_cmd.py",
+      "description": "detect_playwright does not check peerDependencies"
+    },
+    {
+      "severity": "minor",
+      "file": "e2e_agent/cli/doctor_cmd.py",
+      "description": "check_config and check_tool_registry use broad Exception catches (acceptable for diagnostics)"
+    },
+    {
+      "severity": "minor",
+      "file": "tests/test_cli_doctor.py",
+      "description": "No test for check_tool_registry failure path (mocked import error)"
+    }
+  ]
 }
