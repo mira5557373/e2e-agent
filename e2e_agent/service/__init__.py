@@ -26,6 +26,12 @@ from e2e_agent.service.models import (
     Run,
     User,
 )
+from e2e_agent.service.routers import (
+    admin_router,
+    jobs_router,
+    project_router,
+    stream_router,
+)
 
 __all__ = [
     "ArtifactKind",
@@ -50,7 +56,11 @@ __all__ = [
     "ServiceConfig",
     "User",
     "UserStatus",
+    "admin_router",
     "create_app",
     "create_engine_from_url",
     "create_session_factory",
+    "jobs_router",
+    "project_router",
+    "stream_router",
 ]
