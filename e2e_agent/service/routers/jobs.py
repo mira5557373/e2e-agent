@@ -162,7 +162,48 @@ async def submit_feedback(
     else:
         job.status = JobStatus.AWAITING_FEEDBACK
     job.completed_at = datetime.now(UTC)
+
+    from sqlalchemy import func as sa_func  # noqa: I001
+    from ulid import ULID
+
+    max_seq_result = await db.execute(
+        select(sa_func.coalesce(sa_func.max(EventRow.seq), 0)).where(EventRow.job_id == job.id)
+    )
+    next_seq = max_seq_result.scalar() + 1
+
+    event_row = EventRow(
+        job_id=job.id,
+        seq=next_seq,
+        event_id=str(ULID()),
+        type="FeedbackReceived",
+        payload_json={
+            "feedback_status": payload.status,
+            "has_report": payload.report is not None,
+        },
+    )
+    db.add(event_row)
+
+    if payload.status == "passed":
+        next_seq += 1
+        completed_row = EventRow(
+            job_id=job.id,
+            seq=next_seq,
+            event_id=str(ULID()),
+            type="JobCompleted",
+            payload_json={},
+        )
+        db.add(completed_row)
+
     await db.commit()
+
+    import json as _json
+
+    redis = request.app.state.redis
+    await redis.publish(
+        f"events:{job_id}",
+        _json.dumps({"type": "FeedbackReceived", "feedback_status": payload.status}),
+    )
+
     return {"status": "accepted"}
 
 
