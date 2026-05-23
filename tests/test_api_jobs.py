@@ -133,3 +133,78 @@ class TestGetEvents:
             f"/jobs/{job_id}/events", headers=auth_headers(token),
         )
         assert resp.json()["events"] == []
+
+
+class TestCancelJob:
+    async def test_cancels_running_job(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id, git_url="https://g.com/cancel", base_url="https://c.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="running")
+            session.add(job)
+            await session.commit()
+            await session.refresh(job)
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/cancel", headers=auth_headers(token),
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "cancelled"
+
+    async def test_rejects_completed_job(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id, git_url="https://g.com/canc2", base_url="https://c2.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="completed")
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/cancel", headers=auth_headers(token),
+        )
+        assert resp.status_code == 409
+
+
+class TestResumeJob:
+    async def test_resumes_awaiting_job(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id, git_url="https://g.com/resume", base_url="https://r.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="awaiting_feedback")
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/resume", headers=auth_headers(token),
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "resumed"
+
+    async def test_rejects_non_awaiting_job(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id, git_url="https://g.com/res2", base_url="https://r2.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="running")
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/resume", headers=auth_headers(token),
+        )
+        assert resp.status_code == 409

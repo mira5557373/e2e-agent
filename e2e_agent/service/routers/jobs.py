@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,18 +13,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from e2e_agent.service.auth.deps import ActiveUserDep
 from e2e_agent.service.config import ServiceConfig
-from e2e_agent.service.deps import get_config, get_db
+from e2e_agent.service.deps import get_config, get_db, get_redis
+from e2e_agent.service.enums import JobStatus
 from e2e_agent.service.models import EventRow, Job, Project
 from e2e_agent.service.routers.schemas import (
+    CancelResponse,
     EventListResponse,
     EventResponse,
     JobResponse,
+    ResumeResponse,
     job_response_from_model,
 )
 
 jobs_router = APIRouter(tags=["jobs"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 ConfigDep = Annotated[ServiceConfig, Depends(get_config)]
+RedisDep = Annotated[object, Depends(get_redis)]
 
 
 async def _load_user_job(
@@ -83,3 +88,36 @@ async def get_events(
             for row in rows
         ]
     )
+
+
+@jobs_router.post("/jobs/{job_id}/cancel")
+async def cancel_job(
+    job_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+    redis: RedisDep,
+) -> CancelResponse:
+    job, _ = await _load_user_job(job_id, user, db)
+    if job.status not in (JobStatus.QUEUED, JobStatus.RUNNING):
+        raise HTTPException(status_code=409, detail="job cannot be cancelled")
+    from e2e_agent.service.workers.cancel import request_cancel
+
+    await request_cancel(redis, str(job.id))
+    job.status = JobStatus.CANCELLED
+    job.completed_at = datetime.now(UTC)
+    await db.commit()
+    return CancelResponse(status="cancelled")
+
+
+@jobs_router.post("/jobs/{job_id}/resume")
+async def resume_job(
+    job_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+) -> ResumeResponse:
+    job, _ = await _load_user_job(job_id, user, db)
+    if job.status != JobStatus.AWAITING_FEEDBACK:
+        raise HTTPException(status_code=409, detail="job is not awaiting feedback")
+    job.status = JobStatus.RUNNING
+    await db.commit()
+    return ResumeResponse(status="resumed")
