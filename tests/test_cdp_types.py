@@ -125,3 +125,31 @@ class TestMockCdpClient:
         assert received[0]["sessionId"] == 5
         assert received[0]["metadata"]["deviceWidth"] == 1280
         assert received[0]["metadata"]["deviceHeight"] == 720
+
+
+class TestCdpPackageExports:
+    def test_all_public_symbols_importable(self):
+        from e2e_agent.cdp import (
+            CdpClient,
+            FrameBuffer,
+            ScreencastConfig,
+            ScreencastSession,
+            ScreencastStartResult,
+            ScreencastStopResult,
+            register_cdp_screencast_tools,
+        )
+
+        assert CdpClient is not None
+        assert FrameBuffer is not None
+        assert ScreencastConfig is not None
+        assert ScreencastSession is not None
+        assert ScreencastStartResult is not None
+        assert ScreencastStopResult is not None
+        assert register_cdp_screencast_tools is not None
+
+    def test_all_matches_exports(self):
+        import e2e_agent.cdp as cdp_mod
+
+        assert hasattr(cdp_mod, "__all__")
+        for name in cdp_mod.__all__:
+            assert hasattr(cdp_mod, name), f"Missing export: {name}"
