@@ -104,3 +104,35 @@ class TestEnvExample:
         content = (REPO_ROOT / ".env.example").read_text()
         assert "SINGLE_TENANT" in content
         assert "SINGLE_TENANT_TOKEN" in content
+
+
+class TestHelmChart:
+    def test_chart_yaml_exists(self):
+        assert (REPO_ROOT / "deploy" / "helm" / "Chart.yaml").is_file()
+
+    def test_chart_yaml_valid(self):
+        content = (REPO_ROOT / "deploy" / "helm" / "Chart.yaml").read_text()
+        parsed = yaml.safe_load(content)
+        assert parsed["name"] == "e2e-agent"
+        assert "version" in parsed
+        assert "appVersion" in parsed
+
+    def test_values_yaml_exists(self):
+        assert (REPO_ROOT / "deploy" / "helm" / "values.yaml").is_file()
+
+    def test_values_has_image_config(self):
+        content = (REPO_ROOT / "deploy" / "helm" / "values.yaml").read_text()
+        parsed = yaml.safe_load(content)
+        assert "image" in parsed
+        assert "repository" in parsed["image"]
+
+    def test_templates_exist(self):
+        templates = REPO_ROOT / "deploy" / "helm" / "templates"
+        assert (templates / "deployment.yaml").is_file()
+        assert (templates / "service.yaml").is_file()
+        assert (templates / "configmap.yaml").is_file()
+        assert (templates / "secrets.yaml").is_file()
+
+    def test_deployment_template_references_image(self):
+        content = (REPO_ROOT / "deploy" / "helm" / "templates" / "deployment.yaml").read_text()
+        assert ".Values.image" in content

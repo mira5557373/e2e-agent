@@ -1,0 +1,6 @@
+apiVersion: v2
+name: e2e-agent
+description: e2e-agent-service Helm chart for Kubernetes (spec §9.8)
+version: 0.1.0
+appVersion: "0.1.0"
+type: application

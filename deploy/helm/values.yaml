@@ -1,0 +1,36 @@
+image:
+  repository: e2e-agent-service
+  tag: latest
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+workerReplicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 8000
+
+config:
+  databaseUrl: postgresql+asyncpg://e2e:e2e@postgres:5432/e2e_agent
+  redisUrl: redis://redis:6379/0
+  singleTenant: false
+
+secrets:
+  secretKey: "CHANGE-ME-set-to-random-32-chars!!"
+  singleTenantToken: ""
+
+resources:
+  api:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  worker:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 2Gi
