@@ -481,3 +481,61 @@ class TestSubmitFeedback:
 
             refreshed = await session.get(Job, _uuid.UUID(job_id))
             assert refreshed.status == "completed"
+
+
+class TestGetArtifact:
+    async def test_redirects_to_signed_url(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/art",
+                base_url="https://a.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="completed")
+            session.add(job)
+            await session.flush()
+            from e2e_agent.service.models import ArtifactMeta
+
+            session.add(
+                ArtifactMeta(
+                    job_id=job.id,
+                    kind="trace",
+                    s3_key="jobs/123/trace.zip",
+                    sha256="abc123",
+                    size_bytes=1024,
+                    content_type="application/zip",
+                )
+            )
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.get(
+            f"/jobs/{job_id}/artifacts/trace",
+            headers=auth_headers(token),
+            follow_redirects=False,
+        )
+        assert resp.status_code == 307
+        assert "trace.zip" in resp.headers["location"]
+
+    async def test_returns_404_for_missing_artifact(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/art2",
+                base_url="https://a2.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="completed")
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.get(
+            f"/jobs/{job_id}/artifacts/nonexistent",
+            headers=auth_headers(token),
+            follow_redirects=False,
+        )
+        assert resp.status_code == 404

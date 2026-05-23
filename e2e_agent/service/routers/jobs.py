@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +19,7 @@ from e2e_agent.service.auth.deps import ActiveUserDep
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.deps import get_config, get_db, get_redis
 from e2e_agent.service.enums import JobStatus
-from e2e_agent.service.models import EventRow, Job, Project
+from e2e_agent.service.models import ArtifactMeta, EventRow, Job, Project
 from e2e_agent.service.routers.schemas import (
     CancelResponse,
     EventListResponse,
@@ -189,3 +190,28 @@ def _verify_hmac(body: bytes, signature: str, key: bytes, max_age: int = 600) ->
         return False
     expected = _hmac.new(key, f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
     return _hmac.compare_digest(sig, expected)
+
+
+@jobs_router.get("/jobs/{job_id}/artifacts/{name}")
+async def get_artifact(
+    job_id: uuid.UUID,
+    name: str,
+    user: ActiveUserDep,
+    db: DbDep,
+    config: ConfigDep,
+) -> RedirectResponse:
+    job, _ = await _load_user_job(job_id, user, db)
+    stmt = select(ArtifactMeta).where(
+        ArtifactMeta.job_id == job.id,
+        ArtifactMeta.kind == name,
+    )
+    result = await db.execute(stmt)
+    artifact = result.scalar_one_or_none()
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="artifact not found")
+    url = _generate_signed_url(config, artifact.s3_key)
+    return RedirectResponse(url=url, status_code=307)
+
+
+def _generate_signed_url(config: ServiceConfig, s3_key: str, ttl: int = 900) -> str:
+    return f"https://{config.s3_bucket}.s3.{config.s3_region}.amazonaws.com/{s3_key}?ttl={ttl}"
