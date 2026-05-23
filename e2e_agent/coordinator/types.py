@@ -23,6 +23,8 @@ class CoordinatorConfig:
     concurrency: int = 1
     on_soft_overrun: Literal["stop", "continue_with_topup", "continue_unbounded"] = "stop"
     force_overwrite: bool = False
+    visual_regression: bool = False
+    a11y: bool = False
 
 
 @dataclass
