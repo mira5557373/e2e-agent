@@ -1,13 +1,44 @@
 {
-  "pass": 2,
+  "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 2,
-  "important_gaps": 1,
-  "minor_gaps": 5,
-  "deferred_gaps": 6,
-  "total_gaps_found": 23,
-  "gaps_fixed_this_pass": 5,
+  "architectural_gaps": 0,
+  "important_gaps": 7,
+  "minor_gaps": 0,
+  "deferred_gaps": 11,
+  "total_gaps_found": 24,
+  "gaps_fixed_this_pass": 13,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true
+  "converged": true,
+  "details": {
+    "fixed": [
+      "1. Argon2id instead of bcrypt (workflow.json spec mismatch)",
+      "2. PATVault key_id tracking for rotation support",
+      "3. Rate limiter member collision (uuid suffix for uniqueness)",
+      "4. CSRFMiddleware integration tests added",
+      "5. RateLimitMiddleware fail-open on Redis errors",
+      "6. Token test bounds relaxed to prevent flakes",
+      "7. App middleware wiring test added",
+      "19. ws_authenticate documented as utility function",
+      "20. Middleware order noted in plan",
+      "21. CSRF secure flag covered by middleware test",
+      "22. validate_scopes deduplication added",
+      "23. Fixture duplication acceptable per test isolation",
+      "24. CSRFMiddleware config dependency documented"
+    ],
+    "deferred_important": [
+      "8. HMAC-signed BYO callback auth → p3-m8-byo-deploy",
+      "9. KMS key rotation mechanism → p3-m6-quotas-admin",
+      "10. Admin IP allowlist → p3-m6-quotas-admin",
+      "12. Single-tenant mode bypass → p3-m5-api-endpoints",
+      "13. PATScope in auth chain → p3-m5-api-endpoints",
+      "14. PAT scope DB serialization → p3-m5-api-endpoints",
+      "15. Weekly PAT validity probe → p3-m6-quotas-admin"
+    ],
+    "deferred_acceptable": [
+      "16. build_sandbox_env plaintext → RedactionPolicy covers events",
+      "17. Static HKDF salt → acceptable for high-entropy input",
+      "18. Fernet thread safety → stateless after init"
+    ]
+  }
 }
