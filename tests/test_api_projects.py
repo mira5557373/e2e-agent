@@ -10,7 +10,7 @@ class TestCreateProject:
     async def test_creates_project(self, api_client, api_user):
         _, token = api_user
         resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/user/repo",
                 "pat": "ghp_test123",
@@ -31,8 +31,8 @@ class TestCreateProject:
             "pat": "ghp_test123",
             "base_url": "https://app.example.com",
         }
-        resp1 = await api_client.post("/projects", json=body, headers=auth_headers(token))
-        resp2 = await api_client.post("/projects", json=body, headers=auth_headers(token))
+        resp1 = await api_client.post("/api/projects", json=body, headers=auth_headers(token))
+        resp2 = await api_client.post("/api/projects", json=body, headers=auth_headers(token))
         assert resp1.status_code == 201
         assert resp2.status_code == 201
         assert resp1.json()["id"] == resp2.json()["id"]
@@ -40,7 +40,7 @@ class TestCreateProject:
     async def test_rejects_invalid_base_url(self, api_client, api_user):
         _, token = api_user
         resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/user/repo",
                 "pat": "ghp_test123",
@@ -52,7 +52,7 @@ class TestCreateProject:
 
     async def test_rejects_unauthenticated(self, api_client):
         resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/user/repo",
                 "pat": "ghp_test123",
@@ -64,7 +64,7 @@ class TestCreateProject:
     async def test_encrypts_pat(self, api_app, api_client, api_user):
         _, token = api_user
         resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/user/enc",
                 "pat": "ghp_secret_pat",
@@ -92,7 +92,7 @@ class TestCreateJob:
     async def test_creates_job(self, api_client, api_user, api_app):
         _, token = api_user
         proj_resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/u/r",
                 "pat": "ghp_123",
@@ -102,7 +102,7 @@ class TestCreateJob:
         )
         project_id = proj_resp.json()["id"]
         resp = await api_client.post(
-            f"/projects/{project_id}/jobs",
+            f"/api/projects/{project_id}/jobs",
             json={"mode": "run", "prompt": "test login"},
             headers=auth_headers(token),
         )
@@ -118,7 +118,7 @@ class TestCreateJob:
         _, token = api_user
         fake_id = str(uuid.uuid4())
         resp = await api_client.post(
-            f"/projects/{fake_id}/jobs",
+            f"/api/projects/{fake_id}/jobs",
             json={"mode": "run"},
             headers=auth_headers(token),
         )
@@ -127,7 +127,7 @@ class TestCreateJob:
     async def test_rejects_concurrent_limit(self, api_app, api_client, api_user):
         _, token = api_user
         proj_resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/u/quota",
                 "pat": "ghp_q",
@@ -151,7 +151,7 @@ class TestCreateJob:
                 )
             await session.commit()
         resp = await api_client.post(
-            f"/projects/{project_id}/jobs",
+            f"/api/projects/{project_id}/jobs",
             json={"mode": "run"},
             headers=auth_headers(token),
         )
@@ -160,7 +160,7 @@ class TestCreateJob:
     async def test_rejects_invalid_mode(self, api_client, api_user):
         _, token = api_user
         proj_resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/u/mode",
                 "pat": "ghp_m",
@@ -170,7 +170,7 @@ class TestCreateJob:
         )
         project_id = proj_resp.json()["id"]
         resp = await api_client.post(
-            f"/projects/{project_id}/jobs",
+            f"/api/projects/{project_id}/jobs",
             json={"mode": "invalid"},
             headers=auth_headers(token),
         )

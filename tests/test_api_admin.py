@@ -26,7 +26,7 @@ class TestAdminGetJob:
             await session.refresh(job)
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/admin/jobs/{job_id}",
+            f"/api/admin/jobs/{job_id}",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -48,7 +48,7 @@ class TestAdminGetJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/admin/jobs/{job_id}",
+            f"/api/admin/jobs/{job_id}",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -68,7 +68,7 @@ class TestAdminGetJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/admin/jobs/{job_id}",
+            f"/api/admin/jobs/{job_id}",
             headers=auth_headers(token),
         )
         assert resp.status_code == 403
@@ -91,7 +91,7 @@ class TestAdminKillJob:
             await session.refresh(job)
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/admin/jobs/{job_id}/kill",
+            f"/api/admin/jobs/{job_id}/kill",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -112,7 +112,7 @@ class TestAdminKillJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/admin/jobs/{job_id}/kill",
+            f"/api/admin/jobs/{job_id}/kill",
             headers=auth_headers(token),
         )
         assert resp.status_code == 409
@@ -133,7 +133,7 @@ class TestAdminKillJob:
             await session.refresh(job)
             job_id = str(job.id)
         await api_client.post(
-            f"/admin/jobs/{job_id}/kill",
+            f"/api/admin/jobs/{job_id}/kill",
             headers=auth_headers(token),
         )
         from sqlalchemy import select

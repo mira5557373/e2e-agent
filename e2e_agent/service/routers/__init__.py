@@ -1,6 +1,7 @@
 """API routers for the e2e-agent web service (spec §9.2)."""
 
 from e2e_agent.service.routers.admin import admin_router
+from e2e_agent.service.routers.auth_router import auth_router
 from e2e_agent.service.routers.deps import load_user_job, load_user_project
 from e2e_agent.service.routers.jobs import jobs_router
 from e2e_agent.service.routers.me import me_router
@@ -24,6 +25,8 @@ from e2e_agent.service.routers.schemas import (
     AdminJobListResponse,
     AuditLogEntryResponse,
     AuditLogListResponse,
+    AuthResponse,
+    AuthUserResponse,
     CancelResponse,
     CostSummaryResponse,
     EventListResponse,
@@ -31,10 +34,12 @@ from e2e_agent.service.routers.schemas import (
     FeedbackRequest,
     JobCreateRequest,
     JobResponse,
+    LoginRequest,
     ProjectCreateRequest,
     ProjectResponse,
     PRResponse,
     QuotaUsageResponse,
+    RegisterRequest,
     ResumeResponse,
     job_response_from_model,
     project_response_from_model,
@@ -46,6 +51,8 @@ __all__ = [
     "AdminJobListResponse",
     "AuditLogEntryResponse",
     "AuditLogListResponse",
+    "AuthResponse",
+    "AuthUserResponse",
     "CONCURRENT_LIMIT",
     "CancelResponse",
     "CostSummaryResponse",
@@ -55,13 +62,16 @@ __all__ = [
     "FeedbackRequest",
     "JobCreateRequest",
     "JobResponse",
+    "LoginRequest",
     "MONTHLY_LIMIT",
     "PRResponse",
     "ProjectCreateRequest",
     "ProjectResponse",
     "QuotaUsageResponse",
+    "RegisterRequest",
     "ResumeResponse",
     "admin_router",
+    "auth_router",
     "check_artifact_storage",
     "check_concurrent_jobs",
     "check_daily_walltime",

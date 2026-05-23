@@ -27,7 +27,7 @@ class TestAdminListAudit:
                 )
             )
             await session.commit()
-        resp = await api_client.get("/admin/audit", headers=auth_headers(token))
+        resp = await api_client.get("/api/admin/audit", headers=auth_headers(token))
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 2
@@ -40,7 +40,7 @@ class TestAdminListAudit:
             session.add(AuditLog(actor_id=admin.id, action="quota_blocked", target_id="j2"))
             await session.commit()
         resp = await api_client.get(
-            "/admin/audit",
+            "/api/admin/audit",
             params={"action": "admin_kill_job"},
             headers=auth_headers(token),
         )
@@ -56,7 +56,7 @@ class TestAdminListAudit:
                 session.add(AuditLog(actor_id=admin.id, action="test", target_id=f"t-{i}"))
             await session.commit()
         resp = await api_client.get(
-            "/admin/audit",
+            "/api/admin/audit",
             params={"limit": 2, "offset": 0},
             headers=auth_headers(token),
         )
@@ -67,7 +67,7 @@ class TestAdminListAudit:
 
     async def test_rejects_non_admin(self, api_app, api_client, api_user):
         _, token = api_user
-        resp = await api_client.get("/admin/audit", headers=auth_headers(token))
+        resp = await api_client.get("/api/admin/audit", headers=auth_headers(token))
         assert resp.status_code == 403
 
     async def test_includes_null_actor_entries(self, api_app, api_client, api_admin):
@@ -75,7 +75,7 @@ class TestAdminListAudit:
         async with api_app.state.session_factory() as session:
             session.add(AuditLog(actor_id=None, action="sandbox_crashed", target_id="j1"))
             await session.commit()
-        resp = await api_client.get("/admin/audit", headers=auth_headers(token))
+        resp = await api_client.get("/api/admin/audit", headers=auth_headers(token))
         assert resp.status_code == 200
         data = resp.json()
         assert data["entries"][0]["actor_id"] is None
@@ -86,7 +86,7 @@ class TestAdminGetUserQuotas:
         admin, admin_token = api_admin
         user, _ = api_user
         resp = await api_client.get(
-            f"/admin/users/{user.id}/quotas",
+            f"/api/admin/users/{user.id}/quotas",
             headers=auth_headers(admin_token),
         )
         assert resp.status_code == 200
@@ -99,7 +99,7 @@ class TestAdminGetUserQuotas:
         _, token = api_admin
         fake_id = uuid.uuid4()
         resp = await api_client.get(
-            f"/admin/users/{fake_id}/quotas",
+            f"/api/admin/users/{fake_id}/quotas",
             headers=auth_headers(token),
         )
         assert resp.status_code == 404
@@ -107,7 +107,7 @@ class TestAdminGetUserQuotas:
     async def test_rejects_non_admin(self, api_app, api_client, api_user):
         user, token = api_user
         resp = await api_client.get(
-            f"/admin/users/{user.id}/quotas",
+            f"/api/admin/users/{user.id}/quotas",
             headers=auth_headers(token),
         )
         assert resp.status_code == 403
@@ -127,7 +127,7 @@ class TestAdminListJobs:
             session.add(Job(project_id=project.id, mode="run"))
             session.add(Job(project_id=project.id, mode="repair"))
             await session.commit()
-        resp = await api_client.get("/admin/jobs", headers=auth_headers(token))
+        resp = await api_client.get("/api/admin/jobs", headers=auth_headers(token))
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 2
@@ -147,7 +147,7 @@ class TestAdminListJobs:
             session.add(Job(project_id=project.id, mode="run", status="completed"))
             await session.commit()
         resp = await api_client.get(
-            "/admin/jobs",
+            "/api/admin/jobs",
             params={"status": "running"},
             headers=auth_headers(token),
         )
@@ -176,7 +176,7 @@ class TestAdminListJobs:
             session.add(Job(project_id=p2.id, mode="run"))
             await session.commit()
         resp = await api_client.get(
-            "/admin/jobs",
+            "/api/admin/jobs",
             params={"user_id": str(user.id)},
             headers=auth_headers(token),
         )
@@ -197,7 +197,7 @@ class TestAdminListJobs:
                 session.add(Job(project_id=project.id, mode="run"))
             await session.commit()
         resp = await api_client.get(
-            "/admin/jobs",
+            "/api/admin/jobs",
             params={"limit": 2, "offset": 0},
             headers=auth_headers(token),
         )
@@ -207,7 +207,7 @@ class TestAdminListJobs:
 
     async def test_rejects_non_admin(self, api_app, api_client, api_user):
         _, token = api_user
-        resp = await api_client.get("/admin/jobs", headers=auth_headers(token))
+        resp = await api_client.get("/api/admin/jobs", headers=auth_headers(token))
         assert resp.status_code == 403
 
 
@@ -230,7 +230,7 @@ class TestAdminGetJobCost:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/admin/jobs/{job_id}/cost",
+            f"/api/admin/jobs/{job_id}/cost",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -244,7 +244,7 @@ class TestAdminGetJobCost:
         _, token = api_admin
         fake_id = uuid.uuid4()
         resp = await api_client.get(
-            f"/admin/jobs/{fake_id}/cost",
+            f"/api/admin/jobs/{fake_id}/cost",
             headers=auth_headers(token),
         )
         assert resp.status_code == 404
@@ -264,7 +264,7 @@ class TestAdminGetJobCost:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/admin/jobs/{job_id}/cost",
+            f"/api/admin/jobs/{job_id}/cost",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -327,21 +327,21 @@ class TestRouterExports:
 class TestRouterWiring:
     async def test_me_quotas_in_openapi(self, api_app):
         openapi = api_app.openapi()
-        assert "/me/quotas" in openapi["paths"]
+        assert "/api/me/quotas" in openapi["paths"]
 
     async def test_admin_audit_in_openapi(self, api_app):
         openapi = api_app.openapi()
-        assert "/admin/audit" in openapi["paths"]
+        assert "/api/admin/audit" in openapi["paths"]
 
     async def test_admin_jobs_in_openapi(self, api_app):
         openapi = api_app.openapi()
         paths = openapi["paths"]
-        assert "/admin/jobs" in paths
-        assert "/admin/jobs/{job_id}/cost" in paths
+        assert "/api/admin/jobs" in paths
+        assert "/api/admin/jobs/{job_id}/cost" in paths
 
     async def test_admin_user_quotas_in_openapi(self, api_app):
         openapi = api_app.openapi()
-        assert "/admin/users/{user_id}/quotas" in openapi["paths"]
+        assert "/api/admin/users/{user_id}/quotas" in openapi["paths"]
 
 
 class TestQuotaLifecycleIntegration:
@@ -354,7 +354,7 @@ class TestQuotaLifecycleIntegration:
 
         # Create a project
         resp = await api_client.post(
-            "/projects",
+            "/api/projects",
             json={
                 "git_url": "https://github.com/u/integ",
                 "pat": "ghp_test",
@@ -371,7 +371,7 @@ class TestQuotaLifecycleIntegration:
         # Create 2 jobs (should succeed)
         for _ in range(2):
             resp = await api_client.post(
-                f"/projects/{project_id}/jobs",
+                f"/api/projects/{project_id}/jobs",
                 json={"mode": "run"},
                 headers=auth_headers(user_token),
             )
@@ -379,7 +379,7 @@ class TestQuotaLifecycleIntegration:
 
         # Third job should be blocked
         resp = await api_client.post(
-            f"/projects/{project_id}/jobs",
+            f"/api/projects/{project_id}/jobs",
             json={"mode": "run"},
             headers=auth_headers(user_token),
         )
@@ -387,7 +387,7 @@ class TestQuotaLifecycleIntegration:
         assert "monthly" in resp.json()["detail"]
 
         # User can see their quota usage
-        resp = await api_client.get("/me/quotas", headers=auth_headers(user_token))
+        resp = await api_client.get("/api/me/quotas", headers=auth_headers(user_token))
         assert resp.status_code == 200
         usage = resp.json()
         assert usage["monthly_jobs"] == 2
@@ -395,7 +395,7 @@ class TestQuotaLifecycleIntegration:
 
         # Admin can see the user's quota usage
         resp = await api_client.get(
-            f"/admin/users/{user.id}/quotas",
+            f"/api/admin/users/{user.id}/quotas",
             headers=auth_headers(admin_token),
         )
         assert resp.status_code == 200
@@ -403,7 +403,7 @@ class TestQuotaLifecycleIntegration:
 
         # Admin can see the audit log entry for the quota violation
         resp = await api_client.get(
-            "/admin/audit",
+            "/api/admin/audit",
             params={"action": "quota_monthly_blocked"},
             headers=auth_headers(admin_token),
         )
@@ -414,7 +414,7 @@ class TestQuotaLifecycleIntegration:
 
         # Admin can list all jobs
         resp = await api_client.get(
-            "/admin/jobs",
+            "/api/admin/jobs",
             headers=auth_headers(admin_token),
         )
         assert resp.status_code == 200

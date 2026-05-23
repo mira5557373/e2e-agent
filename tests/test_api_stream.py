@@ -51,7 +51,7 @@ class TestJobStream:
         try:
             with (
                 pytest.raises(WebSocketDisconnect),
-                client.websocket_connect("/jobs/some-job-id/stream"),
+                client.websocket_connect("/api/jobs/some-job-id/stream"),
             ):
                 pass
         finally:
@@ -62,7 +62,7 @@ class TestJobStream:
         try:
             with (
                 pytest.raises(WebSocketDisconnect),
-                client.websocket_connect("/jobs/some-job-id/stream?token=bad-token"),
+                client.websocket_connect("/api/jobs/some-job-id/stream?token=bad-token"),
             ):
                 pass
         finally:
@@ -80,7 +80,7 @@ class TestJobStream:
                     "data": event_data.encode(),
                 }
             )
-            with client.websocket_connect(f"/jobs/{job_id}/stream?token={token}") as ws:
+            with client.websocket_connect(f"/api/jobs/{job_id}/stream?token={token}") as ws:
                 data = ws.receive_text()
                 parsed = json.loads(data)
                 assert parsed["type"] == "StepStarted"

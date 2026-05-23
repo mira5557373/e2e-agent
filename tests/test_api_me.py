@@ -9,7 +9,7 @@ from tests.conftest import auth_headers
 class TestGetMyQuotas:
     async def test_returns_quota_usage(self, api_app, api_client, api_user):
         user, token = api_user
-        resp = await api_client.get("/me/quotas", headers=auth_headers(token))
+        resp = await api_client.get("/api/me/quotas", headers=auth_headers(token))
         assert resp.status_code == 200
         data = resp.json()
         assert data["concurrent_jobs"] == 0
@@ -33,10 +33,10 @@ class TestGetMyQuotas:
             await session.flush()
             session.add(Job(project_id=project.id, mode="run", status="running"))
             await session.commit()
-        resp = await api_client.get("/me/quotas", headers=auth_headers(token))
+        resp = await api_client.get("/api/me/quotas", headers=auth_headers(token))
         assert resp.status_code == 200
         assert resp.json()["concurrent_jobs"] == 1
 
     async def test_rejects_unauthenticated(self, api_client):
-        resp = await api_client.get("/me/quotas")
+        resp = await api_client.get("/api/me/quotas")
         assert resp.status_code in (401, 403)

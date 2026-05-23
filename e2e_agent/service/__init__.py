@@ -28,6 +28,7 @@ from e2e_agent.service.models import (
 )
 from e2e_agent.service.routers import (
     admin_router,
+    auth_router,
     jobs_router,
     me_router,
     project_router,
@@ -58,6 +59,7 @@ __all__ = [
     "User",
     "UserStatus",
     "admin_router",
+    "auth_router",
     "create_app",
     "create_engine_from_url",
     "create_session_factory",

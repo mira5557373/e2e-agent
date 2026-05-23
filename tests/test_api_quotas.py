@@ -382,7 +382,7 @@ class TestArtifactStorageEnforcedOnJobCreate:
 
         api_app.state.config.artifact_storage_limit_bytes = 21_474_836_480
         resp = await api_client.post(
-            f"/projects/{project_id}/jobs",
+            f"/api/projects/{project_id}/jobs",
             json={"mode": "run"},
             headers=auth_headers(token),
         )
@@ -412,7 +412,7 @@ class TestQuotaViolationAudit:
             project_id = str(project.id)
 
         resp = await api_client.post(
-            f"/projects/{project_id}/jobs",
+            f"/api/projects/{project_id}/jobs",
             json={"mode": "run"},
             headers=auth_headers(token),
         )
@@ -447,7 +447,7 @@ class TestQuotaViolationAudit:
             project_id = str(project.id)
 
         resp = await api_client.post(
-            f"/projects/{project_id}/jobs",
+            f"/api/projects/{project_id}/jobs",
             json={"mode": "run"},
             headers=auth_headers(token),
         )

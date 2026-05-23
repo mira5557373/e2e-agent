@@ -28,7 +28,7 @@ class TestGetJob:
             await session.commit()
             await session.refresh(job)
             job_id = str(job.id)
-        resp = await api_client.get(f"/jobs/{job_id}", headers=auth_headers(token))
+        resp = await api_client.get(f"/api/jobs/{job_id}", headers=auth_headers(token))
         assert resp.status_code == 200
         data = resp.json()
         assert data["mode"] == "run"
@@ -38,7 +38,7 @@ class TestGetJob:
     async def test_returns_404_for_missing_job(self, api_client, api_user):
         _, token = api_user
         resp = await api_client.get(
-            f"/jobs/{uuid.uuid4()}",
+            f"/api/jobs/{uuid.uuid4()}",
             headers=auth_headers(token),
         )
         assert resp.status_code == 404
@@ -59,11 +59,11 @@ class TestGetJob:
             await session.commit()
             await session.refresh(job)
             job_id = str(job.id)
-        resp = await api_client.get(f"/jobs/{job_id}", headers=auth_headers(token))
+        resp = await api_client.get(f"/api/jobs/{job_id}", headers=auth_headers(token))
         assert resp.status_code == 404
 
     async def test_rejects_unauthenticated(self, api_client):
-        resp = await api_client.get(f"/jobs/{uuid.uuid4()}")
+        resp = await api_client.get(f"/api/jobs/{uuid.uuid4()}")
         assert resp.status_code in (401, 403)
 
 
@@ -96,7 +96,7 @@ class TestGetEvents:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/events",
+            f"/api/jobs/{job_id}/events",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -130,7 +130,7 @@ class TestGetEvents:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/events?since=3",
+            f"/api/jobs/{job_id}/events?since=3",
             headers=auth_headers(token),
         )
         data = resp.json()
@@ -152,7 +152,7 @@ class TestGetEvents:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/events",
+            f"/api/jobs/{job_id}/events",
             headers=auth_headers(token),
         )
         assert resp.json()["events"] == []
@@ -175,7 +175,7 @@ class TestCancelJob:
             await session.refresh(job)
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/cancel",
+            f"/api/jobs/{job_id}/cancel",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -196,7 +196,7 @@ class TestCancelJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/cancel",
+            f"/api/jobs/{job_id}/cancel",
             headers=auth_headers(token),
         )
         assert resp.status_code == 409
@@ -218,7 +218,7 @@ class TestResumeJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/resume",
+            f"/api/jobs/{job_id}/resume",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -239,7 +239,7 @@ class TestResumeJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/resume",
+            f"/api/jobs/{job_id}/resume",
             headers=auth_headers(token),
         )
         assert resp.status_code == 409
@@ -261,7 +261,7 @@ class TestCreatePR:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/pr",
+            f"/api/jobs/{job_id}/pr",
             headers=auth_headers(token),
         )
         assert resp.status_code == 200
@@ -294,7 +294,7 @@ class TestCreatePR:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/pr",
+            f"/api/jobs/{job_id}/pr",
             headers=auth_headers(token),
         )
         data = resp.json()
@@ -317,7 +317,7 @@ class TestCreatePR:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/pr",
+            f"/api/jobs/{job_id}/pr",
             headers=auth_headers(token),
         )
         assert resp.status_code == 409
@@ -356,7 +356,7 @@ class TestSubmitFeedback:
         body = b'{"status": "passed"}'
         sig = _make_signature(body, signing_key)
         resp = await api_client.post(
-            f"/jobs/{job_id}/feedback",
+            f"/api/jobs/{job_id}/feedback",
             content=body,
             headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
         )
@@ -383,7 +383,7 @@ class TestSubmitFeedback:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/feedback",
+            f"/api/jobs/{job_id}/feedback",
             content=b'{"status": "passed"}',
             headers={"Content-Type": "application/json"},
         )
@@ -412,7 +412,7 @@ class TestSubmitFeedback:
         body = b'{"status": "passed"}'
         sig = _make_signature(body, "wrong-key-32-chars-xxxxxxxxxxxxx")
         resp = await api_client.post(
-            f"/jobs/{job_id}/feedback",
+            f"/api/jobs/{job_id}/feedback",
             content=body,
             headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
         )
@@ -442,7 +442,7 @@ class TestSubmitFeedback:
         old_ts = int(_time.time()) - 700
         sig = _make_signature(body, signing_key, ts=old_ts)
         resp = await api_client.post(
-            f"/jobs/{job_id}/feedback",
+            f"/api/jobs/{job_id}/feedback",
             content=body,
             headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
         )
@@ -472,7 +472,7 @@ class TestSubmitFeedback:
         body = b'{"status": "passed"}'
         sig = _make_signature(body, key)
         await api_client.post(
-            f"/jobs/{job_id}/feedback",
+            f"/api/jobs/{job_id}/feedback",
             content=body,
             headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
         )
@@ -512,7 +512,7 @@ class TestGetArtifact:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/artifacts/trace",
+            f"/api/jobs/{job_id}/artifacts/trace",
             headers=auth_headers(token),
             follow_redirects=False,
         )
@@ -534,7 +534,7 @@ class TestGetArtifact:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/artifacts/nonexistent",
+            f"/api/jobs/{job_id}/artifacts/nonexistent",
             headers=auth_headers(token),
             follow_redirects=False,
         )

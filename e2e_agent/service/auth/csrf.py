@@ -47,6 +47,8 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         secret: str = request.app.state.config.secret_key
 
         if request.method in _MUTATING_METHODS:
+            if request.url.path.startswith("/api/auth/"):
+                return await call_next(request)
             auth = request.headers.get("authorization", "")
             hmac_sig = request.headers.get("x-e2e-agent-signature", "")
             if not auth.lower().startswith("bearer ") and not hmac_sig:
