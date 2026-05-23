@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
+from e2e_agent.audit.types import AuditSummary
 from e2e_agent.enums import FailureKind
 from e2e_agent.types import ClassifiedFailure
 
@@ -14,6 +15,8 @@ class DebuggerConfig:
     max_iterations: int = 8
     flake_runs: int = 3
     per_spec_timeout_s: int = 300
+    a11y: bool = False
+    visual_regression: bool = False
 
 
 @dataclass
@@ -65,3 +68,4 @@ class DebuggerResult:
     compile_error: bool = False
     abandon_reason: str | None = None
     duration_ms: int = 0
+    audit_results: AuditSummary | None = None
