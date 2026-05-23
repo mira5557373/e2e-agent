@@ -61,3 +61,10 @@ class RunnerMode(StrEnum):
 
     MANAGED = "managed"
     BYO = "byo"
+
+
+class FeedbackStatus(StrEnum):
+    """BYO runner feedback status."""
+
+    PASSED = "passed"
+    FAILED = "failed"

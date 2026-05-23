@@ -119,3 +119,35 @@ class TestSandboxConfigFields:
         assert cfg.sandbox_cpus == 4
         assert cfg.sandbox_memory_mb == 8192
         assert cfg.sandbox_pool_max == 64
+
+
+class TestByoConfigFields:
+    def test_byo_feedback_timeout_default(self):
+        config = ServiceConfig(
+            database_url="sqlite+aiosqlite:///:memory:",
+            secret_key="x" * 32,
+        )
+        assert config.byo_feedback_timeout_s == 1800
+
+    def test_byo_callback_base_url_default_none(self):
+        config = ServiceConfig(
+            database_url="sqlite+aiosqlite:///:memory:",
+            secret_key="x" * 32,
+        )
+        assert config.byo_callback_base_url is None
+
+    def test_byo_callback_base_url_validation(self):
+        config = ServiceConfig(
+            database_url="sqlite+aiosqlite:///:memory:",
+            secret_key="x" * 32,
+            byo_callback_base_url="https://api.example.com",
+        )
+        assert config.byo_callback_base_url == "https://api.example.com"
+
+    def test_byo_callback_base_url_rejects_non_https(self):
+        with pytest.raises(Exception):
+            ServiceConfig(
+                database_url="sqlite+aiosqlite:///:memory:",
+                secret_key="x" * 32,
+                byo_callback_base_url="ftp://bad.example.com",
+            )

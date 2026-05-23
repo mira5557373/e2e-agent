@@ -343,6 +343,14 @@ class PullRequestOpened(Event):
     number: int = 0
 
 
+@dataclass
+class FeedbackReceived(Event):
+    """Emitted when a BYO runner callback delivers test results (spec §9.6)."""
+
+    feedback_status: str = ""
+    has_report: bool = False
+
+
 logger = logging.getLogger(__name__)
 
 

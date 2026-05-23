@@ -34,6 +34,15 @@ class ServiceConfig(BaseModel):
     sandbox_pool_min: int = 2
     sandbox_pool_max: int = 32
     sandbox_pool_scale_factor: int = 2
+    byo_feedback_timeout_s: int = 1800
+    byo_callback_base_url: str | None = None
+
+    @field_validator("byo_callback_base_url")
+    @classmethod
+    def _validate_byo_callback_url(cls, v: str | None) -> str | None:
+        if v is not None and not v.startswith(("http://", "https://")):
+            raise ValueError("byo_callback_base_url must use http:// or https:// scheme")
+        return v
 
     @field_validator("database_url")
     @classmethod
