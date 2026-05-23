@@ -167,3 +167,28 @@ class TestSubpackageExports:
             mod = importlib.import_module(mod_name)
             for name in mod.__all__:
                 assert hasattr(mod, name), f"{mod_name}.{name} in __all__ but not importable"
+
+
+class TestErrorMessageQuality:
+    def test_missing_config_includes_path(self, tmp_path):
+        missing = tmp_path / "nonexistent.yaml"
+        with pytest.raises(ConfigError, match=re_mod.escape(str(missing))):
+            load_config(missing)
+
+    def test_invalid_base_url_includes_scheme(self):
+        d = default_config_dict()
+        d["base_url"] = "ftp://example.com"
+        with pytest.raises(ConfigError, match="ftp"):
+            ProjectConfig.model_validate(d)
+
+    def test_missing_field_names_the_field(self):
+        d = default_config_dict()
+        del d["test_dir"]
+        with pytest.raises(ConfigError, match="test_dir"):
+            ProjectConfig.model_validate(d)
+
+    def test_extra_field_names_the_field(self):
+        d = default_config_dict()
+        d["bogus_field"] = "value"
+        with pytest.raises(ConfigError, match="bogus_field"):
+            ProjectConfig.model_validate(d)
