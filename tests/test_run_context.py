@@ -2,10 +2,12 @@
 
 from pathlib import Path
 
+import pytest
+
 from e2e_agent.checkpoint import NullCheckpointWriter
 from e2e_agent.config import ProjectConfig, default_config_dict
 from e2e_agent.coordinator.budgets import BudgetLedger
-from e2e_agent.events import ConfirmationRequired, EventBus
+from e2e_agent.events import BudgetExhausted, ConfirmationRequired, EventBus
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
 from e2e_agent.run_context import RunContext
@@ -229,3 +231,52 @@ class TestRunContextRecordHelpers:
         ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
         ctx.record_abandoned()
         assert ctx._flows_abandoned == 1
+
+
+class TestConfirmOverrunStop:
+    @pytest.mark.asyncio
+    async def test_stop_cancels_context(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(
+            tmp_project,
+            bus,
+            knowledge_store,
+            path_policy,
+            network_policy,
+            on_soft_overrun="stop",
+        )
+        await ctx.confirm_overrun_or_stop()
+        assert ctx.cancelled is True
+
+    @pytest.mark.asyncio
+    async def test_stop_emits_budget_exhausted(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        captured = []
+        bus.subscribe(lambda e: captured.append(e))
+
+        ctx = _make_ctx(
+            tmp_project,
+            bus,
+            knowledge_store,
+            path_policy,
+            network_policy,
+            on_soft_overrun="stop",
+        )
+        await ctx.confirm_overrun_or_stop()
+
+        exhausted = [e for e in captured if isinstance(e, BudgetExhausted)]
+        assert len(exhausted) == 1
+        assert exhausted[0].reason == "soft_cap"
+        assert exhausted[0].tokens_limit == 500_000
