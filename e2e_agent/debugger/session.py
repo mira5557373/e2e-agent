@@ -18,6 +18,7 @@ from e2e_agent.debugger.types import (
     IterationRecord,
     RunResult,
 )
+from e2e_agent.debugger.vision import VisionClassifier, should_escalate_to_vision
 from e2e_agent.enums import FailureKind
 from e2e_agent.events import (
     EventBus,
@@ -39,11 +40,14 @@ class DebuggerSession:
         *,
         runner: Callable[[str, str], Awaitable[RunResult]],
         store: KnowledgeStore | None = None,
+        vision: VisionClassifier | None = None,
     ) -> None:
         self._config = config
         self._bus = bus
         self._runner = runner
         self._store = store
+        self._vision = vision
+        self._vision_used: bool = False
 
     async def debug_flow(
         self,
@@ -54,6 +58,7 @@ class DebuggerSession:
         compile_errors: list[str] | None = None,
     ) -> DebuggerResult:
         start_time = time.monotonic()
+        self._vision_used = False
 
         if compile_errors:
             return DebuggerResult(
@@ -108,6 +113,20 @@ class DebuggerSession:
             top = classifications[0] if classifications else None
             record.classification = top
 
+            if (
+                top is not None
+                and self._vision is not None
+                and not self._vision_used
+                and should_escalate_to_vision(top)
+            ):
+                self._vision_used = True
+                screenshot_bytes = self._get_screenshot_bytes(run)
+                vision_result = await self._vision.classify(screenshot_bytes, classifications)
+                if vision_result.kind != FailureKind.UNKNOWN:
+                    top = vision_result
+                    record.classification = top
+                    classifications = [top] + [c for c in classifications if c.kind != top.kind]
+
             if top is not None:
                 self._emit_failure_classified(flow_id, top, len(classifications))
 
@@ -146,6 +165,16 @@ class DebuggerSession:
             classify(history[-1].run_result) if history else [],
             start_time,
         )
+
+    @staticmethod
+    def _get_screenshot_bytes(run: RunResult) -> bytes:
+        if run.screenshot_paths:
+            try:
+                with open(run.screenshot_paths[0], "rb") as f:
+                    return f.read()
+            except OSError:
+                pass
+        return b""
 
     async def _run_flake_check(self, flow_id: str, spec_path: str, content: str) -> FlakeResult:
         result = await run_flake_check(
