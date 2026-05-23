@@ -90,3 +90,22 @@ class TestEventProtocol:
                         or f.default_factory is not dataclasses.MISSING
                     )
                     assert has_default, f"{name}.event_type has no default"
+
+
+class TestSchemaVersionConsistency:
+    def test_versioned_types_use_schema_version(self):
+        from e2e_agent.types import (
+            SCHEMA_VERSION,
+            DraftSpec,
+            FlowSpec,
+            KnowledgeEntry,
+            RunReport,
+        )
+
+        for cls in [FlowSpec, DraftSpec, RunReport, KnowledgeEntry]:
+            fields = {f.name: f for f in dataclasses.fields(cls)}
+            version_field = fields.get("version") or fields.get("schema_version")
+            assert version_field is not None, f"{cls.__name__} has no version field"
+            assert version_field.default == SCHEMA_VERSION, (
+                f"{cls.__name__} version default != SCHEMA_VERSION"
+            )
