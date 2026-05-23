@@ -210,3 +210,70 @@ class TestCLIIntegration:
         with patch("e2e_agent.cli.run_cmd.CoordinatorSession", return_value=mock_session):
             code = await async_main(["run", "--dry-run"])
         assert code == SUCCESS
+
+
+class TestRunCmdChoiceManagerWiring:
+    async def test_run_cmd_creates_choice_manager(self, tmp_path, monkeypatch):
+        """cmd_run should create a ChoiceManager and pass it to CoordinatorSession."""
+        from unittest.mock import patch
+
+        from e2e_agent.cli.run_cmd import cmd_run
+        from e2e_agent.config import default_config_dict
+
+        # Set up minimal project
+        e2e_dir = tmp_path / ".e2e-agent"
+        e2e_dir.mkdir()
+        cfg_data = default_config_dict()
+        cfg_data["project_root"] = str(tmp_path)
+        import yaml
+
+        (e2e_dir / "config.yaml").write_text(yaml.dump(cfg_data), encoding="utf-8")
+        (tmp_path / "tests").mkdir()
+        (tmp_path / "package.json").write_text('{"name":"test"}')
+
+        captured_kwargs = {}
+
+        def capture_init(self, config, bus, store=None, **kwargs):
+            captured_kwargs.update(kwargs)
+            self._config = config
+            self._bus = bus
+            self._store = store
+            self._cancelled = False
+
+        async def mock_run_job(self, job):
+            from e2e_agent.coordinator.types import JobResult
+            from e2e_agent.types import BudgetUsage
+
+            return JobResult(
+                job_id=job.job_id,
+                status="success",
+                results=[],
+                budget=BudgetUsage(tokens={}, usd={}, wall_seconds=0, iterations=0),
+                flows_discovered=0,
+                flows_completed=0,
+                flows_abandoned=0,
+                flows_cancelled=0,
+                duration_ms=0,
+            )
+
+        with (
+            patch(
+                "e2e_agent.cli.run_cmd.CoordinatorSession.__init__",
+                capture_init,
+            ),
+            patch(
+                "e2e_agent.cli.run_cmd.CoordinatorSession.run_job",
+                mock_run_job,
+            ),
+        ):
+            exit_code = await cmd_run(
+                project_root=tmp_path,
+                prompt="test",
+                scope=[],
+                dry_run=False,
+                json_events=True,
+            )
+
+        assert exit_code == 0
+        assert "choice_manager" in captured_kwargs
+        assert captured_kwargs["choice_manager"] is not None

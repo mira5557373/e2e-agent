@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json as _json
 import os
 import sys
@@ -221,8 +223,19 @@ async def cmd_run(
     bus = EventBus(job_id=job.job_id)
     bus.subscribe(make_event_handler(json_events))
 
+    from e2e_agent.human.manager import ChoiceManager
+
+    manager = ChoiceManager(bus, headless=not json_events and not sys.stdin.isatty())
+    reader_task = None
+
     try:
-        session = CoordinatorSession(config=coord_cfg, bus=bus, store=store)
+        session = CoordinatorSession(config=coord_cfg, bus=bus, store=store, choice_manager=manager)
+
+        if json_events or sys.stdin.isatty():
+            from e2e_agent.human.reader import run_stdin_reader
+
+            reader_task = asyncio.create_task(run_stdin_reader(manager, json_mode=json_events))
+
         result = await session.run_job(job)
 
         if not json_events:
@@ -233,5 +246,9 @@ async def cmd_run(
         print(f"Internal error: {exc}", file=sys.stderr)
         return INTERNAL_ERROR
     finally:
+        if reader_task is not None:
+            reader_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await reader_task
         release_lock(project_root)
         store.close()

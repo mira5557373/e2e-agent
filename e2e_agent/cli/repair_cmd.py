@@ -62,8 +62,12 @@ async def cmd_repair(
     bus = EventBus(job_id=job.job_id)
     bus.subscribe(make_event_handler(json_events))
 
+    from e2e_agent.human.manager import ChoiceManager
+
+    manager = ChoiceManager(bus, headless=not json_events and not sys.stdin.isatty())
+
     try:
-        session = CoordinatorSession(config=coord_cfg, bus=bus, store=store)
+        session = CoordinatorSession(config=coord_cfg, bus=bus, store=store, choice_manager=manager)
         result = await session.run_job(job)
 
         if not json_events:

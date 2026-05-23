@@ -66,6 +66,21 @@ When `type` is `ConfirmationRequired`:
 3. Mark which option is `default`
 4. Wait for the user to choose
 
+### Handling ChoiceRequested
+
+When `type` is `ChoiceRequested`:
+
+1. Show the `prompt` field to the user
+2. Present `options` as numbered choices
+3. Mark which option is `default`
+4. Wait for the user to choose
+5. Send response on stdin as JSON:
+   `{"type": "ChoiceResponse", "choice_id": "<from event>", "selected": "<chosen option>"}`
+
+When `type` is `ChoiceResolved`:
+
+- This confirms the choice was accepted. Show `selected` and `resolved_by` (user/timeout/default).
+
 ## Exit codes
 
 | Code | Meaning | Action |
