@@ -349,3 +349,42 @@ class TestGetQuotaUsage:
             usage = await get_quota_usage(session, user.id)
             assert usage["concurrent_jobs"] == 1
             assert usage["monthly_jobs"] == 2
+
+
+class TestArtifactStorageEnforcedOnJobCreate:
+    async def test_blocks_when_storage_exceeded(self, api_app, api_user, api_client):
+        from tests.conftest import auth_headers
+
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://github.com/u/storage-test",
+                base_url="https://s.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="completed")
+            session.add(job)
+            await session.flush()
+            session.add(
+                ArtifactMeta(
+                    job_id=job.id,
+                    kind="trace",
+                    s3_key="traces/huge.zip",
+                    sha256="a" * 64,
+                    size_bytes=22_000_000_000,
+                    content_type="application/zip",
+                )
+            )
+            await session.commit()
+            project_id = str(project.id)
+
+        api_app.state.config.artifact_storage_limit_bytes = 21_474_836_480
+        resp = await api_client.post(
+            f"/projects/{project_id}/jobs",
+            json={"mode": "run"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 429
+        assert "artifact storage" in resp.json()["detail"]

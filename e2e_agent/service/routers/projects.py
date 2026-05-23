@@ -16,6 +16,7 @@ from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.deps import get_config, get_db
 from e2e_agent.service.models import PAT, Job, Project
 from e2e_agent.service.routers.quotas import (
+    check_artifact_storage,
     check_concurrent_jobs,
     check_daily_walltime,
     check_monthly_jobs,
@@ -85,10 +86,12 @@ async def create_job(
 
     if not await check_concurrent_jobs(db, user.id, config.max_concurrent_jobs_per_user):
         raise HTTPException(status_code=429, detail="concurrent job limit reached")
-    if not await check_monthly_jobs(db, user.id):
+    if not await check_monthly_jobs(db, user.id, config.monthly_job_limit):
         raise HTTPException(status_code=429, detail="monthly job limit reached")
-    if not await check_daily_walltime(db, user.id):
+    if not await check_daily_walltime(db, user.id, config.daily_walltime_limit_s):
         raise HTTPException(status_code=429, detail="daily walltime limit reached")
+    if not await check_artifact_storage(db, user.id, config.artifact_storage_limit_bytes):
+        raise HTTPException(status_code=429, detail="artifact storage limit reached")
 
     job = Job(
         project_id=project.id,
