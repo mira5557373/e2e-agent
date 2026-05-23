@@ -94,3 +94,94 @@ def test_build_debugger_passes_visual_regression():
     ledger = BudgetLedger(BudgetConfig())
     debugger = session._build_debugger(ledger)
     assert debugger._config.visual_regression is True
+
+
+# --- RunReport audit artifacts ---
+
+
+def test_run_artifacts_a11y_report_url_default():
+    from e2e_agent.types import RunArtifacts
+
+    a = RunArtifacts(
+        trace_zip_url=None,
+        video_url=None,
+        html_report_url=None,
+        screenshots=[],
+        har_url=None,
+        raw_logs_url=None,
+    )
+    assert a.a11y_report_url is None
+    assert a.visual_diffs_url is None
+
+
+def test_build_run_report_includes_audit_summary():
+    from e2e_agent.audit.types import A11yResult, A11yViolation, AuditSummary, VisualResult
+    from e2e_agent.coordinator.results import build_run_report
+    from e2e_agent.debugger.types import DebuggerResult
+    from e2e_agent.types import BudgetUsage, FlowSpec
+
+    flow = FlowSpec(
+        id="flow-1",
+        title="Login",
+        start_url="http://localhost:3000/login",
+        role=None,
+        priority="p0",
+        prerequisites=[],
+        required_data={},
+        required_fixtures=[],
+        must_assert=["page loads"],
+        related_routes=["/login"],
+        related_files=[],
+        estimated_tokens=1000,
+        tags=[],
+    )
+    audit = AuditSummary(
+        a11y=A11yResult(violations=[A11yViolation(rule_id="r", impact="minor", description="d")]),
+        visual=VisualResult(),
+    )
+    debugger_result = DebuggerResult(
+        ok=True,
+        status="green",
+        iterations=1,
+        flake_runs_passed=3,
+        final_path="tests/login.spec.ts",
+        final_content="content",
+        audit_results=audit,
+    )
+    budget = BudgetUsage(tokens={}, usd={}, wall_seconds=0.0, iterations=0)
+    report = build_run_report(flow, debugger_result, budget)
+    assert report.audit_summary is not None
+    assert report.audit_summary.a11y is not None
+
+
+def test_build_run_report_no_audit_when_none():
+    from e2e_agent.coordinator.results import build_run_report
+    from e2e_agent.debugger.types import DebuggerResult
+    from e2e_agent.types import BudgetUsage, FlowSpec
+
+    flow = FlowSpec(
+        id="flow-1",
+        title="Login",
+        start_url="http://localhost:3000/login",
+        role=None,
+        priority="p0",
+        prerequisites=[],
+        required_data={},
+        required_fixtures=[],
+        must_assert=["page loads"],
+        related_routes=["/login"],
+        related_files=[],
+        estimated_tokens=1000,
+        tags=[],
+    )
+    debugger_result = DebuggerResult(
+        ok=True,
+        status="green",
+        iterations=1,
+        flake_runs_passed=3,
+        final_path="tests/login.spec.ts",
+        final_content="content",
+    )
+    budget = BudgetUsage(tokens={}, usd={}, wall_seconds=0.0, iterations=0)
+    report = build_run_report(flow, debugger_result, budget)
+    assert report.audit_summary is None

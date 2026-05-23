@@ -55,6 +55,7 @@ def build_run_report(
         ),
         cost=budget,
         diff_vs_prior_green=None,
+        audit_summary=result.audit_results,
     )
 
 

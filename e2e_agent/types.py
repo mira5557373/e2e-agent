@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Generic, Literal, TypeVar
 
+from e2e_agent.audit.types import AuditSummary
 from e2e_agent.enums import EntryKind, ErrorKind, FailureKind
 
 T = TypeVar("T")
@@ -141,6 +142,8 @@ class RunArtifacts:
     screenshots: list[str]
     har_url: str | None
     raw_logs_url: str | None
+    a11y_report_url: str | None = None
+    visual_diffs_url: str | None = None
 
 
 @dataclass
@@ -179,6 +182,7 @@ class RunReport:
     artifacts: RunArtifacts
     cost: BudgetUsage
     diff_vs_prior_green: str | None
+    audit_summary: AuditSummary | None = None
     version: int = SCHEMA_VERSION
 
 
