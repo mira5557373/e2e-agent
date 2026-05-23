@@ -463,3 +463,58 @@ class TestKbAsyncMainDispatch:
         monkeypatch.chdir(tmp_path)
         code = await async_main(["kb", "import", str(f)])
         assert code == 0
+
+
+class TestKbRoundTrip:
+    async def test_export_delete_import_round_trip(self, tmp_path: Path, capsys):
+        """Full round-trip: populate → export → delete → import → verify."""
+        (tmp_path / ".e2e-agent").mkdir()
+
+        # 1. Populate store
+        db = tmp_path / ".e2e-agent" / "knowledge.sqlite"
+        backend = SqliteStore(db)
+        store = KnowledgeStore(backend=backend)
+        store.put(EntryKind.SELECTOR_MAP, "rt-sel", sha="s1", payload={"x": 1})
+        store.put(EntryKind.COVERAGE_MAP, "rt-cov", sha="s2", payload={"y": 2})
+        store.put(EntryKind.FLAKY_NOTES, "rt-flk", sha="s3", payload={"z": 3})
+        store.close()
+        backend.close()
+
+        # 2. Export to file
+        dump_path = tmp_path / "round-trip.json"
+        code = await cmd_kb_export(project_root=tmp_path, output=str(dump_path))
+        assert code == 0
+        assert dump_path.exists()
+        capsys.readouterr()  # clear
+
+        # 3. Delete all entries
+        for kind, key in [
+            ("selector_map", "rt-sel"),
+            ("coverage_map", "rt-cov"),
+            ("flaky_notes", "rt-flk"),
+        ]:
+            code = await cmd_kb_delete(project_root=tmp_path, kind=kind, key=key)
+            assert code == 0
+        capsys.readouterr()  # clear
+
+        # 4. Verify empty
+        code = await cmd_kb_list(project_root=tmp_path, kind=None, as_json=True)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert json.loads(out) == []
+
+        # 5. Import from file
+        code = await cmd_kb_import(project_root=tmp_path, file=str(dump_path))
+        assert code == 0
+        capsys.readouterr()  # clear
+
+        # 6. Verify restored
+        code = await cmd_kb_list(project_root=tmp_path, kind=None, as_json=True)
+        assert code == 0
+        out = capsys.readouterr().out
+        restored = json.loads(out)
+        assert len(restored) == 3
+        restored_keys = {(e["kind"], e["key"]) for e in restored}
+        assert ("selector_map", "rt-sel") in restored_keys
+        assert ("coverage_map", "rt-cov") in restored_keys
+        assert ("flaky_notes", "rt-flk") in restored_keys
