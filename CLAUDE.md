@@ -99,6 +99,21 @@ e2e_agent/
 - IndexReady/IndexerWarning events + IndexerError exception
 - Shared project fixtures in conftest.py (nextjs_app_project, nextjs_pages_project, generic_project)
 
+### P1.M13 — Integration Test Suite
+95 tests. Cross-component integration tests for P1 readiness (spec §12).
+- Full pipeline: real indexer + explorer + author + debugger with mock runner
+- Event timeline ordering: monotonic seq, unique IDs, subagent labels, type completeness
+- KnowledgeStore persistence: coverage map across runs, indexer caching, force_rerun override
+- Budget enforcement: hard cap cancellation, soft cap stop policy
+- Cancellation propagation: cancel() mid-pipeline, pre-run cancel
+- CLI integration: config loading, coordinator config mapping, exit codes, project locking
+- RunContext lifecycle: build_run_context, cancellation, counter tracking, soft overrun policies
+- Skill adapter: digest_events and format_skill_report over real pipeline events
+- Tool registry: P1 completeness, role-tool matrix, no vision/audit in P1
+- CLI output: human and JSON formatting for all surface event types
+- Error propagation: IndexerError → JobFailed, validation failure → FlowAbandoned
+- All 10+ P1 packages verified for public API export completeness
+
 ## What's next
 
 P1.M4 through P1.M14, then P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
