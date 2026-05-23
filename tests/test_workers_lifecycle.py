@@ -11,6 +11,8 @@ from e2e_agent.service.database import Base, create_session_factory
 from e2e_agent.service.enums import JobStatus
 from e2e_agent.service.models import Job, Project, User
 from e2e_agent.service.workers.lifecycle import (
+    check_user_concurrency,
+    load_job_with_project,
     mark_cancelled,
     mark_completed,
     mark_failed,
@@ -90,3 +92,41 @@ class TestMarkCancelled:
         job = await lc_session.get(Job, JOB_ID)
         assert job.status == JobStatus.CANCELLED
         assert job.completed_at is not None
+
+
+class TestLoadJobWithProject:
+    async def test_returns_job_and_project(self, lc_session):
+        result = await load_job_with_project(lc_session, str(JOB_ID))
+        assert result is not None
+        job, project = result
+        assert job.id == JOB_ID
+        assert project.id == PROJECT_ID
+
+    async def test_returns_none_for_missing_job(self, lc_session):
+        result = await load_job_with_project(lc_session, str(uuid.uuid4()))
+        assert result is None
+
+
+class TestCheckUserConcurrency:
+    async def test_under_limit_when_queued(self, lc_session):
+        ok = await check_user_concurrency(lc_session, USER_ID, 2)
+        assert ok is True
+
+    async def test_under_limit_with_one_running(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        ok = await check_user_concurrency(lc_session, USER_ID, 2)
+        assert ok is True
+
+    async def test_at_limit(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        job2 = Job(project_id=PROJECT_ID, mode="run", status=JobStatus.RUNNING)
+        lc_session.add(job2)
+        await lc_session.commit()
+        ok = await check_user_concurrency(lc_session, USER_ID, 2)
+        assert ok is False
+
+    async def test_completed_jobs_dont_count(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_completed(lc_session, str(JOB_ID))
+        ok = await check_user_concurrency(lc_session, USER_ID, 2)
+        assert ok is True
