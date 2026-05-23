@@ -120,6 +120,10 @@ async def create_job(
         scope=body.scope,
         force_rerun=body.force_rerun,
     )
+    if project.runner_mode == "byo":
+        from e2e_agent.service.byo.keys import generate_signing_key
+
+        job.feedback_signing_key = generate_signing_key()
     db.add(job)
     await db.commit()
     await db.refresh(job)
