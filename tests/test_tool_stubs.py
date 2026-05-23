@@ -112,13 +112,15 @@ def test_p1_stubs_validation_group():
 
 def test_p1_stubs_human_group():
     human = [s for s in P1_TOOL_STUBS if s.group == ToolGroup.HUMAN]
-    assert len(human) == 1
-    assert human[0].name == "confirm"
-    assert human[0].timeout_s == 300.0
+    assert len(human) == 2
+    names = {s.name for s in human}
+    assert names == {"confirm", "choose"}
+    for s in human:
+        assert s.timeout_s == 300.0
 
 
 def test_p1_stubs_total_count():
-    assert len(P1_TOOL_STUBS) == 36
+    assert len(P1_TOOL_STUBS) == 37
 
 
 def test_p1_stubs_no_vision_or_audit():
@@ -194,3 +196,16 @@ def test_p1_absent_groups_allowed_with_expanded_active():
     tools = tools_for_role(SubagentRole.DEBUGGER, reg, active_groups=p2_groups)
     qnames = {t.qualified_name for t in tools}
     assert "audit.a11y_axe" in qnames
+
+
+def test_human_choose_stub_registered():
+    from e2e_agent.enums import ToolGroup
+    from e2e_agent.tools.registry import ToolRegistry
+    from e2e_agent.tools.stubs import register_p1_tools
+
+    registry = ToolRegistry()
+    register_p1_tools(registry)
+    td = registry.get("human.choose")
+    assert td.group == ToolGroup.HUMAN
+    assert td.timeout_s == 300.0
+    assert td.name == "choose"

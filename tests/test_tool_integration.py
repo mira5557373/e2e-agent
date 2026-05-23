@@ -51,12 +51,12 @@ async def test_debugger_browser_read_only(tool_context: ToolContext):
 
 
 async def test_all_p1_stubs_registered_and_callable(tool_context: ToolContext):
-    """Verify all 36 P1 stubs can be registered and dispatched."""
+    """Verify all 37 P1 stubs can be registered and dispatched."""
     reg = ToolRegistry()
     register_p1_tools(reg)
 
     all_tools = reg.list_all()
-    assert len(all_tools) == 36
+    assert len(all_tools) == 37
 
     for td in all_tools:
         result = await call_tool(td, tool_context)
@@ -80,8 +80,8 @@ def test_per_role_tool_counts():
     # Debugger: 3 browser(read) + 3 cdp + 2 fs + 3 playwright_runner + 1 selectors = 12
     # (audit absent in P1, so 0 audit)
     assert len(debugger) == 12
-    # Coordinator: 1 human.confirm
-    assert len(coordinator) == 1
+    # Coordinator: 2 human (confirm + choose)
+    assert len(coordinator) == 2
 
 
 def test_package_exports():
@@ -102,6 +102,6 @@ def test_package_exports():
     )
 
     assert ToolRegistry is not None
-    assert len(P1_TOOL_STUBS) == 36
+    assert len(P1_TOOL_STUBS) == 37
     assert len(DEFAULT_TIMEOUTS) == 11
     assert ToolContext is ToolContextDirect

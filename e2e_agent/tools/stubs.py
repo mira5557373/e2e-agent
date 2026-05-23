@@ -83,8 +83,9 @@ P1_TOOL_STUBS: list[ToolDef] = [
     # validation.*
     _stub("typecheck", ToolGroup.VALIDATION),
     _stub("lint", ToolGroup.VALIDATION),
-    # human.* (P1: confirm only; choose added in P2)
+    # human.* (spec section 6.3: confirm + choose, blocking with timeout + default)
     _stub("confirm", ToolGroup.HUMAN, timeout_s=300.0),
+    _stub("choose", ToolGroup.HUMAN, timeout_s=300.0),
 ]
 
 
