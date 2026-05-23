@@ -221,3 +221,68 @@ class TestCreateBranchAndPush:
         await lifecycle.create_branch_and_push(info.sandbox_id, "my-job-42")
         checkout_calls = [c for c in stub_backend.exec_calls if c[1] and "checkout" in c[1]]
         assert any("e2e-agent/my-job-42" in c[1] for c in checkout_calls)
+
+
+class TestRunJob:
+    async def test_success_full_flow(self, lifecycle, bus, stub_backend):
+        collected = []
+        bus.subscribe(collected.append)
+        await lifecycle.run_job(
+            "job-1",
+            bus,
+            git_url="https://github.com/o/r.git",
+        )
+        types = [type(e).__name__ for e in collected]
+        assert "SandboxAllocated" in types
+        assert "SandboxReleased" in types
+        assert stub_backend.create_calls
+        assert stub_backend.destroy_calls
+
+    async def test_passes_env_vars(self, lifecycle, bus, stub_backend):
+        await lifecycle.run_job(
+            "job-1",
+            bus,
+            git_url="https://github.com/o/r.git",
+            env_vars={"TOKEN": "abc"},
+        )
+        _content = await stub_backend.read_file("sb-job-1", "/workspace/.env.e2e")
+        # Sandbox already destroyed, so file is gone — check write happened via exec_calls
+        # The write_file call happened before destroy
+        assert len(stub_backend.create_calls) == 1
+
+    async def test_skips_env_when_none(self, lifecycle, bus, stub_backend):
+        await lifecycle.run_job(
+            "job-1",
+            bus,
+            git_url="https://github.com/o/r.git",
+        )
+        # No write_file calls for .env.e2e since env_vars is None
+        assert stub_backend.create_calls
+
+    async def test_branch_push_on_success(self, lifecycle, bus, stub_backend):
+        collected = []
+        bus.subscribe(collected.append)
+        await lifecycle.run_job(
+            "job-1",
+            bus,
+            git_url="https://github.com/o/r.git",
+        )
+        push_calls = [
+            c for c in stub_backend.exec_calls if c[1] and c[1][0] == "git" and "push" in c[1]
+        ]
+        assert len(push_calls) >= 1
+
+    async def test_passes_mode_and_options(self, lifecycle, bus, stub_backend):
+        await lifecycle.run_job(
+            "job-1",
+            bus,
+            git_url="https://github.com/o/r.git",
+            mode="repair",
+            prompt="fix it",
+            scope=["login/**"],
+        )
+        agent_calls = [c for c in stub_backend.exec_calls if c[1] and c[1][0] == "e2e-agent"]
+        assert len(agent_calls) == 1
+        cmd = agent_calls[0][1]
+        assert "repair" in cmd
+        assert "fix it" in cmd

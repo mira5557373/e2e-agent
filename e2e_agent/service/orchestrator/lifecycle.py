@@ -9,6 +9,7 @@ from e2e_agent.events import (
     SandboxAllocated,
     SandboxReleased,
 )
+from e2e_agent.exceptions import SandboxLifecycleError
 from e2e_agent.service.orchestrator.backend import SandboxBackend
 from e2e_agent.service.orchestrator.types import (
     ExecResult,
@@ -144,6 +145,58 @@ class SandboxLifecycle:
                 cwd="/workspace",
             )
         return result
+
+    async def run_job(
+        self,
+        job_id: str,
+        bus: EventBus,
+        *,
+        git_url: str,
+        base_branch: str | None = None,
+        pat: str | None = None,
+        env_vars: dict[str, str] | None = None,
+        mode: str = "run",
+        prompt: str | None = None,
+        scope: list[str] | None = None,
+    ) -> None:
+        info = await self.allocate(job_id, bus)
+        sandbox_id = info.sandbox_id
+        try:
+            result = await self.clone_repo(
+                sandbox_id,
+                git_url,
+                base_branch=base_branch,
+                pat=pat,
+            )
+            if result.exit_code != 0:
+                raise SandboxLifecycleError(
+                    f"Clone failed: {result.stderr}",
+                    step="clone",
+                    sandbox_id=sandbox_id,
+                )
+
+            if env_vars:
+                await self.write_env(sandbox_id, env_vars)
+
+            result = await self.install_deps(sandbox_id)
+            if result.exit_code != 0:
+                raise SandboxLifecycleError(
+                    f"Install failed: {result.stderr}",
+                    step="install",
+                    sandbox_id=sandbox_id,
+                )
+
+            result = await self.run_agent(
+                sandbox_id,
+                mode=mode,
+                prompt=prompt,
+                scope=scope,
+            )
+
+            if result.exit_code == 0:
+                await self.create_branch_and_push(sandbox_id, job_id)
+        finally:
+            await self.teardown(sandbox_id, bus)
 
     async def teardown(self, sandbox_id: str, bus: EventBus) -> None:
         await self._backend.destroy(sandbox_id)
