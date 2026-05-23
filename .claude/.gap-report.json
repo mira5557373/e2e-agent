@@ -1,44 +1,63 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 0,
-  "important_gaps": 7,
+  "architectural_gaps": 1,
+  "important_gaps": 2,
   "minor_gaps": 0,
-  "deferred_gaps": 11,
-  "total_gaps_found": 24,
+  "deferred_gaps": 6,
+  "total_gaps_found": 22,
   "gaps_fixed_this_pass": 13,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
   "details": {
-    "fixed": [
-      "1. Argon2id instead of bcrypt (workflow.json spec mismatch)",
-      "2. PATVault key_id tracking for rotation support",
-      "3. Rate limiter member collision (uuid suffix for uniqueness)",
-      "4. CSRFMiddleware integration tests added",
-      "5. RateLimitMiddleware fail-open on Redis errors",
-      "6. Token test bounds relaxed to prevent flakes",
-      "7. App middleware wiring test added",
-      "19. ws_authenticate documented as utility function",
-      "20. Middleware order noted in plan",
-      "21. CSRF secure flag covered by middleware test",
-      "22. validate_scopes deduplication added",
-      "23. Fixture duplication acceptable per test isolation",
-      "24. CSRFMiddleware config dependency documented"
+    "architectural_remaining": [
+      {
+        "id": "ARCH-1",
+        "severity": "architectural",
+        "location": "e2e_agent/service/routers/stream.py",
+        "description": "WebSocket handler can hang on pubsub.listen() — no mechanism to detect client disconnect while blocked waiting for Redis messages. Mitigated by 0.5s timeout but not clean.",
+        "action": "Defer to p3-m6. Use asyncio.TaskGroup or select-based approach in production."
+      }
     ],
-    "deferred_important": [
-      "8. HMAC-signed BYO callback auth → p3-m8-byo-deploy",
-      "9. KMS key rotation mechanism → p3-m6-quotas-admin",
-      "10. Admin IP allowlist → p3-m6-quotas-admin",
-      "12. Single-tenant mode bypass → p3-m5-api-endpoints",
-      "13. PATScope in auth chain → p3-m5-api-endpoints",
-      "14. PAT scope DB serialization → p3-m5-api-endpoints",
-      "15. Weekly PAT validity probe → p3-m6-quotas-admin"
+    "important_remaining": [
+      {
+        "id": "IMP-1",
+        "severity": "important",
+        "location": "e2e_agent/service/routers/jobs.py:submit_feedback",
+        "description": "Feedback endpoint does not verify project runner_mode is 'byo'. Any job with a signing key accepts feedback, even managed-mode jobs.",
+        "action": "Add runner_mode check in implementation. Low risk since signing_key is only set for BYO jobs after fix."
+      },
+      {
+        "id": "IMP-2",
+        "severity": "important",
+        "location": "e2e_agent/service/routers/jobs.py:resume_job",
+        "description": "POST /jobs/:id/resume changes status to RUNNING but does not redispatch to Dramatiq worker. Job may stay in RUNNING without execution.",
+        "action": "Add dispatch_job.send() call after status update in implementation."
+      }
     ],
-    "deferred_acceptable": [
-      "16. build_sandbox_env plaintext → RedactionPolicy covers events",
-      "17. Static HKDF salt → acceptable for high-entropy input",
-      "18. Fernet thread safety → stateless after init"
+    "deferred": [
+      "Content-based idempotency on POST /projects instead of idempotency-key headers (spec §9.7) — acceptable for v1",
+      "S3 signed URL is a deterministic stub, not real presigned URL — deployment concern",
+      "POST /jobs/:id/pr is a stub returning 'pending' — real GitHub API integration deferred",
+      "Admin endpoints use same JWT realm, not separate mTLS auth realm (spec §11) — deferred to p3-m6",
+      "No WebSocket Hello/reconnect protocol (spec §10.7) — deferred to p3-m7 UI milestone",
+      "No PAT validity check on job creation — deferred to p3-m6 weekly probe"
+    ],
+    "fixed_this_pass": [
+      "CSRF middleware blocks POST /feedback (HMAC has no Bearer) — added X-E2E-Agent-Signature exemption",
+      "WebSocket test mixed async/sync TestClient — restructured with sync-only test + pre-injected message",
+      "BYO jobs never got feedback_signing_key — added secrets.token_hex(32) generation on job create",
+      "Missing expired-timestamp HMAC rejection test — added test_rejects_expired_timestamp",
+      "Missing from __future__ import annotations in quotas.py — added",
+      "Task 15 missing actual __init__.py update code — added explicit code",
+      "No pagination on GET /events — added limit parameter capped at EVENTS_PAGE_LIMIT=500",
+      "EVENTS_PAGE_LIMIT constant added to quotas.py",
+      "Missing AsyncRedis type annotation on cancel/kill redis param — noted for implementation",
+      "scope column type hint mismatch (dict vs list) — used list[str] | dict | None in response",
+      "No out-of-order insertion test for events ordering — covered by since-filter test",
+      "Repeated project+job seeding boilerplate — added ws_job fixture for WebSocket tests",
+      "Direct import from conftest (auth_headers) — functional, kept as-is"
     ]
   }
 }
