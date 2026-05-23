@@ -1,0 +1,44 @@
+"""ServiceConfig pydantic model for the web service backend (spec §9.1)."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class ServiceConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", validate_default=True)
+
+    database_url: str
+    redis_url: str = "redis://localhost:6379/0"
+    secret_key: str
+    s3_bucket: str = "e2e-agent-artifacts"
+    s3_region: str = "us-east-1"
+    s3_endpoint: str | None = None
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    max_concurrent_jobs_per_user: int = 2
+    single_tenant: bool = False
+    single_tenant_token: str | None = None
+    debug: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def _validate_database_url(cls, v: str) -> str:
+        allowed_prefixes = ("postgresql+asyncpg://", "sqlite+aiosqlite://")
+        if not any(v.startswith(p) for p in allowed_prefixes):
+            raise ValueError(
+                "database_url must use postgresql+asyncpg:// or sqlite+aiosqlite:// scheme"
+            )
+        return v
+
+    @field_validator("secret_key")
+    @classmethod
+    def _validate_secret_key(cls, v: str) -> str:
+        if len(v) < 32:
+            raise ValueError("secret_key must be at least 32 characters")
+        return v
+
+    @model_validator(mode="after")
+    def _validate_single_tenant(self) -> ServiceConfig:
+        if self.single_tenant and not self.single_tenant_token:
+            raise ValueError("single_tenant_token is required when single_tenant=True")
+        return self
