@@ -7,7 +7,7 @@ from e2e_agent.author.types import AuthorConfig, AuthorResult, ValidationResult
 from e2e_agent.coordinator.budgets import BudgetLedger
 from e2e_agent.coordinator.dispatch import run_one_flow
 from e2e_agent.debugger.session import DebuggerSession
-from e2e_agent.debugger.types import DebuggerConfig, RunResult
+from e2e_agent.debugger.types import DebuggerConfig, DebuggerResult, RunResult
 from e2e_agent.enums import ErrorKind
 from e2e_agent.events import EventBus, FlowAbandoned, FlowCompleted, FlowStarted
 from e2e_agent.types import BudgetConfig, FlowSpec
@@ -304,3 +304,83 @@ class TestCompileErrorBounceBack:
         )
         assert call_count == 1
         assert outcome == "abandoned"
+
+
+class TestDebuggerCompileErrorSafety:
+    @pytest.mark.asyncio
+    async def test_debugger_compile_error_abandons(self, dispatch_bus, ledger):
+        """If Debugger returns compile_error=True, flow is abandoned."""
+        flow = _make_flow()
+        author = _make_author(ok=True)
+
+        async def compile_error_runner(path: str, content: str) -> RunResult:
+            return RunResult(exit_code=0, stdout="", stderr="", duration_ms=0, status="passed")
+
+        debugger = DebuggerSession(
+            config=DebuggerConfig(max_iterations=2, flake_runs=1),
+            bus=EventBus(job_id="test"),
+            runner=compile_error_runner,
+        )
+
+        async def debug_with_compile_error(spec_path, spec_content, flow_id, **kwargs):
+            return DebuggerResult(
+                ok=False,
+                status="abandoned",
+                iterations=0,
+                compile_error=True,
+                abandon_reason="compile_error",
+                duration_ms=0,
+            )
+
+        debugger.debug_flow = debug_with_compile_error  # type: ignore[assignment]
+
+        report, outcome = await run_one_flow(
+            flow,
+            author=author,
+            debugger=debugger,
+            bus=dispatch_bus,
+            budgets=ledger,
+            mode="run",
+        )
+        assert outcome == "abandoned"
+        assert report is None
+
+    @pytest.mark.asyncio
+    async def test_debugger_compile_error_emits_abandoned(self, dispatch_bus, ledger):
+        captured = []
+        dispatch_bus.subscribe(captured.append)
+        flow = _make_flow()
+        author = _make_author(ok=True)
+
+        async def runner(p, c):
+            return RunResult(exit_code=0, stdout="", stderr="", duration_ms=0, status="passed")
+
+        debugger = DebuggerSession(
+            config=DebuggerConfig(),
+            bus=EventBus(job_id="test"),
+            runner=runner,
+        )
+
+        async def debug_compile_err(spec_path, spec_content, flow_id, **kwargs):
+            return DebuggerResult(
+                ok=False,
+                status="abandoned",
+                iterations=0,
+                compile_error=True,
+                abandon_reason="compile_error",
+                duration_ms=0,
+            )
+
+        debugger.debug_flow = debug_compile_err  # type: ignore[assignment]
+
+        await run_one_flow(
+            flow,
+            author=author,
+            debugger=debugger,
+            bus=dispatch_bus,
+            budgets=ledger,
+            mode="run",
+        )
+        abandoned = [e for e in captured if isinstance(e, FlowAbandoned)]
+        assert len(abandoned) == 1
+        assert abandoned[0].reason == "compile_error"
