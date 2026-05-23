@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac as _hmac
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +23,7 @@ from e2e_agent.service.routers.schemas import (
     CancelResponse,
     EventListResponse,
     EventResponse,
+    FeedbackRequest,
     JobResponse,
     PRResponse,
     ResumeResponse,
@@ -147,3 +151,41 @@ async def create_pr(
             status="already_exists",
         )
     return PRResponse(status="pending")
+
+
+@jobs_router.post("/jobs/{job_id}/feedback")
+async def submit_feedback(
+    request: Request,
+    job_id: uuid.UUID,
+    db: DbDep,
+) -> dict:
+    body = await request.body()
+    signature = request.headers.get("X-E2E-Agent-Signature")
+    if not signature:
+        raise HTTPException(status_code=401, detail="missing signature")
+    job = await db.get(Job, job_id)
+    if job is None or not job.feedback_signing_key:
+        raise HTTPException(status_code=404, detail="job not found")
+    if not _verify_hmac(body, signature, job.feedback_signing_key.encode()):
+        raise HTTPException(status_code=401, detail="invalid signature")
+    payload = FeedbackRequest.model_validate_json(body)
+    if payload.status == "passed":
+        job.status = JobStatus.COMPLETED
+    else:
+        job.status = JobStatus.AWAITING_FEEDBACK
+    job.completed_at = datetime.now(UTC)
+    await db.commit()
+    return {"status": "accepted"}
+
+
+def _verify_hmac(body: bytes, signature: str, key: bytes, max_age: int = 600) -> bool:
+    try:
+        parts = dict(p.split("=", 1) for p in signature.split(","))
+        ts = int(parts["t"])
+        sig = parts["v"]
+    except (KeyError, ValueError):
+        return False
+    if time.time() - ts > max_age:
+        return False
+    expected = _hmac.new(key, f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return _hmac.compare_digest(sig, expected)

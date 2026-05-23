@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac as _hmac_mod
+import time as _time
 import uuid
 
 from e2e_agent.service.models import Job, Project
@@ -318,3 +321,163 @@ class TestCreatePR:
             headers=auth_headers(token),
         )
         assert resp.status_code == 409
+
+
+def _make_signature(body: bytes, key: str, ts: int | None = None) -> str:
+    """Build an HMAC-SHA256 signature header value for testing."""
+    if ts is None:
+        ts = int(_time.time())
+    sig = _hmac_mod.new(key.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return f"t={ts},v={sig}"
+
+
+class TestSubmitFeedback:
+    async def test_accepts_valid_feedback(self, api_app, api_client, api_user):
+        user, _ = api_user
+        signing_key = "test-signing-key-256bit-xxxxxxx"
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/fb1",
+                base_url="https://fb.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(
+                project_id=project.id,
+                mode="run",
+                status="running",
+                feedback_signing_key=signing_key,
+            )
+            session.add(job)
+            await session.commit()
+            await session.refresh(job)
+            job_id = str(job.id)
+        body = b'{"status": "passed"}'
+        sig = _make_signature(body, signing_key)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/feedback",
+            content=body,
+            headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "accepted"
+
+    async def test_rejects_missing_signature(self, api_app, api_client, api_user):
+        user, _ = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/fb2",
+                base_url="https://fb2.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(
+                project_id=project.id,
+                mode="run",
+                status="running",
+                feedback_signing_key="somekey-32-chars-long-xxxxxxxxxx",
+            )
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/feedback",
+            content=b'{"status": "passed"}',
+            headers={"Content-Type": "application/json"},
+        )
+        # 401 from endpoint or 403 from CSRF middleware (no auth header present)
+        assert resp.status_code in (401, 403)
+
+    async def test_rejects_bad_hmac(self, api_app, api_client, api_user):
+        user, _ = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/fb3",
+                base_url="https://fb3.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(
+                project_id=project.id,
+                mode="run",
+                status="running",
+                feedback_signing_key="correct-key-32-chars-xxxxxxxxxx",
+            )
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        body = b'{"status": "passed"}'
+        sig = _make_signature(body, "wrong-key-32-chars-xxxxxxxxxxxxx")
+        resp = await api_client.post(
+            f"/jobs/{job_id}/feedback",
+            content=body,
+            headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
+        )
+        assert resp.status_code == 401
+
+    async def test_rejects_expired_timestamp(self, api_app, api_client, api_user):
+        user, _ = api_user
+        signing_key = "expire-key-32-chars-xxxxxxxxxxxx"
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/fb5",
+                base_url="https://fb5.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(
+                project_id=project.id,
+                mode="run",
+                status="running",
+                feedback_signing_key=signing_key,
+            )
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        body = b'{"status": "passed"}'
+        old_ts = int(_time.time()) - 700
+        sig = _make_signature(body, signing_key, ts=old_ts)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/feedback",
+            content=body,
+            headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
+        )
+        assert resp.status_code == 401
+
+    async def test_updates_status_on_passed(self, api_app, api_client, api_user):
+        user, _ = api_user
+        key = "pass-key-32-chars-xxxxxxxxxxxxxx"
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/fb4",
+                base_url="https://fb4.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(
+                project_id=project.id,
+                mode="run",
+                status="running",
+                feedback_signing_key=key,
+            )
+            session.add(job)
+            await session.commit()
+            await session.refresh(job)
+            job_id = str(job.id)
+        body = b'{"status": "passed"}'
+        sig = _make_signature(body, key)
+        await api_client.post(
+            f"/jobs/{job_id}/feedback",
+            content=body,
+            headers={"X-E2E-Agent-Signature": sig, "Content-Type": "application/json"},
+        )
+        async with api_app.state.session_factory() as session:
+            import uuid as _uuid
+
+            refreshed = await session.get(Job, _uuid.UUID(job_id))
+            assert refreshed.status == "completed"

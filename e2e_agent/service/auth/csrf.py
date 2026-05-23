@@ -48,7 +48,8 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 
         if request.method in _MUTATING_METHODS:
             auth = request.headers.get("authorization", "")
-            if not auth.lower().startswith("bearer "):
+            hmac_sig = request.headers.get("x-e2e-agent-signature", "")
+            if not auth.lower().startswith("bearer ") and not hmac_sig:
                 cookie_token = request.cookies.get(CSRF_COOKIE)
                 header_token = request.headers.get(CSRF_HEADER)
                 if (

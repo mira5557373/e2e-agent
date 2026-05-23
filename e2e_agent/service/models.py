@@ -75,6 +75,7 @@ class Job(Base):
     scope: Mapped[dict | None] = mapped_column(JSON, default=None)
     force_rerun: Mapped[bool] = mapped_column(default=False)
     sandbox_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    feedback_signing_key: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
