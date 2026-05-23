@@ -1,0 +1,155 @@
+# tests/test_integration_pipeline.py
+"""Integration tests for the full Coordinator pipeline with real Indexer + Explorer."""
+
+import pytest
+
+from e2e_agent.author.types import ValidationResult
+from e2e_agent.coordinator.session import CoordinatorSession
+from e2e_agent.coordinator.types import CoordinatorConfig
+from e2e_agent.debugger.types import RunResult
+from e2e_agent.events import (
+    FlowCompleted,
+    FlowStarted,
+    IndexReady,
+    JobCompleted,
+    JobStarted,
+)
+from e2e_agent.types import BudgetConfig, JobSpec
+
+
+async def _green_runner(path: str, content: str) -> RunResult:
+    return RunResult(exit_code=0, stdout="1 passed", stderr="", duration_ms=500, status="passed")
+
+
+async def _ok_validator() -> ValidationResult:
+    return ValidationResult(typecheck_ok=True, lint_ok=True)
+
+
+class TestFullPipelineGreenPath:
+    """Real indexer -> real explorer -> real author -> mock runner -> green result."""
+
+    @pytest.mark.asyncio
+    async def test_green_result_with_real_indexer(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=3),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-green-001", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        assert result.status == "success"
+        assert result.flows_discovered >= 1
+        assert result.flows_completed >= 1
+        assert result.flows_abandoned == 0
+        assert result.flows_cancelled == 0
+        assert result.duration_ms > 0
+        assert len(result.results) >= 1
+
+        for report in result.results:
+            assert report.status == "green"
+            assert report.final_path is not None
+            assert report.iterations >= 0
+            assert report.test_id is not None and len(report.test_id) > 0
+            assert report.duration_ms >= 0
+            assert report.flow_id is not None
+
+    @pytest.mark.asyncio
+    async def test_job_started_and_completed_events(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=3),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        await session.run_job(
+            JobSpec(job_id="int-green-002", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        started = [e for e in captured if isinstance(e, JobStarted)]
+        completed = [e for e in captured if isinstance(e, JobCompleted)]
+        assert len(started) == 1
+        assert len(completed) == 1
+        assert completed[0].status == "success"
+
+    @pytest.mark.asyncio
+    async def test_index_ready_event_with_real_indexer(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=3),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        await session.run_job(
+            JobSpec(job_id="int-green-003", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        index_events = [e for e in captured if isinstance(e, IndexReady)]
+        assert len(index_events) == 1
+        assert index_events[0].framework == "nextjs"
+        assert index_events[0].routes >= 1
+
+    @pytest.mark.asyncio
+    async def test_all_flows_get_lifecycle_events(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=3),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-green-004", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        flow_started = [e for e in captured if isinstance(e, FlowStarted)]
+        flow_completed = [e for e in captured if isinstance(e, FlowCompleted)]
+        assert len(flow_started) == result.flows_completed
+        assert len(flow_completed) == result.flows_completed
+        for fc in flow_completed:
+            assert fc.status == "green"
