@@ -1,12 +1,12 @@
 {
-  "pass": 1,
+  "pass": 2,
   "critical_gaps": 0,
   "architectural_gaps": 2,
-  "important_gaps": 6,
+  "important_gaps": 1,
   "minor_gaps": 5,
   "deferred_gaps": 6,
   "total_gaps_found": 23,
-  "gaps_fixed_this_pass": 7,
+  "gaps_fixed_this_pass": 5,
   "tests_green": true,
   "lint_clean": true,
   "converged": true
