@@ -263,6 +263,27 @@ def coordinator_config(tmp_project: Path) -> CoordinatorConfig:
 
 
 @pytest.fixture
+def make_event():
+    """Factory that builds Event subclass instances with sensible defaults for base fields."""
+
+    def _make(cls, **overrides):
+        base = {
+            "event_id": "01TEST00000000000000000000",
+            "seq": 1,
+            "parent_event_id": None,
+            "job_id": "test-job",
+            "flow_id": None,
+            "subagent": None,
+            "timestamp": 1700000000.0,
+            "level": "info",
+        }
+        base.update(overrides)
+        return cls(**base)
+
+    return _make
+
+
+@pytest.fixture
 def project_config(tmp_project: Path) -> ProjectConfig:
     data = default_config_dict()
     data["project_root"] = str(tmp_project)
