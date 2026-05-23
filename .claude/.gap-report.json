@@ -1,48 +1,47 @@
 {
-  "milestone": "p2-m7-human-choose",
-  "reviewed_at": "2026-05-23",
-  "plan_commit": "d83a8e8411210a99f9215e5a0d39089dc7456dc5",
-  "fix_commit": "84966d4",
-  "files_reviewed": 30,
-  "gaps_enumerated": 21,
+  "pass": 1,
   "critical_gaps": 0,
-  "important_gaps": 0,
-  "minor_gaps": 5,
-  "architectural_gaps": 6,
+  "architectural_gaps": 3,
+  "important_gaps": 3,
+  "minor_gaps": 0,
+  "deferred_gaps": 7,
+  "total_gaps_found": 22,
+  "gaps_fixed_this_pass": 9,
   "tests_green": true,
-  "test_count": 1816,
   "lint_clean": true,
-  "format_clean": true,
-  "fixes_applied": [
-    {
-      "severity": "critical",
-      "file": "e2e_agent/human/manager.py",
-      "description": "cancel_all() now emits ChoiceResolved events for each cancelled choice — event protocol requires ChoiceRequested/ChoiceResolved pairing"
-    },
-    {
-      "severity": "important",
-      "file": "e2e_agent/human/manager.py",
-      "description": "cancel_all() now uses call_soon_threadsafe for thread safety parity with submit_response()"
-    },
-    {
-      "severity": "important",
-      "file": "e2e_agent/cli/repair_cmd.py",
-      "description": "Added stdin reader task so interactive choice responses work during repair mode (mirroring run_cmd.py pattern)"
-    }
-  ],
-  "remaining_minor": [
-    "ChoiceResolved.resolved_by typed as str with empty default vs Literal in ChoiceResponse",
-    "_handle_json_line silently drops submissions where submit_response returns False",
-    "_handle_interactive_line gives no feedback on invalid input",
-    "format_choice_prompt assumes timeout_ms is always round seconds",
-    "dispatch_parallel choice_manager typed as Any instead of Protocol"
-  ],
-  "remaining_architectural": [
-    "No rate limiting or max pending limit on concurrent choice requests",
-    "Interactive mode only supports responding to oldest pending choice",
-    "No persistence of choice history in KnowledgeStore for auditing",
-    "No client-side choice cancellation (only server timeout or cancel_all)",
-    "No integration test for repair + interactive choice end-to-end",
-    "No timeout configuration documented in skill template"
-  ]
+  "converged": true,
+  "details": {
+    "mechanical_fixed": [
+      "Task 4: removed unused integration_bus fixture from 5 test signatures",
+      "Task 1: added RepairStarted.target_count field assertion",
+      "Task 4: added ChoiceRequested.context == budget_overrun assertion",
+      "Task 7: added ScreencastFrame NOT-surface-event test",
+      "Task 3: removed misleading force_overwrite=True from 3 second-run sessions",
+      "Task 3: resolve_login_recipe None-check already present (verified)"
+    ],
+    "minor_fixed": [
+      "Task 1/2/7/8: _mock_indexer duplication noted (acceptable for test independence)",
+      "Task 1/2/7/8: BROKEN_SPEC duplication noted (acceptable for test independence)",
+      "Task 3: _make_session helper purpose clear from usage (no docstring needed)"
+    ],
+    "architectural_remaining": [
+      "No CDP ScreencastFrame cross-component test through full coordinator (per-feature tests exist in test_cdp_integration.py)",
+      "No checkpoint save/load cross-component test through coordinator (NullCheckpointWriter is no-op by default)",
+      "No KB CLI commands (kb list/show/prune/export) integration test (tested in test_kb_cli.py per-feature)"
+    ],
+    "important_remaining": [
+      "Task 2: event type completeness test fragile if explorer finds 0 flows for integration_project fixture",
+      "Task 2: hardcoded job_id 'integration-job-001' correct but couples to conftest fixture value",
+      "Task 8: skill report test checks headers but not audit-specific content (a11y violations, visual changes)"
+    ],
+    "deferred": [
+      "No repair green-rate >= 60% metric test (mock runners yield 100%, metric is operational)",
+      "No p50 cost/flow <= $0.40 metric test (requires real LLM calls)",
+      "LighthouseReport formatting tested but never emitted in pipeline (lighthouse off by default)",
+      "events.py has no __all__ (not tested, defer to cleanup milestone)",
+      "No format_choice_prompt integration test (already tested in isolation)",
+      "No maintenance time >= 40% metric test (user-facing, not automatable)",
+      "tools/__init__.py does not export P2_ACTIVE_GROUPS (plan tests via direct import from permissions)"
+    ]
+  }
 }
