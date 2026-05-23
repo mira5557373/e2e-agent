@@ -30,3 +30,20 @@ class TestDockerfile:
     def test_multi_stage_build(self):
         content = (REPO_ROOT / "Dockerfile").read_text()
         assert content.count("FROM") >= 2
+
+
+class TestDockerfileSandbox:
+    def test_exists(self):
+        assert (REPO_ROOT / "Dockerfile.sandbox").is_file()
+
+    def test_based_on_node(self):
+        content = (REPO_ROOT / "Dockerfile.sandbox").read_text()
+        assert "node" in content.lower()
+
+    def test_installs_playwright(self):
+        content = (REPO_ROOT / "Dockerfile.sandbox").read_text()
+        assert "playwright" in content.lower()
+
+    def test_installs_e2e_agent(self):
+        content = (REPO_ROOT / "Dockerfile.sandbox").read_text()
+        assert "e2e-agent" in content or "pip install" in content
