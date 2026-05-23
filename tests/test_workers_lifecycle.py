@@ -75,6 +75,20 @@ class TestMarkCompleted:
         assert job.status == JobStatus.COMPLETED
         assert job.completed_at is not None
 
+    async def test_does_not_override_cancelled(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_cancelled(lc_session, str(JOB_ID))
+        await mark_completed(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.CANCELLED
+
+    async def test_does_not_override_failed(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_failed(lc_session, str(JOB_ID))
+        await mark_completed(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.FAILED
+
 
 class TestMarkFailed:
     async def test_updates_status_and_timestamp(self, lc_session):
@@ -84,6 +98,20 @@ class TestMarkFailed:
         assert job.status == JobStatus.FAILED
         assert job.completed_at is not None
 
+    async def test_does_not_override_completed(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_completed(lc_session, str(JOB_ID))
+        await mark_failed(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.COMPLETED
+
+    async def test_does_not_override_cancelled(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_cancelled(lc_session, str(JOB_ID))
+        await mark_failed(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.CANCELLED
+
 
 class TestMarkCancelled:
     async def test_updates_status_and_timestamp(self, lc_session):
@@ -92,6 +120,20 @@ class TestMarkCancelled:
         job = await lc_session.get(Job, JOB_ID)
         assert job.status == JobStatus.CANCELLED
         assert job.completed_at is not None
+
+    async def test_does_not_override_completed(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_completed(lc_session, str(JOB_ID))
+        await mark_cancelled(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.COMPLETED
+
+    async def test_does_not_override_failed(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_failed(lc_session, str(JOB_ID))
+        await mark_cancelled(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.FAILED
 
 
 class TestLoadJobWithProject:

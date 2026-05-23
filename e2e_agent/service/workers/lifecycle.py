@@ -21,7 +21,7 @@ async def mark_running(session: AsyncSession, job_id: str) -> None:
 
 async def mark_completed(session: AsyncSession, job_id: str) -> None:
     job = await session.get(Job, uuid.UUID(job_id))
-    if job is not None:
+    if job is not None and job.status == JobStatus.RUNNING:
         job.status = JobStatus.COMPLETED
         job.completed_at = datetime.now(UTC)
         await session.commit()
@@ -29,7 +29,7 @@ async def mark_completed(session: AsyncSession, job_id: str) -> None:
 
 async def mark_failed(session: AsyncSession, job_id: str) -> None:
     job = await session.get(Job, uuid.UUID(job_id))
-    if job is not None:
+    if job is not None and job.status in (JobStatus.QUEUED, JobStatus.RUNNING):
         job.status = JobStatus.FAILED
         job.completed_at = datetime.now(UTC)
         await session.commit()
@@ -37,7 +37,7 @@ async def mark_failed(session: AsyncSession, job_id: str) -> None:
 
 async def mark_cancelled(session: AsyncSession, job_id: str) -> None:
     job = await session.get(Job, uuid.UUID(job_id))
-    if job is not None:
+    if job is not None and job.status in (JobStatus.QUEUED, JobStatus.RUNNING):
         job.status = JobStatus.CANCELLED
         job.completed_at = datetime.now(UTC)
         await session.commit()
