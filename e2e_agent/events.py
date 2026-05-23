@@ -135,6 +135,49 @@ class DraftValidationRun(Event):
     lint_ok: bool = False
 
 
+@dataclass
+class TestRunStarted(Event):
+    """Emitted before each Playwright test run (spec section 7.2)."""
+
+    spec_path: str = ""
+
+
+@dataclass
+class TestRunCompleted(Event):
+    """Emitted after each Playwright test run (spec section 7.2)."""
+
+    spec_path: str = ""
+    status: str = ""
+    duration_ms: int = 0
+    exit_code: int = 0
+
+
+@dataclass
+class FlakeCheckCompleted(Event):
+    """Emitted after a flake check run (spec section 7.2)."""
+
+    spec_path: str = ""
+    runs: int = 0
+    passed: int = 0
+
+
+@dataclass
+class FailureClassified(Event):
+    """Emitted after failure classification (spec section 7.2)."""
+
+    top_kind: str = ""
+    top_confidence: float = 0.0
+    total_classifications: int = 0
+
+
+@dataclass
+class FilePatched(Event):
+    """Emitted when the Debugger patches a spec file (spec section 7.2)."""
+
+    path: str = ""
+    description: str = ""
+
+
 logger = logging.getLogger(__name__)
 
 
