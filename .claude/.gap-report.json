@@ -1,48 +1,51 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 1,
-  "important_gaps": 3,
+  "architectural_gaps": 3,
+  "important_gaps": 5,
   "minor_gaps": 0,
-  "deferred_gaps": 7,
-  "total_gaps_found": 25,
-  "gaps_fixed_this_pass": 14,
+  "deferred_gaps": 5,
+  "total_gaps_found": 24,
+  "gaps_fixed_this_pass": 11,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
   "details": {
-    "fixed": [
-      "CSRF blocks auth endpoints: added /api/auth/* exemption in csrf.py dispatch",
-      "Auth test calls GET /projects from Task 2: changed to GET /api/me/quotas (already exists)",
-      "SPA routing breaks on refresh: replaced StaticFiles mount with SPA catch-all route",
-      "API/SPA path collision in Vite proxy: added /api prefix to all API routes, proxy only /api/*",
-      "All test URLs updated to /api prefix",
-      "Frontend API client uses /api prefix on all paths",
-      "Ownership check duplication: project read endpoints now use load_user_project from deps.py",
-      "Events poll from seq=0: JobDetailPage now tracks lastSeq ref for incremental loading",
-      "Missing scope input in job submit form: added scope text input with comma-separated parsing",
-      "Missing .gitignore for frontend: added frontend/.gitignore with node_modules/ and dist/",
-      "Missing service/__init__.py auth_router export: noted in Task 1 Step 6",
-      "package-lock.json: included in git add in Task 3 commit step",
-      "React Router v7 import consistency: verified all imports use 'react-router' package",
-      "ProjectDetailPage fetch mock fragility: accepted as test-pattern limitation, documented"
+    "fixed_mechanical": [
+      "Task 6 test: backend.sandboxes → backend._sandboxes (StubSandboxBackend uses private attr)",
+      "Task 8: EventRow seq=0 → computed max(seq)+1 to avoid collisions",
+      "Task 8: event_id uuid4[:26] → ULID per project convention",
+      "Task 7: set completed_at when marking awaiting_feedback (else timeout query returns 0 rows)"
     ],
-    "architectural": [
-      "/api prefix on all existing routers is a breaking change to all existing P3 tests (test_api_*.py). The plan documents this as a required find-and-replace pass. The existing test files in tests/test_api_projects.py, tests/test_api_jobs.py, etc. all use unprefixed URLs (/projects, /jobs/*) that must be updated to /api/projects, /api/jobs/*. This is a one-time mechanical change but affects ~15 existing test files."
+    "fixed_important": [
+      "Task 7: added sandbox_backend parameter to execute_job (not hardcoded StubSandboxBackend)",
+      "Task 7: added PAT loading/decryption for GitHub API calls in BYO path",
+      "Task 6: dispatch queries get_default_branch instead of hardcoding base='main'",
+      "Task 6: dispatch creates .github/workflows/ directory before writing workflow file"
+    ],
+    "fixed_minor": [
+      "docker-compose.yml: removed duplicate environment vars (use env_file only)",
+      ".env.example: clearer usage instructions and valid 32+ char default SECRET_KEY",
+      "docker-compose test: added env_file assertion"
+    ],
+    "architectural_remaining": [
+      "No HttpxGitHubClient implementation — production BYO cannot create GitHub secrets or PRs. Stub is sufficient for testing but real implementation needed before P3-M9 integration.",
+      "execute_job BYO path falls back to StubSandboxBackend when no backend injected — production wiring needed in _dispatch_job to create DockerBackend.",
+      "Feedback endpoint inserts EventRow directly bypassing EventBus/EventRelay — WebSocket subscribers won't see FeedbackReceived events in real-time."
     ],
     "important_remaining": [
-      "No last-job-status health badges in project list cards (spec 10.1.1 requires them; needs backend subquery to return last job status per project)",
-      "No cost preview before job submission (spec 10.1.1 mentions it; needs cost estimation endpoint on backend)",
-      "AuthContext test isolation: dynamic imports may cache modules across tests, causing loadStored() not to re-run (mitigate with vi.resetModules() in beforeEach)"
+      "No end-to-end integration test for BYO full workflow (create project → dispatch → feedback → complete)",
+      "Single-tenant bootstrap assumes DB tables exist — docker-compose has no migration step",
+      "Feedback endpoint does not emit JobCompleted event via EventBus when status=passed",
+      "FeedbackReceived event not added to root __init__.py __all__ exports",
+      "Helm chart secrets template stores empty SECRET_KEY by default (will fail ServiceConfig validation)"
     ],
     "deferred": [
-      "No 'Run again' / 'Repair latest' quick-action buttons on project list (UX sugar, user can navigate to detail)",
-      "No PAT rotation or credentials upload on project detail (complex feature, requires multi-step UI)",
-      "No telemetry toggle on settings page (needs PATCH /me endpoint on backend)",
-      "No API keys management on settings page (needs API key CRUD endpoints)",
-      "localStorage token storage instead of HttpOnly cookies (known P3 simplification, upgrade in P4)",
-      "No ESLint/Prettier config for frontend (tsc handles type checking for now)",
-      "No WebSocket proxy in Vite dev config (P3 minimal uses polling, WS proxy added in P4)"
+      "No idempotency guard on feedback endpoint (CI might retry)",
+      "Helm chart lacks Ingress resource (users add their own)",
+      "No Alembic migrations for fresh PostgreSQL setup",
+      "Dockerfile fails if frontend/ directory doesn't exist",
+      "No intermediate BYO events (secret created, workflow pushed)"
     ]
   }
 }
