@@ -69,7 +69,9 @@ class TestGetEvents:
         user, token = api_user
         async with api_app.state.session_factory() as session:
             project = Project(
-                user_id=user.id, git_url="https://g.com/ev", base_url="https://e.test",
+                user_id=user.id,
+                git_url="https://g.com/ev",
+                base_url="https://e.test",
             )
             session.add(project)
             await session.flush()
@@ -77,15 +79,22 @@ class TestGetEvents:
             session.add(job)
             await session.flush()
             from e2e_agent.service.models import EventRow
+
             for i in range(3):
-                session.add(EventRow(
-                    job_id=job.id, seq=i + 1, event_id=f"EVT{i:024d}",
-                    type="StepStarted", payload_json={"step": i},
-                ))
+                session.add(
+                    EventRow(
+                        job_id=job.id,
+                        seq=i + 1,
+                        event_id=f"EVT{i:024d}",
+                        type="StepStarted",
+                        payload_json={"step": i},
+                    )
+                )
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/events", headers=auth_headers(token),
+            f"/jobs/{job_id}/events",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -95,7 +104,9 @@ class TestGetEvents:
         user, token = api_user
         async with api_app.state.session_factory() as session:
             project = Project(
-                user_id=user.id, git_url="https://g.com/since", base_url="https://s.test",
+                user_id=user.id,
+                git_url="https://g.com/since",
+                base_url="https://s.test",
             )
             session.add(project)
             await session.flush()
@@ -103,15 +114,21 @@ class TestGetEvents:
             session.add(job)
             await session.flush()
             from e2e_agent.service.models import EventRow
+
             for i in range(5):
-                session.add(EventRow(
-                    job_id=job.id, seq=i + 1, event_id=f"SNC{i:024d}",
-                    type="StepStarted",
-                ))
+                session.add(
+                    EventRow(
+                        job_id=job.id,
+                        seq=i + 1,
+                        event_id=f"SNC{i:024d}",
+                        type="StepStarted",
+                    )
+                )
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/events?since=3", headers=auth_headers(token),
+            f"/jobs/{job_id}/events?since=3",
+            headers=auth_headers(token),
         )
         data = resp.json()
         assert len(data["events"]) == 2
@@ -121,7 +138,9 @@ class TestGetEvents:
         user, token = api_user
         async with api_app.state.session_factory() as session:
             project = Project(
-                user_id=user.id, git_url="https://g.com/empty", base_url="https://em.test",
+                user_id=user.id,
+                git_url="https://g.com/empty",
+                base_url="https://em.test",
             )
             session.add(project)
             await session.flush()
@@ -130,7 +149,8 @@ class TestGetEvents:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.get(
-            f"/jobs/{job_id}/events", headers=auth_headers(token),
+            f"/jobs/{job_id}/events",
+            headers=auth_headers(token),
         )
         assert resp.json()["events"] == []
 
@@ -140,7 +160,9 @@ class TestCancelJob:
         user, token = api_user
         async with api_app.state.session_factory() as session:
             project = Project(
-                user_id=user.id, git_url="https://g.com/cancel", base_url="https://c.test",
+                user_id=user.id,
+                git_url="https://g.com/cancel",
+                base_url="https://c.test",
             )
             session.add(project)
             await session.flush()
@@ -150,7 +172,8 @@ class TestCancelJob:
             await session.refresh(job)
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/cancel", headers=auth_headers(token),
+            f"/jobs/{job_id}/cancel",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "cancelled"
@@ -159,7 +182,9 @@ class TestCancelJob:
         user, token = api_user
         async with api_app.state.session_factory() as session:
             project = Project(
-                user_id=user.id, git_url="https://g.com/canc2", base_url="https://c2.test",
+                user_id=user.id,
+                git_url="https://g.com/canc2",
+                base_url="https://c2.test",
             )
             session.add(project)
             await session.flush()
@@ -168,7 +193,8 @@ class TestCancelJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/cancel", headers=auth_headers(token),
+            f"/jobs/{job_id}/cancel",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 409
 
@@ -178,7 +204,9 @@ class TestResumeJob:
         user, token = api_user
         async with api_app.state.session_factory() as session:
             project = Project(
-                user_id=user.id, git_url="https://g.com/resume", base_url="https://r.test",
+                user_id=user.id,
+                git_url="https://g.com/resume",
+                base_url="https://r.test",
             )
             session.add(project)
             await session.flush()
@@ -187,7 +215,8 @@ class TestResumeJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/resume", headers=auth_headers(token),
+            f"/jobs/{job_id}/resume",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "resumed"
@@ -196,7 +225,9 @@ class TestResumeJob:
         user, token = api_user
         async with api_app.state.session_factory() as session:
             project = Project(
-                user_id=user.id, git_url="https://g.com/res2", base_url="https://r2.test",
+                user_id=user.id,
+                git_url="https://g.com/res2",
+                base_url="https://r2.test",
             )
             session.add(project)
             await session.flush()
@@ -205,6 +236,85 @@ class TestResumeJob:
             await session.commit()
             job_id = str(job.id)
         resp = await api_client.post(
-            f"/jobs/{job_id}/resume", headers=auth_headers(token),
+            f"/jobs/{job_id}/resume",
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 409
+
+
+class TestCreatePR:
+    async def test_returns_pending_when_no_pr(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/pr1",
+                base_url="https://pr.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="completed")
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/pr",
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "pending"
+
+    async def test_returns_existing_pr(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/pr2",
+                base_url="https://pr2.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="completed")
+            session.add(job)
+            await session.flush()
+            from e2e_agent.service.models import EventRow
+
+            session.add(
+                EventRow(
+                    job_id=job.id,
+                    seq=99,
+                    event_id="PR_OPENED_001234567890123",
+                    type="PullRequestOpened",
+                    payload_json={"url": "https://github.com/u/r/pull/42", "number": 42},
+                )
+            )
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/pr",
+            headers=auth_headers(token),
+        )
+        data = resp.json()
+        assert data["status"] == "already_exists"
+        assert data["url"] == "https://github.com/u/r/pull/42"
+        assert data["number"] == 42
+
+    async def test_rejects_non_terminal_job(self, api_app, api_client, api_user):
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://g.com/pr3",
+                base_url="https://pr3.test",
+            )
+            session.add(project)
+            await session.flush()
+            job = Job(project_id=project.id, mode="run", status="running")
+            session.add(job)
+            await session.commit()
+            job_id = str(job.id)
+        resp = await api_client.post(
+            f"/jobs/{job_id}/pr",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 409

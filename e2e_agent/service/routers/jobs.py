@@ -21,6 +21,7 @@ from e2e_agent.service.routers.schemas import (
     EventListResponse,
     EventResponse,
     JobResponse,
+    PRResponse,
     ResumeResponse,
     job_response_from_model,
 )
@@ -121,3 +122,28 @@ async def resume_job(
     job.status = JobStatus.RUNNING
     await db.commit()
     return ResumeResponse(status="resumed")
+
+
+@jobs_router.post("/jobs/{job_id}/pr")
+async def create_pr(
+    job_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+) -> PRResponse:
+    job, _ = await _load_user_job(job_id, user, db)
+    if job.status not in (JobStatus.COMPLETED, JobStatus.FAILED):
+        raise HTTPException(status_code=409, detail="job not in terminal state")
+    stmt = select(EventRow).where(
+        EventRow.job_id == job.id,
+        EventRow.type == "PullRequestOpened",
+    )
+    result = await db.execute(stmt)
+    existing = result.scalar_one_or_none()
+    if existing is not None:
+        payload = existing.payload_json or {}
+        return PRResponse(
+            url=payload.get("url"),
+            number=payload.get("number"),
+            status="already_exists",
+        )
+    return PRResponse(status="pending")
