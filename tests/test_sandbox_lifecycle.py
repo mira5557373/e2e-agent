@@ -3,6 +3,7 @@
 import pytest
 
 from e2e_agent.events import EventBus, SandboxAllocated, SandboxReleased
+from e2e_agent.exceptions import SandboxLifecycleError
 from e2e_agent.service.orchestrator.lifecycle import SandboxLifecycle
 from e2e_agent.service.orchestrator.types import ExecResult, SandboxState
 
@@ -286,3 +287,67 @@ class TestRunJob:
         cmd = agent_calls[0][1]
         assert "repair" in cmd
         assert "fix it" in cmd
+
+
+class TestRunJobErrors:
+    async def test_clone_failure_tears_down(self, lifecycle, bus, stub_backend):
+        stub_backend.set_exec_result(
+            "git clone",
+            ExecResult(exit_code=128, stdout="", stderr="auth failed", duration_ms=50),
+        )
+        collected = []
+        bus.subscribe(collected.append)
+        with pytest.raises(SandboxLifecycleError, match="Clone failed") as exc_info:
+            await lifecycle.run_job("job-1", bus, git_url="https://github.com/o/r.git")
+        assert exc_info.value.step == "clone"
+        assert exc_info.value.sandbox_id == "sb-job-1"
+        assert stub_backend.destroy_calls, "sandbox must be torn down"
+        types = [type(e).__name__ for e in collected]
+        assert "SandboxReleased" in types
+
+    async def test_install_failure_tears_down(self, lifecycle, bus, stub_backend):
+        stub_backend.set_exec_result(
+            "test -f /workspace/pnpm-lock.yaml",
+            ExecResult(exit_code=1, stdout="", stderr="", duration_ms=10),
+        )
+        stub_backend.set_exec_result(
+            "npm ci",
+            ExecResult(exit_code=1, stdout="", stderr="ERESOLVE", duration_ms=100),
+        )
+        with pytest.raises(SandboxLifecycleError, match="Install failed") as exc_info:
+            await lifecycle.run_job("job-1", bus, git_url="https://github.com/o/r.git")
+        assert exc_info.value.step == "install"
+        assert stub_backend.destroy_calls
+
+    async def test_run_failure_still_tears_down(self, lifecycle, bus, stub_backend):
+        stub_backend.set_exec_result(
+            "e2e-agent run",
+            ExecResult(exit_code=1, stdout="", stderr="tests failed", duration_ms=5000),
+        )
+        collected = []
+        bus.subscribe(collected.append)
+        # run_agent failure with non-zero exit doesn't raise — tests can fail
+        await lifecycle.run_job("job-1", bus, git_url="https://github.com/o/r.git")
+        assert stub_backend.destroy_calls
+        types = [type(e).__name__ for e in collected]
+        assert "SandboxReleased" in types
+
+    async def test_no_push_when_agent_fails(self, lifecycle, bus, stub_backend):
+        stub_backend.set_exec_result(
+            "e2e-agent run",
+            ExecResult(exit_code=1, stdout="", stderr="all red", duration_ms=5000),
+        )
+        await lifecycle.run_job("job-1", bus, git_url="https://github.com/o/r.git")
+        push_calls = [
+            c for c in stub_backend.exec_calls if c[1] and c[1][0] == "git" and "push" in c[1]
+        ]
+        assert len(push_calls) == 0, "should not push when agent fails"
+
+    async def test_always_tears_down_on_unexpected_error(self, lifecycle, bus, stub_backend):
+        async def exploding_clone(*a, **kw):
+            raise RuntimeError("unexpected")
+
+        lifecycle.clone_repo = exploding_clone
+        with pytest.raises(RuntimeError, match="unexpected"):
+            await lifecycle.run_job("job-1", bus, git_url="https://github.com/o/r.git")
+        assert stub_backend.destroy_calls, "sandbox must be torn down even on unexpected errors"
