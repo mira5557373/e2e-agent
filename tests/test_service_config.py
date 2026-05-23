@@ -145,7 +145,7 @@ class TestByoConfigFields:
         assert config.byo_callback_base_url == "https://api.example.com"
 
     def test_byo_callback_base_url_rejects_non_https(self):
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError, match="byo_callback_base_url"):
             ServiceConfig(
                 database_url="sqlite+aiosqlite:///:memory:",
                 secret_key="x" * 32,
