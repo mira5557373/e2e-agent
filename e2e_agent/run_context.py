@@ -37,3 +37,19 @@ class RunContext:
     _flows_discovered: int = field(default=0, repr=False, compare=False)
     _flows_cancelled: int = field(default=0, repr=False, compare=False)
     _flows_abandoned: int = field(default=0, repr=False, compare=False)
+
+    def request_cancel(self) -> None:
+        """Set cancelled flag (safe for signal handlers)."""
+        self.cancelled = True
+
+    def record_discovered(self, count: int) -> None:
+        """Increment the flows-discovered counter."""
+        self._flows_discovered += count
+
+    def record_cancelled(self) -> None:
+        """Increment the flows-cancelled counter."""
+        self._flows_cancelled += 1
+
+    def record_abandoned(self) -> None:
+        """Increment the flows-abandoned counter."""
+        self._flows_abandoned += 1

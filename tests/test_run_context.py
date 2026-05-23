@@ -160,3 +160,72 @@ class TestRunContextConstruction:
         ctx2 = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
         ctx1.results.append(None)  # type: ignore[arg-type]
         assert ctx2.results == []
+
+
+class TestRunContextCancellation:
+    def test_request_cancel_sets_flag(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        assert ctx.cancelled is False
+        ctx.request_cancel()
+        assert ctx.cancelled is True
+
+    def test_request_cancel_idempotent(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.request_cancel()
+        ctx.request_cancel()
+        assert ctx.cancelled is True
+
+
+class TestRunContextRecordHelpers:
+    def test_record_discovered(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_discovered(5)
+        assert ctx._flows_discovered == 5
+        ctx.record_discovered(3)
+        assert ctx._flows_discovered == 8
+
+    def test_record_cancelled(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_cancelled()
+        ctx.record_cancelled()
+        assert ctx._flows_cancelled == 2
+
+    def test_record_abandoned(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_abandoned()
+        assert ctx._flows_abandoned == 1
