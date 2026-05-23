@@ -6,14 +6,14 @@ import time
 from dataclasses import dataclass, field
 from typing import Literal
 
-from e2e_agent.checkpoint import CheckpointWriter
+from e2e_agent.checkpoint import CheckpointWriter, NullCheckpointWriter
 from e2e_agent.config import ProjectConfig
 from e2e_agent.coordinator.budgets import BudgetLedger
 from e2e_agent.coordinator.types import JobResult
 from e2e_agent.events import BudgetExhausted, BudgetWarning, ConfirmationRequired, EventBus
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
-from e2e_agent.types import JobSpec, RunReport
+from e2e_agent.types import BudgetConfig, JobSpec, RunReport
 
 
 @dataclass
@@ -133,3 +133,41 @@ class RunContext:
             flows_cancelled=self._flows_cancelled,
             duration_ms=int((time.monotonic() - self._start_time) * 1000),
         )
+
+
+def build_run_context(
+    *,
+    job: JobSpec,
+    config: ProjectConfig,
+    store: KnowledgeStore,
+    bus: EventBus,
+    path_policy: PathPolicy,
+    network_policy: NetworkPolicy,
+    checkpoint: CheckpointWriter | None = None,
+    on_soft_overrun: Literal["stop", "continue_with_topup", "continue_unbounded"] = "stop",
+) -> RunContext:
+    """Build a RunContext from a ProjectConfig and infrastructure deps."""
+    budget_cfg = BudgetConfig(
+        tokens_per_job=config.budgets.tokens_per_job,
+        usd_per_job_soft=config.budgets.usd_per_job_soft,
+        wall_time_min=config.budgets.wall_time_min,
+        iterations_per_flow=config.budgets.iterations_per_flow,
+        concurrency=config.budgets.concurrency,
+        flake_runs=config.budgets.flake_runs,
+        per_spec_exec_timeout_s=config.budgets.per_spec_exec_timeout_s,
+        pricing_overrides=config.budgets.pricing_overrides,
+    )
+    return RunContext(
+        job_id=job.job_id,
+        job=job,
+        config=config,
+        store=store,
+        bus=bus,
+        budgets=BudgetLedger(budget_cfg),
+        concurrency=config.budgets.concurrency,
+        force_rerun=job.force_rerun,
+        checkpoint=checkpoint or NullCheckpointWriter(),
+        path_policy=path_policy,
+        network_policy=network_policy,
+        on_soft_overrun=on_soft_overrun,
+    )

@@ -11,7 +11,7 @@ from e2e_agent.coordinator.types import JobResult
 from e2e_agent.events import BudgetExhausted, BudgetWarning, ConfirmationRequired, EventBus
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
-from e2e_agent.run_context import RunContext
+from e2e_agent.run_context import RunContext, build_run_context
 from e2e_agent.types import BudgetConfig, BudgetUsage, JobSpec, RunArtifacts, RunReport
 
 
@@ -599,3 +599,171 @@ class TestConfirmOverrunIdempotency:
         warnings = [e for e in captured if isinstance(e, BudgetWarning)]
         assert len(warnings) == 2
         assert ctx.cancelled is False
+
+
+class TestBuildRunContextFactory:
+    def test_creates_valid_context(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        config = _make_config(tmp_project)
+        job = _make_job()
+        ctx = build_run_context(
+            job=job,
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+        )
+
+        assert isinstance(ctx, RunContext)
+        assert ctx.job_id == job.job_id
+        assert ctx.job is job
+        assert ctx.config is config
+        assert ctx.store is knowledge_store
+        assert ctx.bus is bus
+        assert ctx.path_policy is path_policy
+        assert ctx.network_policy is network_policy
+
+    def test_uses_null_checkpoint_by_default(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        config = _make_config(tmp_project)
+        job = _make_job()
+        ctx = build_run_context(
+            job=job,
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+        )
+        assert isinstance(ctx.checkpoint, NullCheckpointWriter)
+
+    def test_derives_concurrency_from_config(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        config = _make_config(tmp_project)
+        job = _make_job()
+        ctx = build_run_context(
+            job=job,
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+        )
+        assert ctx.concurrency == config.budgets.concurrency
+
+    def test_derives_force_rerun_from_job(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        config = _make_config(tmp_project)
+        job = JobSpec(
+            job_id="job-fr",
+            mode="run",
+            prompt=None,
+            scope=[],
+            target_paths=[],
+            force_rerun=True,
+        )
+        ctx = build_run_context(
+            job=job,
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+        )
+        assert ctx.force_rerun is True
+
+    def test_custom_on_soft_overrun(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        config = _make_config(tmp_project)
+        job = _make_job()
+        ctx = build_run_context(
+            job=job,
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+            on_soft_overrun="continue_unbounded",
+        )
+        assert ctx.on_soft_overrun == "continue_unbounded"
+
+    def test_factory_creates_independent_ledgers(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        config = _make_config(tmp_project)
+        ctx1 = build_run_context(
+            job=_make_job("j1"),
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+        )
+        ctx2 = build_run_context(
+            job=_make_job("j2"),
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+        )
+        ctx1.budgets.record_tokens("author", 5000)
+        assert ctx2.budgets.tokens_total == 0
+
+    def test_custom_checkpoint(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        config = _make_config(tmp_project)
+        job = _make_job()
+        custom_cp = NullCheckpointWriter()
+        ctx = build_run_context(
+            job=job,
+            config=config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+            checkpoint=custom_cp,
+        )
+        assert ctx.checkpoint is custom_cp
