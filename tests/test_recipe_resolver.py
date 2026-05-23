@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 from e2e_agent.enums import EntryKind
-from e2e_agent.recipes.resolver import resolve_login_recipe
-from e2e_agent.recipes.types import RecipeConcern
+from e2e_agent.recipes.resolver import format_recipes_excerpt, resolve_login_recipe
+from e2e_agent.recipes.types import Recipe, RecipeConcern, RecipeMatch
 
 
 class TestResolveLoginRecipe:
@@ -68,3 +68,62 @@ class TestResolveLoginRecipe:
         recipe = resolve_login_recipe("custom-auth", store=knowledge_store)
         assert recipe is not None
         assert recipe.login_template == "// custom login"
+
+
+class TestFormatRecipesExcerpt:
+    def test_empty(self):
+        assert format_recipes_excerpt({}) == ""
+
+    def test_single_with_login_template(self):
+        recipe = Recipe(
+            name="test-auth",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(),
+            prompt_context="Uses test auth.",
+            login_template="// login code",
+        )
+        result = format_recipes_excerpt({RecipeConcern.AUTH: recipe})
+        assert "## test-auth (auth)" in result
+        assert "Uses test auth." in result
+        assert "```typescript" in result
+        assert "// login code" in result
+
+    def test_no_login_template(self):
+        recipe = Recipe(
+            name="stripe",
+            concern=RecipeConcern.PAYMENT,
+            match=RecipeMatch(),
+            prompt_context="Uses Stripe.",
+        )
+        result = format_recipes_excerpt({RecipeConcern.PAYMENT: recipe})
+        assert "```typescript" not in result
+        assert "Uses Stripe." in result
+
+    def test_multiple_concerns_sorted(self):
+        auth = Recipe(
+            name="auth",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(),
+            prompt_context="Auth.",
+        )
+        payment = Recipe(
+            name="pay",
+            concern=RecipeConcern.PAYMENT,
+            match=RecipeMatch(),
+            prompt_context="Pay.",
+        )
+        result = format_recipes_excerpt({RecipeConcern.PAYMENT: payment, RecipeConcern.AUTH: auth})
+        auth_idx = result.index("## auth")
+        pay_idx = result.index("## pay")
+        assert auth_idx < pay_idx
+
+    def test_no_prompt_context(self):
+        recipe = Recipe(
+            name="bare",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(),
+            login_template="// login",
+        )
+        result = format_recipes_excerpt({RecipeConcern.AUTH: recipe})
+        assert "## bare (auth)" in result
+        assert "// login" in result
