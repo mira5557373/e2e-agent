@@ -9,7 +9,7 @@ from typing import Literal
 from e2e_agent.checkpoint import CheckpointWriter
 from e2e_agent.config import ProjectConfig
 from e2e_agent.coordinator.budgets import BudgetLedger
-from e2e_agent.events import BudgetExhausted, EventBus
+from e2e_agent.events import BudgetExhausted, BudgetWarning, EventBus
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
 from e2e_agent.types import JobSpec, RunReport
@@ -73,5 +73,22 @@ class RunContext:
                     wall_seconds=self.budgets.wall_seconds,
                     wall_limit_s=self.budgets.wall_limit_s,
                     reason="soft_cap",
+                )
+            )
+        elif self.on_soft_overrun == "continue_unbounded":
+            self.bus.emit(
+                BudgetWarning(
+                    event_id="",
+                    seq=0,
+                    parent_event_id=None,
+                    job_id="",
+                    flow_id=None,
+                    subagent="coordinator",
+                    timestamp=0.0,
+                    level="warn",
+                    tokens_used=self.budgets.tokens_total,
+                    tokens_limit=self.config.budgets.tokens_per_job,
+                    wall_seconds=self.budgets.wall_seconds,
+                    wall_limit_s=self.budgets.wall_limit_s,
                 )
             )
