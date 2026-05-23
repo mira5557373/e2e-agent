@@ -1,0 +1,56 @@
+"""FastAPI application factory and lifespan management (spec §9)."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from starlette.middleware.cors import CORSMiddleware
+
+from e2e_agent.service.config import ServiceConfig
+from e2e_agent.service.database import create_engine_from_url, create_session_factory
+from e2e_agent.service.errors import register_error_handlers
+from e2e_agent.service.health import health_router
+from e2e_agent.service.middleware import RequestIDMiddleware
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    config: ServiceConfig = app.state.config
+    engine = create_engine_from_url(config.database_url, echo=config.debug)
+    app.state.engine = engine
+    app.state.session_factory = create_session_factory(engine)
+    yield
+    await engine.dispose()
+
+
+def create_app(config: ServiceConfig) -> FastAPI:
+    app = FastAPI(
+        title="e2e-agent-service",
+        version="0.1.0.dev0",
+        lifespan=_lifespan,
+    )
+    app.state.config = config
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=config.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(RequestIDMiddleware)
+    register_error_handlers(app)
+    app.include_router(health_router)
+    return app
+
+
+def run() -> None:
+    import uvicorn
+
+    uvicorn.run(
+        "e2e_agent.service.app:create_app",
+        factory=True,
+        host="0.0.0.0",
+        port=8000,
+    )

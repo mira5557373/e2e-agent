@@ -1,0 +1,42 @@
+"""Tests for FastAPI app factory and lifespan."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from e2e_agent.service.app import create_app
+from e2e_agent.service.config import ServiceConfig
+
+
+def _test_config() -> ServiceConfig:
+    return ServiceConfig(
+        database_url="sqlite+aiosqlite:///:memory:",
+        secret_key="test-secret-key-for-unit-tests-only!",
+    )
+
+
+class TestCreateApp:
+    def test_returns_fastapi_instance(self):
+        app = create_app(_test_config())
+        assert isinstance(app, FastAPI)
+
+    def test_app_title(self):
+        app = create_app(_test_config())
+        assert app.title == "e2e-agent-service"
+
+    def test_config_stored_on_state(self):
+        config = _test_config()
+        app = create_app(config)
+        assert app.state.config is config
+
+    def test_health_routes_registered(self):
+        app = create_app(_test_config())
+        paths = {route.path for route in app.routes}
+        assert "/health" in paths
+        assert "/ready" in paths
+
+    def test_openapi_schema_generated(self):
+        app = create_app(_test_config())
+        schema = app.openapi()
+        assert "/health" in schema["paths"]
+        assert "/ready" in schema["paths"]
