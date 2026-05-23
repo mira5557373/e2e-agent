@@ -36,6 +36,8 @@ from e2e_agent.service.database import (
 from e2e_agent.service.database import (
     create_session_factory as _create_sf,
 )
+from e2e_agent.service.models import Job as _Job
+from e2e_agent.service.models import Project as _Project
 from e2e_agent.service.models import User as _User
 from e2e_agent.service.orchestrator.stub_backend import StubSandboxBackend
 from e2e_agent.service.orchestrator.types import PoolConfig, SandboxConfig
@@ -613,3 +615,53 @@ async def api_admin(api_app):
 def auth_headers(token: str) -> dict[str, str]:
     """Return Authorization header dict for Bearer token."""
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+async def p3_project(api_app, api_user):
+    """Managed-mode project for P3 integration tests."""
+    user, _ = api_user
+    async with api_app.state.session_factory() as session:
+        project = _Project(
+            user_id=user.id,
+            git_url="https://github.com/test-org/test-repo",
+            base_url="http://localhost:3000",
+            runner_mode="managed",
+        )
+        session.add(project)
+        await session.commit()
+        await session.refresh(project)
+    return project
+
+
+@pytest.fixture
+async def p3_job(api_app, p3_project):
+    """QUEUED job under p3_project for P3 integration tests."""
+    async with api_app.state.session_factory() as session:
+        job = _Job(
+            project_id=p3_project.id,
+            mode="run",
+            status="queued",
+            prompt="Test the login flow",
+        )
+        session.add(job)
+        await session.commit()
+        await session.refresh(job)
+    return job
+
+
+@pytest.fixture
+async def p3_byo_project(api_app, api_user):
+    """BYO-mode project for P3 integration tests."""
+    user, _ = api_user
+    async with api_app.state.session_factory() as session:
+        project = _Project(
+            user_id=user.id,
+            git_url="https://github.com/test-org/byo-repo",
+            base_url="http://localhost:3000",
+            runner_mode="byo",
+        )
+        session.add(project)
+        await session.commit()
+        await session.refresh(project)
+    return project
