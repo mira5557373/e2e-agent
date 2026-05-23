@@ -1,47 +1,45 @@
 {
-  "pass": 1,
+  "milestone": "p1-m7-debugger",
+  "reviewed_since": "b798b5c20bac19010b9cae5b5664caeab4fafbd7",
+  "total_gaps_found": 6,
+  "fixed": [
+    {
+      "severity": "critical-mechanical",
+      "description": "TestRunStarted/TestRunCompleted class names collide with pytest Test* collection pattern, producing 4 PytestCollectionWarning per run",
+      "fix": "Added __test__ = False class attribute to both dataclasses in events.py"
+    },
+    {
+      "severity": "important",
+      "description": "Dead (?<!\\.first\\(\\)) negative lookbehind in _fix_selector_ambiguous regex — pattern structure already prevents double-insertion, lookbehind never fires",
+      "fix": "Removed dead lookbehind from proposer.py"
+    }
+  ],
+  "architectural_gaps": [
+    {
+      "severity": "architectural",
+      "description": "_fix_selector_not_found regex only handles /pattern/i syntax, not string arguments like getByLabel('Email') — Phase 1 limitation",
+      "location": "e2e_agent/debugger/proposer.py:_fix_selector_not_found"
+    },
+    {
+      "severity": "architectural",
+      "description": "_fix_timeout only inserts test.setTimeout inside test.describe blocks, not standalone test() calls — Phase 1 limitation",
+      "location": "e2e_agent/debugger/proposer.py:_fix_timeout"
+    },
+    {
+      "severity": "minor",
+      "description": "No explicit idempotency test for _fix_selector_ambiguous (naturally idempotent due to regex structure)",
+      "location": "tests/test_debugger_proposer.py"
+    },
+    {
+      "severity": "minor",
+      "description": "debugger_config conftest fixture defined but unused by current tests (available for future use)",
+      "location": "tests/conftest.py"
+    }
+  ],
   "critical_gaps": 0,
-  "architectural_gaps": 1,
-  "important_gaps": 1,
-  "minor_gaps": 4,
-  "deferred_gaps": 4,
-  "total_gaps_found": 18,
-  "gaps_fixed_this_pass": 8,
+  "important_gaps": 0,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "critical_fixed": [
-      "Dead import `FlakeResult as _FR` in session._run_flake_check — ruff F811 would block commit",
-      "Missing type annotations on _attempt_flake_fix and all _finalize_* methods — inconsistent with codebase conventions",
-      "Fragile FailureKind.UNKNOWN comparison via __class__ constructor — replaced with direct enum import"
-    ],
-    "architectural_fixed": [
-      "No 'red' status code path — spec §7.2 defines status∈{green,flaky,red,abandoned}; added _finalize_red for max_iterations_exhausted, reserved 'abandoned' for infinite_loop+compile_error"
-    ],
-    "architectural_remaining": [
-      "propose_fix() signature lacks KnowledgeStore parameter — spec §5.3 shows it; deferred to P2 when learned selectors inform proposals"
-    ],
-    "important_fixed": [
-      "Non-deterministic test_flaky_when_flake_check_fails — rewrote with deterministic runner results asserting exact status and flake_runs_passed",
-      "Non-deterministic test_flaky_result_has_diagnostics — rewrote as test_flaky_result_has_path_and_content with concrete assertions",
-      "_noop_runner silently produced errors — removed; runner is now a required kwarg on DebuggerSession",
-      "_fix_selector_ambiguous regex only matched 3 of 6 getBy methods — expanded to include Placeholder, AltText, Title"
-    ],
-    "important_remaining": [
-      "Task 6 has no red→green TDD cycle (timing/timeout implementation in Task 5) — noted in task description; edge-case/no-op tests still provide new coverage"
-    ],
-    "minor_remaining": [
-      "test_full_pipeline_duration_tracked only checks >= 0",
-      "Signal r'AssertionError' unlikely to match Playwright output (primary assertion signals cover main cases)",
-      "FailureClassified event payload simplified vs spec §7.2 (uses scalar fields not list[ClassifiedFailure]) — consistent with existing event patterns",
-      "_fix_selector_ambiguous doesn't check for existing .first() — could produce .first().first() on repeated applications"
-    ],
-    "deferred": [
-      "No CDP capture integration — spec §5.3 shows classify(run, cdp_capture); P1 scope excludes CDP tools",
-      "No vision escalation — spec §4.4 says escalate when confidence < 0.5; P1 §12 explicitly excludes this",
-      "No login_recipes integration in observer — spec §4.4 mentions auth_invalid fixes; P1 6-class scope doesn't include auth_invalid",
-      "No budget enforcement — spec §4.6 per_spec_timeout and budget_ratio; coordinator-level concern for later milestones"
-    ]
-  }
+  "test_count": 655,
+  "warnings": 0
 }

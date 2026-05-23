@@ -70,7 +70,7 @@ def _fix_selector_ambiguous(content: str) -> str:
     """Add .first() after ambiguous selectors before action methods."""
     content = re.sub(
         r"(page\.getBy(?:Role|Label|Text|Placeholder|AltText|Title)\([^)]+\))"
-        r"(?<!\.first\(\))(\.(?:click|fill|check|uncheck|press)\()",
+        r"(\.(?:click|fill|check|uncheck|press)\()",
         r"\1.first()\2",
         content,
     )

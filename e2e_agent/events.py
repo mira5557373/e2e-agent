@@ -139,12 +139,16 @@ class DraftValidationRun(Event):
 class TestRunStarted(Event):
     """Emitted before each Playwright test run (spec section 7.2)."""
 
+    __test__ = False
+
     spec_path: str = ""
 
 
 @dataclass
 class TestRunCompleted(Event):
     """Emitted after each Playwright test run (spec section 7.2)."""
+
+    __test__ = False
 
     spec_path: str = ""
     status: str = ""
