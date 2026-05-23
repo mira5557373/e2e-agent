@@ -109,3 +109,34 @@ class TestSchemaVersionConsistency:
             assert version_field.default == SCHEMA_VERSION, (
                 f"{cls.__name__} version default != SCHEMA_VERSION"
             )
+
+
+class TestProjectMetadata:
+    def test_pyproject_metadata_consistent(self):
+        pyproject = Path(__file__).parent.parent / "pyproject.toml"
+        with pyproject.open("rb") as f:
+            data = tomllib.load(f)
+        proj = data["project"]
+        assert proj["name"] == "e2e-agent"
+        assert "e2e_agent" in data["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"]
+        assert proj["requires-python"] == ">=3.11"
+        assert "e2e-agent" in proj.get("scripts", {})
+
+    def test_cli_subcommands_have_help(self):
+        from e2e_agent.cli.main import build_parser
+
+        parser = build_parser()
+        for action in parser._subparsers._actions:
+            if hasattr(action, "choices") and action.choices:
+                for name, sub in action.choices.items():
+                    assert sub.format_help(), f"subcommand '{name}' has no help text"
+
+    def test_cli_version_output(self, capsys):
+        from e2e_agent.cli.main import build_parser
+
+        parser = build_parser()
+        with pytest.raises(SystemExit) as exc_info:
+            parser.parse_args(["--version"])
+        assert exc_info.value.code == 0
+        captured = capsys.readouterr()
+        assert e2e_agent.__version__ in captured.out
