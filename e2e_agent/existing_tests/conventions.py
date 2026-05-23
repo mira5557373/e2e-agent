@@ -46,7 +46,10 @@ def extract_conventions(
             continue
 
         for m in _IMPORT_RE.finditer(content):
-            import_set.add(m.group(1))
+            imp = m.group(1)
+            import_set.add(imp)
+            if imp.startswith("."):
+                has_custom_fixtures = True
         for m in _SELECTOR_RE.finditer(content):
             selector_set.add(m.group(1))
         for m in _ASSERT_RE.finditer(content):
@@ -58,9 +61,6 @@ def extract_conventions(
                     fixture_set.add(name)
         if _EXTEND_RE.search(content):
             has_custom_fixtures = True
-        for imp in _IMPORT_RE.findall(content):
-            if imp.startswith("."):
-                has_custom_fixtures = True
 
     support_dir = test_dir / "support"
     has_support = support_dir.is_dir()

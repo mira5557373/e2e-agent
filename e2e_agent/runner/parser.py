@@ -22,6 +22,9 @@ def parse_json_report(json_str: str) -> TestSuite | None:
         return None
 
     suites = data.get("suites", [])
+    if not isinstance(suites, list):
+        return None
+
     results: list[ParsedResult] = []
     _walk_suites(suites, results)
 

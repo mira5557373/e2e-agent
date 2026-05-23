@@ -258,6 +258,14 @@ def test_parse_empty_suites():
     assert suite.results == []
 
 
+def test_parse_suites_not_a_list():
+    assert parse_json_report(json.dumps({"config": {}, "suites": "not a list"})) is None
+
+
+def test_parse_suites_null():
+    assert parse_json_report(json.dumps({"config": {}, "suites": None})) is None
+
+
 def test_output_to_run_result_passed():
     output = PlaywrightOutput(exit_code=0, stdout="", stderr="", duration_ms=1000)
     result = output_to_run_result(output)

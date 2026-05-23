@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 
 @dataclass
 class TestFileInfo:
     """Metadata about a discovered test file."""
+
+    __test__: ClassVar[bool] = False
 
     path: str
     relative_path: str
