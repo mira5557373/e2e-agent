@@ -5,6 +5,9 @@ from __future__ import annotations
 import time
 from collections.abc import Awaitable, Callable
 
+from e2e_agent.audit.a11y import extract_axe_json, parse_axe_results
+from e2e_agent.audit.types import A11yResult, AuditSummary, VisualResult
+from e2e_agent.audit.visual import parse_visual_output
 from e2e_agent.debugger.classifier import classify
 from e2e_agent.debugger.flake import run_flake_check
 from e2e_agent.debugger.observe import observe_fix
@@ -21,12 +24,14 @@ from e2e_agent.debugger.types import (
 from e2e_agent.debugger.vision import VisionClassifier, should_escalate_to_vision
 from e2e_agent.enums import FailureKind
 from e2e_agent.events import (
+    A11yReport,
     EventBus,
     FailureClassified,
     FilePatched,
     FlakeCheckCompleted,
     TestRunCompleted,
     TestRunStarted,
+    VisualRegression,
 )
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.types import ClassifiedFailure
@@ -88,8 +93,9 @@ class DebuggerSession:
                 history.append(record)
                 flake_result = await self._run_flake_check(flow_id, spec_path, content)
                 if flake_result.passed == flake_result.total_runs:
+                    audit = self._maybe_audit(flow_id, history)
                     return self._finalize_green(
-                        spec_path, content, history, flake_result.passed, start_time
+                        spec_path, content, history, flake_result.passed, start_time, audit
                     )
                 flake_fix_result = await self._attempt_flake_fix(
                     flow_id, spec_path, content, flake_result, history, start_time
@@ -213,8 +219,9 @@ class DebuggerSession:
 
         recheck_flake = await self._run_flake_check(flow_id, spec_path, content)
         if recheck_flake.passed == recheck_flake.total_runs:
+            audit = self._maybe_audit(flow_id, history)
             return self._finalize_green(
-                spec_path, content, history, recheck_flake.passed, start_time
+                spec_path, content, history, recheck_flake.passed, start_time, audit
             )
         return None
 
@@ -225,6 +232,7 @@ class DebuggerSession:
         history: list[IterationRecord],
         flake_passed: int,
         start_time: float,
+        audit_results: AuditSummary | None = None,
     ) -> DebuggerResult:
         elapsed = int((time.monotonic() - start_time) * 1000)
         return DebuggerResult(
@@ -236,6 +244,7 @@ class DebuggerSession:
             final_path=spec_path,
             iteration_history=history,
             duration_ms=elapsed,
+            audit_results=audit_results,
         )
 
     def _finalize_flaky(
@@ -307,6 +316,63 @@ class DebuggerSession:
             iteration_history=history,
             abandon_reason=reason,
             duration_ms=elapsed,
+        )
+
+    def _maybe_audit(self, flow_id: str, history: list[IterationRecord]) -> AuditSummary | None:
+        if not self._config.a11y and not self._config.visual_regression:
+            return None
+        return self._run_audit(flow_id, history)
+
+    def _run_audit(self, flow_id: str, history: list[IterationRecord]) -> AuditSummary:
+        combined = ""
+        for rec in history:
+            combined += rec.run_result.stdout + "\n"
+            combined += rec.run_result.stderr + "\n"
+
+        a11y_result: A11yResult | None = None
+        visual_result: VisualResult | None = None
+
+        if self._config.a11y:
+            axe_data = extract_axe_json(combined)
+            a11y_result = parse_axe_results(axe_data)
+            self._emit_a11y_report(flow_id, a11y_result)
+
+        if self._config.visual_regression:
+            visual_result = parse_visual_output(combined)
+            self._emit_visual_regression(flow_id, visual_result)
+
+        return AuditSummary(a11y=a11y_result, visual=visual_result)
+
+    def _emit_a11y_report(self, flow_id: str, result: A11yResult) -> None:
+        self._bus.emit(
+            A11yReport(
+                event_id="",
+                seq=0,
+                parent_event_id=None,
+                job_id="",
+                flow_id=flow_id,
+                subagent="debugger",
+                timestamp=0.0,
+                level="warn" if result.violations else "info",
+                violations=len(result.violations),
+                critical=result.critical_count,
+            )
+        )
+
+    def _emit_visual_regression(self, flow_id: str, result: VisualResult) -> None:
+        self._bus.emit(
+            VisualRegression(
+                event_id="",
+                seq=0,
+                parent_event_id=None,
+                job_id="",
+                flow_id=flow_id,
+                subagent="debugger",
+                timestamp=0.0,
+                level="warn" if result.regressions_found > 0 else "info",
+                new=result.baselines_created,
+                changed=result.regressions_found,
+            )
         )
 
     def _emit_run_started(self, flow_id: str, spec_path: str) -> None:
