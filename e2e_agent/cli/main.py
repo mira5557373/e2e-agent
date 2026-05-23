@@ -59,6 +59,16 @@ def build_parser() -> argparse.ArgumentParser:
     # status
     sub.add_parser("status", help="Show current job status")
 
+    # repair
+    repair_p = sub.add_parser("repair", help="Repair broken test specs")
+    repair_p.add_argument("paths", nargs="+", help="Spec file path(s) to repair")
+    repair_p.add_argument(
+        "--json-events",
+        action="store_true",
+        default=False,
+        help="Emit events as JSON-lines on stdout",
+    )
+
     return parser
 
 
@@ -93,6 +103,14 @@ async def async_main(argv: list[str] | None = None) -> int:
                 from e2e_agent.cli.status_cmd import cmd_status
 
                 return await cmd_status(project_root=project_root)
+            case "repair":
+                from e2e_agent.cli.repair_cmd import cmd_repair
+
+                return await cmd_repair(
+                    project_root=project_root,
+                    paths=args.paths,
+                    json_events=args.json_events,
+                )
             case _:
                 parser.print_help()
                 return exit_codes.INTERNAL_ERROR
