@@ -10,7 +10,14 @@ from e2e_agent.service.auth.deps import (
     ws_authenticate,
 )
 from e2e_agent.service.auth.passwords import hash_password, verify_password
-from e2e_agent.service.auth.rate_limit import RateLimiter, RateLimitMiddleware
+from e2e_agent.service.auth.rate_limit import (
+    DEFAULT_RULES,
+    FALLBACK_RULE,
+    RateLimiter,
+    RateLimitMiddleware,
+    RateLimitRule,
+    match_rule,
+)
 from e2e_agent.service.auth.rotation import (
     MAX_AGE_DAYS,
     WARNING_DAYS,
@@ -31,11 +38,14 @@ from e2e_agent.service.auth.vault import PATVault
 __all__ = [
     "ACCESS_TOKEN_EXPIRE_MINUTES",
     "CSRFMiddleware",
+    "DEFAULT_RULES",
+    "FALLBACK_RULE",
     "MAX_AGE_DAYS",
     "PATScope",
     "PATVault",
     "RateLimiter",
     "RateLimitMiddleware",
+    "RateLimitRule",
     "RotationStatus",
     "TokenPayload",
     "WARNING_DAYS",
@@ -51,6 +61,7 @@ __all__ = [
     "get_current_user",
     "hash_password",
     "log_action",
+    "match_rule",
     "require_active_user",
     "require_admin",
     "validate_csrf_token",
