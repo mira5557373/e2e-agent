@@ -15,6 +15,8 @@ from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
 from e2e_agent.types import BudgetConfig, JobSpec, RunReport
 
+__all__ = ["RunContext", "build_run_context"]
+
 
 @dataclass
 class RunContext:
