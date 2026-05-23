@@ -107,3 +107,67 @@ class TestRequestAndSubmit:
         resolved = [e for e in events if isinstance(e, ChoiceResolved)][0]
         assert req.choice_id == resolved.choice_id
         assert len(req.choice_id) == 26  # ULID
+
+
+class TestTimeout:
+    async def test_timeout_resolves_to_default(self, manager, plain_bus):
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        response = await manager.request_choice(
+            prompt="Quick?",
+            options=["yes", "no"],
+            default="no",
+            timeout_s=0.05,
+        )
+
+        assert response.selected == "no"
+        assert response.resolved_by == "timeout"
+
+        resolved = [e for e in events if isinstance(e, ChoiceResolved)]
+        assert len(resolved) == 1
+        assert resolved[0].resolved_by == "timeout"
+        assert resolved[0].choice_id == response.choice_id
+
+    async def test_timeout_cleans_up_pending(self, manager):
+        assert manager.pending_count == 0
+        await manager.request_choice(
+            prompt="Expire", options=["a", "b"], default="a", timeout_s=0.05
+        )
+        assert manager.pending_count == 0
+
+    async def test_default_timeout_from_constructor(self, plain_bus):
+        mgr = ChoiceManager(plain_bus, default_timeout_s=0.05)
+        response = await mgr.request_choice(prompt="Fast", options=["a", "b"], default="b")
+        assert response.selected == "b"
+        assert response.resolved_by == "timeout"
+
+
+class TestHeadless:
+    async def test_headless_resolves_immediately(self, plain_bus):
+        mgr = ChoiceManager(plain_bus, headless=True)
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        response = await mgr.request_choice(
+            prompt="Headless pick",
+            options=["a", "b", "c"],
+            default="b",
+        )
+
+        assert response.selected == "b"
+        assert response.resolved_by == "default"
+        assert mgr.pending_count == 0
+
+    async def test_headless_emits_both_events(self, plain_bus):
+        mgr = ChoiceManager(plain_bus, headless=True)
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        await mgr.request_choice(prompt="Pick", options=["a", "b"], default="a")
+
+        requested = [e for e in events if isinstance(e, ChoiceRequested)]
+        resolved = [e for e in events if isinstance(e, ChoiceResolved)]
+        assert len(requested) == 1
+        assert len(resolved) == 1
+        assert requested[0].choice_id == resolved[0].choice_id
