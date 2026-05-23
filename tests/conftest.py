@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from e2e_agent.config import ProjectConfig, default_config_dict
 from e2e_agent.coordinator.types import CoordinatorConfig
 from e2e_agent.debugger.types import DebuggerConfig
 from e2e_agent.events import EventBus
@@ -14,8 +15,10 @@ from e2e_agent.indexer.types import FrameworkFingerprint, ProjectIndex, RouteInf
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
+from e2e_agent.run_context import RunContext, build_run_context
 from e2e_agent.tools.context import ToolContext
 from e2e_agent.tools.registry import ToolRegistry
+from e2e_agent.types import JobSpec
 
 
 @pytest.fixture
@@ -256,4 +259,36 @@ def coordinator_config(tmp_project: Path) -> CoordinatorConfig:
         project_root=str(tmp_project),
         test_dir="tests",
         base_url="http://localhost:3000",
+    )
+
+
+@pytest.fixture
+def project_config(tmp_project: Path) -> ProjectConfig:
+    data = default_config_dict()
+    data["project_root"] = str(tmp_project)
+    return ProjectConfig.model_validate(data)
+
+
+@pytest.fixture
+def run_context(
+    bus: EventBus,
+    knowledge_store: KnowledgeStore,
+    path_policy: PathPolicy,
+    network_policy: NetworkPolicy,
+    project_config: ProjectConfig,
+) -> RunContext:
+    job = JobSpec(
+        job_id="job-fixture-001",
+        mode="run",
+        prompt=None,
+        scope=[],
+        target_paths=[],
+    )
+    return build_run_context(
+        job=job,
+        config=project_config,
+        store=knowledge_store,
+        bus=bus,
+        path_policy=path_policy,
+        network_policy=network_policy,
     )

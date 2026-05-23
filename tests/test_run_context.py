@@ -767,3 +767,21 @@ class TestBuildRunContextFactory:
             checkpoint=custom_cp,
         )
         assert ctx.checkpoint is custom_cp
+
+
+class TestRunContextFixture:
+    def test_fixture_provides_valid_context(self, run_context: RunContext):
+        assert isinstance(run_context, RunContext)
+        assert run_context.job_id
+        assert run_context.cancelled is False
+        assert run_context.results == []
+        assert run_context.concurrency >= 1
+
+    def test_fixture_has_working_bus(self, run_context: RunContext):
+        captured = []
+        run_context.bus.subscribe(lambda e: captured.append(e))
+        run_context.bus.emit_raw("info", "coordinator")
+        assert len(captured) == 1
+
+    def test_fixture_has_working_store(self, run_context: RunContext):
+        assert run_context.store is not None
