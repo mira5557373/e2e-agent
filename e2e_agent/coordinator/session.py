@@ -10,17 +10,14 @@ from typing import Literal
 from e2e_agent.author.session import AuthorSession
 from e2e_agent.author.types import AuthorConfig, ValidationResult
 from e2e_agent.coordinator.budgets import BudgetLedger
-from e2e_agent.coordinator.coverage import coverage_skip, update_coverage
-from e2e_agent.coordinator.dispatch import run_one_flow
-from e2e_agent.coordinator.repair import build_repair_flow, load_repair_targets, read_spec_content
+from e2e_agent.coordinator.parallel import dispatch_parallel
+from e2e_agent.coordinator.queue import FlowQueue
+from e2e_agent.coordinator.repair import build_repair_flow, load_repair_targets
 from e2e_agent.coordinator.types import CoordinatorConfig, JobResult
 from e2e_agent.debugger.session import DebuggerSession
 from e2e_agent.debugger.types import DebuggerConfig, RunResult
 from e2e_agent.events import (
-    BudgetExhausted,
-    BudgetWarning,
     EventBus,
-    FlowCancelled,
     JobCompleted,
     JobFailed,
     JobStarted,
@@ -203,81 +200,27 @@ class CoordinatorSession:
         job: JobSpec,
         ledger: BudgetLedger,
     ) -> tuple[list[RunReport], int, int]:
-        """Dispatch each flow through Author -> Debugger, tracking budgets."""
-        results: list[RunReport] = []
-        abandoned = 0
-        cancelled = 0
-        soft_warned = False
-
+        """Dispatch flows through Author -> Debugger with bounded concurrency."""
+        queue = FlowQueue(maxsize=len(flows) + 1)
         for flow in flows:
-            # Check cancellation
-            if self._cancelled:
-                self._emit_flow_cancelled(flow, "user_cancelled")
-                cancelled += 1
-                continue
+            await queue.put(flow)
+        await queue.close()
 
-            # Check hard budget cap
-            if ledger.exhausted_hard():
-                self._emit_budget_exhausted(ledger)
-                self._emit_flow_cancelled(flow, "budget_exhausted")
-                cancelled += 1
-                continue
-
-            # Check soft budget cap
-            if not soft_warned and ledger.exhausted_soft():
-                soft_warned = True
-                if self._config.on_soft_overrun == "stop":
-                    self._emit_budget_exhausted(ledger)
-                    self._cancelled = True
-                    self._emit_flow_cancelled(flow, "budget_exhausted")
-                    cancelled += 1
-                    continue
-                else:
-                    self._emit_budget_warning(ledger)
-
-            # Check coverage skip
-            if coverage_skip(flow, self._store, job.force_rerun):
-                continue
-
-            # Build subagent sessions and dispatch
-            author = self._build_author()
-            debugger = self._build_debugger(ledger)
-
-            existing_content: str | None = None
-            if job.mode == "repair" and flow.related_files:
-                existing_content = read_spec_content(flow.related_files[0])
-
-            report, outcome = await run_one_flow(
-                flow,
-                author=author,
-                debugger=debugger,
-                bus=self._bus,
-                budgets=ledger,
-                mode=job.mode,
-                force_overwrite=self._config.force_overwrite,
-                existing_content=existing_content,
-            )
-
-            # Record estimated token usage for the dispatched flow
-            ledger.record_tokens("author", flow.estimated_tokens // 2)
-            ledger.record_tokens("debugger", flow.estimated_tokens // 2)
-
-            if outcome == "abandoned":
-                abandoned += 1
-            elif report is not None:
-                results.append(report)
-                update_coverage(flow, self._store, report.status)
-
-            # Post-dispatch budget check: emit warnings for observability
-            if not soft_warned and ledger.exhausted_soft():
-                soft_warned = True
-                if self._config.on_soft_overrun == "stop":
-                    self._emit_budget_exhausted(ledger)
-                    self._cancelled = True
-                else:
-                    self._emit_budget_warning(ledger)
-
-        return results, abandoned, cancelled
+        return await dispatch_parallel(
+            queue,
+            concurrency=self._config.concurrency,
+            build_author=self._build_author,
+            build_debugger=lambda: self._build_debugger(ledger),
+            bus=self._bus,
+            ledger=ledger,
+            store=self._store,
+            mode=job.mode,
+            force_overwrite=self._config.force_overwrite,
+            force_rerun=job.force_rerun,
+            on_soft_overrun=self._config.on_soft_overrun,
+            is_cancelled=lambda: self._cancelled,
+            set_cancelled=self.cancel,
+        )
 
     # ------------------------------------------------------------------
     # Subagent factory methods
@@ -426,64 +369,5 @@ class CoordinatorSession:
                 level="error",
                 reason=reason,
                 error=error,
-            )
-        )
-
-    def _emit_flow_cancelled(self, flow: FlowSpec, reason: str) -> None:
-        self._bus.emit(
-            FlowCancelled(
-                event_id="",
-                seq=0,
-                parent_event_id=None,
-                job_id="",
-                flow_id=flow.id,
-                subagent="coordinator",
-                timestamp=0.0,
-                level="warn",
-                reason=reason,
-            )
-        )
-
-    def _emit_budget_warning(self, ledger: BudgetLedger) -> None:
-        self._bus.emit(
-            BudgetWarning(
-                event_id="",
-                seq=0,
-                parent_event_id=None,
-                job_id="",
-                flow_id=None,
-                subagent="coordinator",
-                timestamp=0.0,
-                level="warn",
-                tokens_used=ledger.tokens_total,
-                tokens_limit=self._config.budgets.tokens_per_job,
-                wall_seconds=ledger.wall_seconds,
-                wall_limit_s=ledger.wall_limit_s,
-            )
-        )
-
-    def _emit_budget_exhausted(self, ledger: BudgetLedger) -> None:
-        reason = (
-            "tokens"
-            if ledger.tokens_total >= self._config.budgets.tokens_per_job
-            else "wall_time"
-            if ledger.wall_seconds >= ledger.wall_limit_s
-            else "soft_cap"
-        )
-        self._bus.emit(
-            BudgetExhausted(
-                event_id="",
-                seq=0,
-                parent_event_id=None,
-                job_id="",
-                flow_id=None,
-                subagent="coordinator",
-                timestamp=0.0,
-                level="error",
-                tokens_used=ledger.tokens_total,
-                tokens_limit=self._config.budgets.tokens_per_job,
-                wall_seconds=ledger.wall_seconds,
-                wall_limit_s=ledger.wall_limit_s,
-                reason=reason,
             )
         )

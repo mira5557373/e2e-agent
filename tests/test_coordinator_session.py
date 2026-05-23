@@ -1,5 +1,7 @@
 """Tests for CoordinatorSession.run_job orchestration."""
 
+import asyncio
+
 import pytest
 
 from e2e_agent.author.types import ValidationResult
@@ -287,3 +289,46 @@ class TestRunJobCancellation:
         warnings = [e for e in captured if isinstance(e, BudgetWarning)]
         exhausted = [e for e in captured if isinstance(e, BudgetExhausted)]
         assert len(warnings) + len(exhausted) >= 1
+
+
+class TestRunJobConcurrency:
+    @pytest.mark.asyncio
+    async def test_concurrency_greater_than_one(self, session_bus, knowledge_store, tmp_project):
+        """Verify concurrency > 1 runs flows in parallel."""
+        max_concurrent = 0
+        current_concurrent = 0
+
+        async def _tracking_runner(path: str, content: str) -> RunResult:
+            nonlocal max_concurrent, current_concurrent
+            current_concurrent += 1
+            max_concurrent = max(max_concurrent, current_concurrent)
+            await asyncio.sleep(0.05)
+            current_concurrent -= 1
+            return RunResult(
+                exit_code=0, stdout="1 passed", stderr="", duration_ms=50, status="passed"
+            )
+
+        index = _make_index(
+            routes=[
+                RouteInfo(path="/", file_path="app/page.tsx"),
+                RouteInfo(path="/login", file_path="app/login/page.tsx"),
+                RouteInfo(path="/signup", file_path="app/signup/page.tsx"),
+                RouteInfo(path="/dash", file_path="app/dash/page.tsx"),
+            ]
+        )
+
+        async def mock_indexer(root, store, bus):
+            return index
+
+        session = CoordinatorSession(
+            config=_make_config(project_root=str(tmp_project), concurrency=2),
+            bus=session_bus,
+            store=knowledge_store,
+            indexer=mock_indexer,
+            runner=_tracking_runner,
+            validator=_passing_validator,
+        )
+        result = await session.run_job(_make_job())
+        assert result.status == "success"
+        assert result.flows_completed >= 2
+        assert max_concurrent == 2, f"Expected concurrency 2, saw {max_concurrent}"
