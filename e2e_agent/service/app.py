@@ -10,6 +10,8 @@ from fastapi import FastAPI
 from redis.asyncio import Redis as AsyncRedis
 from starlette.middleware.cors import CORSMiddleware
 
+from e2e_agent.service.auth.csrf import CSRFMiddleware
+from e2e_agent.service.auth.rate_limit import RateLimitMiddleware
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.database import create_engine_from_url, create_session_factory
 from e2e_agent.service.errors import register_error_handlers
@@ -44,6 +46,8 @@ def create_app(config: ServiceConfig) -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(RequestIDMiddleware)
+    app.add_middleware(CSRFMiddleware)
+    app.add_middleware(RateLimitMiddleware)
     register_error_handlers(app)
     app.include_router(health_router)
     return app

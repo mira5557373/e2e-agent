@@ -1,6 +1,7 @@
 """Web service backend for e2e_agent (spec §9)."""
 
 from e2e_agent.service.app import create_app
+from e2e_agent.service.auth import PATScope, PATVault
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.database import Base, create_engine_from_url, create_session_factory
 from e2e_agent.service.enums import (
@@ -39,6 +40,8 @@ __all__ = [
     "JobStatus",
     "KnowledgeEntryRow",
     "PAT",
+    "PATScope",
+    "PATVault",
     "PATStatus",
     "Project",
     "Run",

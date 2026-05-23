@@ -66,6 +66,8 @@ class TestPackageExports:
             "ServiceConfig",
             "UserStatus",
             "PATStatus",
+            "PATScope",
+            "PATVault",
             "JobStatus",
             "JobMode",
             "RunStatus",
