@@ -8,9 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 @pytest.fixture
 async def client(api_app):
-    async with AsyncClient(
-        transport=ASGITransport(app=api_app), base_url="http://test"
-    ) as ac:
+    async with AsyncClient(transport=ASGITransport(app=api_app), base_url="http://test") as ac:
         yield ac
 
 
@@ -95,7 +93,5 @@ class TestLogin:
             json={"email": "works@example.com", "password": "securepassword123"},
         )
         token = login.json()["token"]
-        resp = await client.get(
-            "/api/me/quotas", headers={"Authorization": f"Bearer {token}"}
-        )
+        resp = await client.get("/api/me/quotas", headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 200

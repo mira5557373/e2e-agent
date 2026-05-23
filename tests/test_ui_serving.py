@@ -51,6 +51,17 @@ class TestStaticServing:
             assert resp.status_code == 200
             assert "console.log" in resp.text
 
+    async def test_path_traversal_blocked(self, app_with_static, tmp_path):
+        secret = tmp_path / "secret.txt"
+        secret.write_text("should-not-serve")
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_static), base_url="http://test"
+        ) as client:
+            resp = await client.get("/../secret.txt")
+            assert resp.status_code == 200
+            assert "e2e-agent UI" in resp.text
+            assert "should-not-serve" not in resp.text
+
     async def test_api_routes_still_work(self, app_with_static, api_user):
         _, token = api_user
         async with AsyncClient(

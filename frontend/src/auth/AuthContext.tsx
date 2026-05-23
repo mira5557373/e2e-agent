@@ -36,12 +36,11 @@ function loadStored(): { user: AuthUser | null; token: string | null } {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const stored = loadStored();
-  const [user, setUser] = useState<AuthUser | null>(stored.user);
-
-  if (stored.token) {
-    api.setToken(stored.token);
-  }
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const { user, token } = loadStored();
+    if (token) api.setToken(token);
+    return user;
+  });
 
   const login = useCallback(async (email: string, password: string) => {
     const resp = await api.login(email, password);
