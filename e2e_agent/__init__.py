@@ -26,6 +26,7 @@ from e2e_agent.exceptions import (
     PathPolicyViolation,
     RecipeError,
     RedactionError,
+    ServiceError,
 )
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
 from e2e_agent.recipes.types import Recipe, RecipeConcern
@@ -87,6 +88,7 @@ __all__ = [
     "RunnerConfig",
     "SCHEMA_VERSION",
     "SelectorStrategy",
+    "ServiceError",
     "SubagentRole",
     "ToolGroup",
     "ToolResult",

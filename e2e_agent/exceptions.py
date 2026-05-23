@@ -35,3 +35,11 @@ class CoordinatorError(E2eAgentError):
 
 class RecipeError(E2eAgentError):
     """Raised when loading or matching a recipe fails."""
+
+
+class ServiceError(E2eAgentError):
+    """Raised when the web service encounters a request-scoped error."""
+
+    def __init__(self, message: str, status_code: int = 500):
+        super().__init__(message)
+        self.status_code = status_code
