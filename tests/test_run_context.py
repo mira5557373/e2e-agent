@@ -280,7 +280,7 @@ class TestConfirmOverrunStop:
         exhausted = [e for e in captured if isinstance(e, BudgetExhausted)]
         assert len(exhausted) == 1
         assert exhausted[0].reason == "soft_cap"
-        assert exhausted[0].tokens_limit == 500_000
+        assert exhausted[0].tokens_limit == 800_000
 
 
 class TestConfirmOverrunContinueUnbounded:
@@ -328,7 +328,7 @@ class TestConfirmOverrunContinueUnbounded:
 
         warnings = [e for e in captured if isinstance(e, BudgetWarning)]
         assert len(warnings) == 1
-        assert warnings[0].tokens_limit == 500_000
+        assert warnings[0].tokens_limit == 800_000
 
 
 class TestConfirmOverrunContinueWithTopup:

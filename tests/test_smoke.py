@@ -10,7 +10,7 @@ from e2e_agent.policies import RedactionPolicy, Redactor
 def test_default_config_loads_and_bus_round_trips(tmp_path: Path) -> None:
     # 1. Build a default ProjectConfig
     cfg = ProjectConfig.model_validate(default_config_dict())
-    assert cfg.visual_regression is False  # P1 dimension default
+    assert cfg.visual_regression is True  # P2 all-3-dims default
 
     # 2. Init bus with redaction middleware including a sensitive-string pattern
     policy = RedactionPolicy(extra_patterns=[r"sk_[A-Za-z0-9]{8,}"])
