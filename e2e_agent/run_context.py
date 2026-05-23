@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from e2e_agent.checkpoint import CheckpointWriter, NullCheckpointWriter
 from e2e_agent.config import ProjectConfig
@@ -34,6 +34,7 @@ class RunContext:
     path_policy: PathPolicy
     network_policy: NetworkPolicy
     on_soft_overrun: Literal["stop", "continue_with_topup", "continue_unbounded"]
+    choice_manager: Any = field(default=None, repr=False, compare=False)
     cancelled: bool = False
     results: list[RunReport] = field(default_factory=list)
     _start_time: float = field(default_factory=time.monotonic, repr=False, compare=False)
@@ -96,25 +97,34 @@ class RunContext:
                 )
             )
         else:  # continue_with_topup
-            self.bus.emit(
-                ConfirmationRequired(
-                    event_id="",
-                    seq=0,
-                    parent_event_id=None,
-                    job_id="",
-                    flow_id=None,
-                    subagent="coordinator",
-                    timestamp=0.0,
-                    level="warn",
+            if self.choice_manager is not None:
+                response = await self.choice_manager.request_choice(
                     prompt="Soft budget cap reached. Continue?",
                     options=["stop", "continue"],
                     default="stop",
-                    timeout_ms=30_000,
+                    timeout_s=30.0,
+                    context="budget_overrun",
                 )
-            )
-            # P1: no interactive handler. P2+ will await a ConfirmationResponse
-            # from the CLI skill or web service. Until then, fall back to cancel.
-            self.cancelled = True
+                if response.selected == "stop":
+                    self.cancelled = True
+            else:
+                self.bus.emit(
+                    ConfirmationRequired(
+                        event_id="",
+                        seq=0,
+                        parent_event_id=None,
+                        job_id="",
+                        flow_id=None,
+                        subagent="coordinator",
+                        timestamp=0.0,
+                        level="warn",
+                        prompt="Soft budget cap reached. Continue?",
+                        options=["stop", "continue"],
+                        default="stop",
+                        timeout_ms=30_000,
+                    )
+                )
+                self.cancelled = True
 
     def build_result(self) -> JobResult:
         """Snapshot self.results + self.budgets into a JobResult (spec §4.3)."""
@@ -147,6 +157,7 @@ def build_run_context(
     network_policy: NetworkPolicy,
     checkpoint: CheckpointWriter | None = None,
     on_soft_overrun: Literal["stop", "continue_with_topup", "continue_unbounded"] = "stop",
+    choice_manager: Any = None,
 ) -> RunContext:
     """Build a RunContext from a ProjectConfig and infrastructure deps."""
     budget_cfg = BudgetConfig(
@@ -172,4 +183,5 @@ def build_run_context(
         path_policy=path_policy,
         network_policy=network_policy,
         on_soft_overrun=on_soft_overrun,
+        choice_manager=choice_manager,
     )

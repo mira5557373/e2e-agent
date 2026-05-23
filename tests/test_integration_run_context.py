@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from e2e_agent.checkpoint import NullCheckpointWriter
 from e2e_agent.coordinator.budgets import BudgetLedger
-from e2e_agent.events import BudgetExhausted, BudgetWarning, ConfirmationRequired, Event
+from e2e_agent.events import (
+    BudgetExhausted,
+    BudgetWarning,
+    ChoiceRequested,
+    ChoiceResolved,
+    ConfirmationRequired,
+    Event,
+)
+from e2e_agent.human.manager import ChoiceManager
 from e2e_agent.run_context import build_run_context
 from e2e_agent.types import JobSpec
 
@@ -193,6 +203,109 @@ class TestRunContextSoftOverrun:
 
     @pytest.mark.asyncio
     async def test_continue_with_topup_falls_back_to_cancel(self, run_context):
+        run_context.on_soft_overrun = "continue_with_topup"
+        captured: list[Event] = []
+        run_context.bus.subscribe(captured.append)
+
+        await run_context.confirm_overrun_or_stop()
+
+        assert run_context.cancelled is True
+        confirmations = [e for e in captured if isinstance(e, ConfirmationRequired)]
+        assert len(confirmations) == 1
+
+
+class TestRunContextChoiceManager:
+    def test_choice_manager_defaults_to_none(self, run_context):
+        assert run_context.choice_manager is None
+
+    def test_choice_manager_can_be_set(
+        self, bus, knowledge_store, path_policy, network_policy, project_config
+    ):
+        job = JobSpec(job_id="ctx-cm", mode="run", prompt=None, scope=[], target_paths=[])
+        mgr = ChoiceManager(bus)
+        ctx = build_run_context(
+            job=job,
+            config=project_config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+            choice_manager=mgr,
+        )
+        assert ctx.choice_manager is mgr
+
+
+class TestConfirmOverrunWithChoiceManager:
+    @pytest.mark.asyncio
+    async def test_topup_with_manager_continue(
+        self, bus, knowledge_store, path_policy, network_policy, project_config
+    ):
+        """When user selects 'continue', run_context is NOT cancelled."""
+        mgr = ChoiceManager(bus)
+        job = JobSpec(job_id="ctx-topup-c", mode="run", prompt=None, scope=[], target_paths=[])
+        ctx = build_run_context(
+            job=job,
+            config=project_config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+            on_soft_overrun="continue_with_topup",
+            choice_manager=mgr,
+        )
+
+        events: list = []
+        bus.subscribe(events.append)
+
+        async def respond_continue():
+            await asyncio.sleep(0.01)
+            req = [e for e in events if isinstance(e, ChoiceRequested)]
+            mgr.submit_response(req[0].choice_id, "continue")
+
+        task = asyncio.create_task(respond_continue())
+        await ctx.confirm_overrun_or_stop()
+        await task
+
+        assert ctx.cancelled is False
+        resolved = [e for e in events if isinstance(e, ChoiceResolved)]
+        assert len(resolved) == 1
+        assert resolved[0].selected == "continue"
+
+    @pytest.mark.asyncio
+    async def test_topup_with_manager_stop(
+        self, bus, knowledge_store, path_policy, network_policy, project_config
+    ):
+        """When user selects 'stop', run_context IS cancelled."""
+        mgr = ChoiceManager(bus)
+        job = JobSpec(job_id="ctx-topup-s", mode="run", prompt=None, scope=[], target_paths=[])
+        ctx = build_run_context(
+            job=job,
+            config=project_config,
+            store=knowledge_store,
+            bus=bus,
+            path_policy=path_policy,
+            network_policy=network_policy,
+            on_soft_overrun="continue_with_topup",
+            choice_manager=mgr,
+        )
+
+        events: list = []
+        bus.subscribe(events.append)
+
+        async def respond_stop():
+            await asyncio.sleep(0.01)
+            req = [e for e in events if isinstance(e, ChoiceRequested)]
+            mgr.submit_response(req[0].choice_id, "stop")
+
+        task = asyncio.create_task(respond_stop())
+        await ctx.confirm_overrun_or_stop()
+        await task
+
+        assert ctx.cancelled is True
+
+    @pytest.mark.asyncio
+    async def test_topup_without_manager_falls_back_to_cancel(self, run_context):
+        """Without ChoiceManager, continue_with_topup still cancels (backward compat)."""
         run_context.on_soft_overrun = "continue_with_topup"
         captured: list[Event] = []
         run_context.bus.subscribe(captured.append)
