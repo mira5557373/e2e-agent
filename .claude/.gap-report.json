@@ -1,93 +1,13 @@
 {
-  "milestone": "p1-m14-polish",
-  "reviewed_at": "2026-05-23",
-  "commit_before_fixes": "8b6c8fd",
-  "commit_after_fixes": "99a2c43",
+  "pass": 1,
+  "critical_gaps": 0,
+  "architectural_gaps": 2,
+  "important_gaps": 6,
+  "minor_gaps": 0,
+  "deferred_gaps": 3,
+  "total_gaps_found": 22,
+  "gaps_fixed_this_pass": 9,
   "tests_green": true,
   "lint_clean": true,
-  "test_count": 1260,
-  "critical_gaps": 0,
-  "important_gaps": 0,
-  "minor_gaps": 7,
-  "gaps_fixed": [
-    {
-      "severity": "important",
-      "file": "e2e_agent/config.py",
-      "description": "NetworkPolicyModel.base_url lacked http/https scheme validation, inconsistent with ProjectConfig.base_url validator",
-      "fix": "Added field_validator to NetworkPolicyModel matching ProjectConfig pattern"
-    },
-    {
-      "severity": "important",
-      "file": "e2e_agent/cli/init_cmd.py",
-      "description": "Re-init path (config already exists) skipped scaffold_playwright_config, so interrupted first init + re-init would not create playwright.config.ts",
-      "fix": "Added scaffold_playwright_config call to early-return path, reading base_url from existing config"
-    },
-    {
-      "severity": "important",
-      "file": "e2e_agent/indexer/__init__.py",
-      "description": "__all__ not sorted per convention (lowercase build_* before uppercase ComponentInfo)",
-      "fix": "Re-sorted __all__ with uppercase entries first (Python default sort order)"
-    },
-    {
-      "severity": "important",
-      "file": "tests/test_config.py",
-      "description": "Test data used invalid 'x' for network_policy.base_url, would break with new validation",
-      "fix": "Updated to 'http://x'; added test_rejects_invalid_network_policy_base_url"
-    },
-    {
-      "severity": "minor",
-      "file": "CLAUDE.md",
-      "description": "Documented 40 public symbols but __all__ has 39",
-      "fix": "Corrected to 39"
-    },
-    {
-      "severity": "minor",
-      "file": "e2e_agent/cli/doctor_cmd.py",
-      "description": "format_checks crashes with ValueError on empty input list",
-      "fix": "Added early return for empty list"
-    },
-    {
-      "severity": "minor",
-      "file": "tests/test_package.py",
-      "description": "Unnecessary # noqa: F401 comments on imports that are used in the module",
-      "fix": "Removed noqa comments; ruff still clean"
-    }
-  ],
-  "gaps_remaining": [
-    {
-      "severity": "minor",
-      "file": "e2e_agent/cli/doctor_cmd.py",
-      "description": "Async subprocess calls (check_node, check_npx, check_playwright) lack timeouts; a hanging process blocks cmd_doctor indefinitely"
-    },
-    {
-      "severity": "minor",
-      "file": "tests/test_cli_init.py",
-      "description": "Several init tests call cmd_init(yes=True) without mocking subprocess, potentially running real npm install"
-    },
-    {
-      "severity": "minor",
-      "file": "e2e_agent/cli/init_cmd.py",
-      "description": "_ensure_root_gitignore uses exact line matching; whitespace-padded entries would not be detected as duplicates"
-    },
-    {
-      "severity": "minor",
-      "file": "tests/test_cli_init.py",
-      "description": "No test coverage for framework-specific base_url detection (Vite, Remix)"
-    },
-    {
-      "severity": "minor",
-      "file": "e2e_agent/cli/init_cmd.py",
-      "description": "detect_playwright does not check peerDependencies"
-    },
-    {
-      "severity": "minor",
-      "file": "e2e_agent/cli/doctor_cmd.py",
-      "description": "check_config and check_tool_registry use broad Exception catches (acceptable for diagnostics)"
-    },
-    {
-      "severity": "minor",
-      "file": "tests/test_cli_doctor.py",
-      "description": "No test for check_tool_registry failure path (mocked import error)"
-    }
-  ]
+  "converged": false
 }
