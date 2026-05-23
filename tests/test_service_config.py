@@ -91,3 +91,31 @@ class TestServiceConfigInvalid:
                 secret_key="g" * 32,
                 unknown_field="bad",  # type: ignore[call-arg]
             )
+
+
+class TestSandboxConfigFields:
+    def test_sandbox_defaults(self):
+        cfg = ServiceConfig(database_url="postgresql+asyncpg://x", secret_key="a" * 32)
+        assert cfg.sandbox_image == "e2e-agent-sandbox:latest"
+        assert cfg.sandbox_cpus == 2
+        assert cfg.sandbox_memory_mb == 4096
+        assert cfg.sandbox_disk_mb == 8192
+        assert cfg.sandbox_pid_limit == 1024
+        assert cfg.sandbox_runtime == "runsc"
+        assert cfg.sandbox_install_timeout_s == 300
+        assert cfg.sandbox_exec_timeout_s == 14400
+        assert cfg.sandbox_pool_min == 2
+        assert cfg.sandbox_pool_max == 32
+        assert cfg.sandbox_pool_scale_factor == 2
+
+    def test_sandbox_custom(self):
+        cfg = ServiceConfig(
+            database_url="postgresql+asyncpg://x",
+            secret_key="a" * 32,
+            sandbox_cpus=4,
+            sandbox_memory_mb=8192,
+            sandbox_pool_max=64,
+        )
+        assert cfg.sandbox_cpus == 4
+        assert cfg.sandbox_memory_mb == 8192
+        assert cfg.sandbox_pool_max == 64

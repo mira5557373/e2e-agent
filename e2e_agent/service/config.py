@@ -19,6 +19,17 @@ class ServiceConfig(BaseModel):
     single_tenant: bool = False
     single_tenant_token: str | None = None
     debug: bool = False
+    sandbox_image: str = "e2e-agent-sandbox:latest"
+    sandbox_cpus: int = 2
+    sandbox_memory_mb: int = 4096
+    sandbox_disk_mb: int = 8192
+    sandbox_pid_limit: int = 1024
+    sandbox_runtime: str = "runsc"
+    sandbox_install_timeout_s: int = 300
+    sandbox_exec_timeout_s: int = 14400
+    sandbox_pool_min: int = 2
+    sandbox_pool_max: int = 32
+    sandbox_pool_scale_factor: int = 2
 
     @field_validator("database_url")
     @classmethod
