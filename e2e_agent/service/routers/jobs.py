@@ -19,7 +19,8 @@ from e2e_agent.service.auth.deps import ActiveUserDep
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.deps import get_config, get_db, get_redis
 from e2e_agent.service.enums import JobStatus
-from e2e_agent.service.models import ArtifactMeta, EventRow, Job, Project
+from e2e_agent.service.models import ArtifactMeta, EventRow, Job
+from e2e_agent.service.routers.deps import load_user_job
 from e2e_agent.service.routers.schemas import (
     CancelResponse,
     EventListResponse,
@@ -37,27 +38,13 @@ ConfigDep = Annotated[ServiceConfig, Depends(get_config)]
 RedisDep = Annotated[object, Depends(get_redis)]
 
 
-async def _load_user_job(
-    job_id: uuid.UUID,
-    user: ActiveUserDep,
-    db: DbDep,
-) -> tuple[Job, Project]:
-    job = await db.get(Job, job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail="job not found")
-    project = await db.get(Project, job.project_id)
-    if project is None or project.user_id != user.id:
-        raise HTTPException(status_code=404, detail="job not found")
-    return job, project
-
-
 @jobs_router.get("/jobs/{job_id}")
 async def get_job(
     job_id: uuid.UUID,
     user: ActiveUserDep,
     db: DbDep,
 ) -> JobResponse:
-    job, _ = await _load_user_job(job_id, user, db)
+    job, _ = await load_user_job(job_id, user, db)
     return job_response_from_model(job)
 
 
@@ -69,7 +56,7 @@ async def get_events(
     since: int = 0,
     limit: int = 500,
 ) -> EventListResponse:
-    job, _ = await _load_user_job(job_id, user, db)
+    job, _ = await load_user_job(job_id, user, db)
     from e2e_agent.service.routers.quotas import EVENTS_PAGE_LIMIT
 
     capped = min(limit, EVENTS_PAGE_LIMIT)
@@ -103,7 +90,7 @@ async def cancel_job(
     db: DbDep,
     redis: RedisDep,
 ) -> CancelResponse:
-    job, _ = await _load_user_job(job_id, user, db)
+    job, _ = await load_user_job(job_id, user, db)
     if job.status not in (JobStatus.QUEUED, JobStatus.RUNNING):
         raise HTTPException(status_code=409, detail="job cannot be cancelled")
     from e2e_agent.service.workers.cancel import request_cancel
@@ -121,7 +108,7 @@ async def resume_job(
     user: ActiveUserDep,
     db: DbDep,
 ) -> ResumeResponse:
-    job, _ = await _load_user_job(job_id, user, db)
+    job, _ = await load_user_job(job_id, user, db)
     if job.status != JobStatus.AWAITING_FEEDBACK:
         raise HTTPException(status_code=409, detail="job is not awaiting feedback")
     job.status = JobStatus.RUNNING
@@ -135,7 +122,7 @@ async def create_pr(
     user: ActiveUserDep,
     db: DbDep,
 ) -> PRResponse:
-    job, _ = await _load_user_job(job_id, user, db)
+    job, _ = await load_user_job(job_id, user, db)
     if job.status not in (JobStatus.COMPLETED, JobStatus.FAILED):
         raise HTTPException(status_code=409, detail="job not in terminal state")
     stmt = select(EventRow).where(
@@ -200,7 +187,7 @@ async def get_artifact(
     db: DbDep,
     config: ConfigDep,
 ) -> RedirectResponse:
-    job, _ = await _load_user_job(job_id, user, db)
+    job, _ = await load_user_job(job_id, user, db)
     stmt = select(ArtifactMeta).where(
         ArtifactMeta.job_id == job.id,
         ArtifactMeta.kind == name,

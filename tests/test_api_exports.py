@@ -24,14 +24,22 @@ class TestRoutersExports:
             FeedbackRequest,
             JobCreateRequest,
             JobResponse,
-            PRResponse,
             ProjectCreateRequest,
             ProjectResponse,
+            PRResponse,
             ResumeResponse,
         )
 
         assert ProjectCreateRequest is not None
         assert JobResponse is not None
+        assert CancelResponse is not None
+        assert EventListResponse is not None
+        assert EventResponse is not None
+        assert FeedbackRequest is not None
+        assert JobCreateRequest is not None
+        assert PRResponse is not None
+        assert ProjectResponse is not None
+        assert ResumeResponse is not None
 
     def test_deps_importable(self):
         from e2e_agent.service.routers.deps import load_user_job, load_user_project
@@ -52,6 +60,9 @@ class TestRoutersExports:
         assert CONCURRENT_LIMIT == 2
         assert MONTHLY_LIMIT == 50
         assert DAILY_WALLTIME_LIMIT == 14400
+        assert callable(check_concurrent_jobs)
+        assert callable(check_daily_walltime)
+        assert callable(check_monthly_jobs)
 
     def test_schema_converters_importable(self):
         from e2e_agent.service.routers.schemas import (
