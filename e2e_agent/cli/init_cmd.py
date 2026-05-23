@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from pathlib import Path
 
 import yaml
@@ -29,6 +31,61 @@ _FRAMEWORK_BASE_URLS: dict[str, str] = {
 }
 
 
+def detect_playwright(project_root: Path) -> bool:
+    """Check whether @playwright/test is listed in package.json."""
+    pkg_json = project_root / "package.json"
+    if not pkg_json.exists():
+        return False
+    try:
+        data = json.loads(pkg_json.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return False
+    deps = data.get("dependencies", {})
+    dev_deps = data.get("devDependencies", {})
+    return "@playwright/test" in deps or "@playwright/test" in dev_deps
+
+
+async def install_playwright(project_root: Path) -> bool:
+    """Run ``npm install --save-dev @playwright/test``."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "npm",
+            "install",
+            "--save-dev",
+            "@playwright/test",
+            cwd=str(project_root),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        await proc.communicate()
+        return proc.returncode == 0
+    except FileNotFoundError:
+        return False
+
+
+_PLAYWRIGHT_CONFIG_TEMPLATE = """\
+import {{ defineConfig }} from "@playwright/test";
+
+export default defineConfig({{
+  testDir: "./tests",
+  use: {{
+    baseURL: "{base_url}",
+  }},
+}});
+"""
+
+
+def scaffold_playwright_config(project_root: Path, *, base_url: str) -> None:
+    """Write a minimal ``playwright.config.ts`` unless one already exists."""
+    cfg_path = project_root / "playwright.config.ts"
+    if cfg_path.exists():
+        return
+    cfg_path.write_text(
+        _PLAYWRIGHT_CONFIG_TEMPLATE.format(base_url=base_url),
+        encoding="utf-8",
+    )
+
+
 async def cmd_init(*, project_root: Path, yes: bool = False) -> int:
     """Scaffold .e2e-agent/ directory with config.yaml and .gitignore."""
     e2e_dir = project_root / ".e2e-agent"
@@ -53,6 +110,21 @@ async def cmd_init(*, project_root: Path, yes: bool = False) -> int:
 
     gi_path = e2e_dir / ".gitignore"
     gi_path.write_text(_GITIGNORE, encoding="utf-8")
+
+    if not detect_playwright(project_root):
+        if yes:
+            do_install = True
+        else:
+            answer = input("Install @playwright/test? [Y/n] ").strip().lower()
+            do_install = answer in ("", "y", "yes")
+        if do_install:
+            print("Installing @playwright/test...")
+            if await install_playwright(project_root):
+                print("Playwright installed.")
+            else:
+                print("Failed to install Playwright. Install manually: npm i -D @playwright/test")
+
+    scaffold_playwright_config(project_root, base_url=base_url)
 
     print(f"Detected framework: {fingerprint.name}")
     print(f"Initialized e2e-agent config at {config_path}")

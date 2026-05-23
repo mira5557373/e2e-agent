@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import yaml
 
 from e2e_agent.cli.exit_codes import SUCCESS
-from e2e_agent.cli.init_cmd import cmd_init
+from e2e_agent.cli.init_cmd import cmd_init, detect_playwright, scaffold_playwright_config
 
 
 @pytest.fixture
@@ -70,3 +72,81 @@ class TestCmdInitScaffolding:
         await cmd_init(project_root=bare_project, yes=True)
         gi_content_2 = (bare_project / ".e2e-agent" / ".gitignore").read_text()
         assert gi_content_1 == gi_content_2
+
+
+class TestDetectPlaywright:
+    def test_detects_playwright_in_dev_deps(self, tmp_path: Path):
+        (tmp_path / "package.json").write_text(
+            json.dumps({"devDependencies": {"@playwright/test": "^1.42.0"}})
+        )
+        assert detect_playwright(tmp_path) is True
+
+    def test_detects_playwright_in_deps(self, tmp_path: Path):
+        (tmp_path / "package.json").write_text(
+            json.dumps({"dependencies": {"@playwright/test": "^1.42.0"}})
+        )
+        assert detect_playwright(tmp_path) is True
+
+    def test_returns_false_when_missing(self, tmp_path: Path):
+        (tmp_path / "package.json").write_text(json.dumps({"dependencies": {"react": "^18.0.0"}}))
+        assert detect_playwright(tmp_path) is False
+
+    def test_returns_false_when_no_package_json(self, tmp_path: Path):
+        assert detect_playwright(tmp_path) is False
+
+
+class TestScaffoldPlaywrightConfig:
+    def test_creates_config_file(self, tmp_path: Path):
+        scaffold_playwright_config(tmp_path, base_url="http://localhost:3000")
+        cfg = tmp_path / "playwright.config.ts"
+        assert cfg.exists()
+        content = cfg.read_text()
+        assert "defineConfig" in content
+        assert "http://localhost:3000" in content
+
+    def test_skips_if_exists(self, tmp_path: Path):
+        existing = "existing config"
+        (tmp_path / "playwright.config.ts").write_text(existing)
+        scaffold_playwright_config(tmp_path, base_url="http://localhost:3000")
+        assert (tmp_path / "playwright.config.ts").read_text() == existing
+
+    def test_respects_custom_base_url(self, tmp_path: Path):
+        scaffold_playwright_config(tmp_path, base_url="http://localhost:5173")
+        content = (tmp_path / "playwright.config.ts").read_text()
+        assert "http://localhost:5173" in content
+
+
+class TestCmdInitPlaywright:
+    async def test_scaffolds_playwright_config(self, bare_project: Path):
+        await cmd_init(project_root=bare_project, yes=True)
+        assert (bare_project / "playwright.config.ts").exists()
+
+    async def test_does_not_overwrite_existing_pw_config(self, bare_project: Path):
+        (bare_project / "playwright.config.ts").write_text("custom")
+        await cmd_init(project_root=bare_project, yes=True)
+        assert (bare_project / "playwright.config.ts").read_text() == "custom"
+
+    async def test_install_playwright_with_yes(self, bare_project: Path):
+        mock_proc = AsyncMock()
+        mock_proc.communicate.return_value = (b"", b"")
+        mock_proc.returncode = 0
+        with patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec:
+            await cmd_init(project_root=bare_project, yes=True)
+        npm_calls = [
+            c for c in mock_exec.call_args_list if any("install" in str(a) for a in c.args)
+        ]
+        assert len(npm_calls) > 0
+
+    async def test_skip_install_when_playwright_present(self, bare_project: Path):
+        (bare_project / "package.json").write_text(
+            json.dumps({"devDependencies": {"@playwright/test": "^1.42.0"}})
+        )
+        mock_proc = AsyncMock()
+        mock_proc.communicate.return_value = (b"", b"")
+        mock_proc.returncode = 0
+        with patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec:
+            await cmd_init(project_root=bare_project, yes=True)
+        npm_calls = [
+            c for c in mock_exec.call_args_list if any("install" in str(a) for a in c.args)
+        ]
+        assert len(npm_calls) == 0
