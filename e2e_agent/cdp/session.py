@@ -38,10 +38,12 @@ class ScreencastSession:
         self._page_id = page_id
         self._flow_id = flow_id
         artifact_dir = Path(config.artifact_dir) if config.artifact_dir else None
+        file_ext = ".png" if config.format == "png" else ".jpg"
         self._buffer = FrameBuffer(
             max_fps=config.max_fps,
             max_inline_bytes=config.max_inline_bytes,
             artifact_dir=artifact_dir,
+            file_ext=file_ext,
         )
         self._pending_acks: deque[int] = deque()
         self._active = False

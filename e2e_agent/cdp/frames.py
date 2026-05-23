@@ -18,11 +18,13 @@ class FrameBuffer:
         max_fps: float = 2.0,
         max_inline_bytes: int = 32_768,
         artifact_dir: Path | None = None,
+        file_ext: str = ".jpg",
     ) -> None:
         self._min_interval = 1.0 / max_fps if max_fps > 0 else 0.0
         self._last_accepted: float = float("-inf")
         self._max_inline = max_inline_bytes
         self._artifact_dir = artifact_dir
+        self._file_ext = file_ext
         self._accepted = 0
         self._dropped = 0
 
@@ -44,7 +46,7 @@ class FrameBuffer:
 
         raw = base64.b64decode(data_b64)
         self._artifact_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"{ULID()}.jpg"
+        filename = f"{ULID()}{self._file_ext}"
         path = self._artifact_dir / filename
         path.write_bytes(raw)
         return None, str(path)

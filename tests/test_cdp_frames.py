@@ -160,6 +160,14 @@ class TestFrameBufferArtifact:
         buf.accept(base64.b64encode(raw).decode(), now=0.0)
         assert artifact_dir.exists()
 
+    def test_png_extension_used_when_configured(self, tmp_path: Path):
+        buf = FrameBuffer(max_inline_bytes=5, artifact_dir=tmp_path, file_ext=".png")
+        raw = b"\x89PNG" + b"\x00" * 10
+        buf.accept(base64.b64encode(raw).decode(), now=0.0)
+        saved = list(tmp_path.iterdir())
+        assert len(saved) == 1
+        assert saved[0].suffix == ".png"
+
 
 class TestFrameBufferCounters:
     def test_initial_counters_zero(self):

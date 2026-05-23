@@ -1,13 +1,23 @@
 {
-  "pass": 2,
-  "critical_gaps": 0,
-  "architectural_gaps": 0,
-  "important_gaps": 1,
-  "minor_gaps": 1,
-  "deferred_gaps": 5,
-  "total_gaps_found": 36,
-  "gaps_fixed_this_pass": 3,
+  "milestone": "p2-m4-cdp-screencast",
+  "timestamp": "2026-05-23T00:00:00Z",
+  "base_commit": "8e080262cfea9fc2a80ce93c3d13e807888cfa3b",
+  "files_reviewed": 13,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true
+  "test_count": 1581,
+  "critical_gaps": 0,
+  "important_gaps": 0,
+  "architectural_gaps": 4,
+  "fixes_applied": [
+    "FrameBuffer hardcoded .jpg extension — added file_ext parameter so png format produces .png artifacts",
+    "ScreencastSession now passes format-derived extension to FrameBuffer",
+    "Fixed misleading test comment about _last_accepted initial value"
+  ],
+  "architectural_notes": [
+    "ScreencastFrame.jpeg_base64 field name assumes jpeg — rename if png support becomes primary",
+    "session._on_frame registers CDP handler before send(); if send raises, handler is dangling (unlikely, handled by call_tool)",
+    "Handler does not expose format/max_width/max_height parameters (intentional MVP)",
+    "No bounds validation on quality (0-100) — consistent with @dataclass convention for internal contracts"
+  ]
 }

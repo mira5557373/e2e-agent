@@ -120,7 +120,7 @@ class TestScreencastSessionFrameHandling:
         )
         await session.start()
 
-        # First frame accepted (buffer._last_accepted = 0.0, monotonic >= 0)
+        # First frame accepted (buffer._last_accepted starts at -inf)
         mock_cdp.simulate_frame(data_b64="AA", session_id=1)
         # Second frame immediately — should be throttled
         mock_cdp.simulate_frame(data_b64="BB", session_id=2)
