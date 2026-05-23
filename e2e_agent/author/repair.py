@@ -28,6 +28,10 @@ def apply_failure_fix(
         return _add_auth_setup(content)
     if kind == FailureKind.TIMEOUT:
         return _increase_timeout(content)
+    if kind == FailureKind.NETWORK_TIMEOUT:
+        return _add_network_wait(content)
+    if kind == FailureKind.COMPILE_ERROR:
+        return _fix_compile_error(content, repair.feedback)
     return content
 
 
@@ -96,4 +100,28 @@ def _increase_timeout(content: str) -> str:
                 result.append("  test.setTimeout(60_000);")
                 result.append("")
         content = "\n".join(result)
+    return content
+
+
+def _add_network_wait(content: str) -> str:
+    """Insert waitForLoadState('networkidle') after goto calls for network timeout fixes."""
+    lines = content.split("\n")
+    result: list[str] = []
+    for line in lines:
+        if re.match(r"(\s+)await page\.goto\(", line):
+            result.append(line)
+            indent = len(line) - len(line.lstrip())
+            result.append(" " * indent + "await page.waitForLoadState('networkidle');")
+        else:
+            result.append(line)
+    return "\n".join(result)
+
+
+def _fix_compile_error(content: str, feedback: list[str]) -> str:
+    """Attempt to fix TypeScript compile errors based on feedback messages."""
+    if not feedback:
+        return content
+    for msg in feedback:
+        if "not assignable to type" in msg and ": number" in content:
+            content = re.sub(r":\s*number\s*=", ": string | null =", content)
     return content
