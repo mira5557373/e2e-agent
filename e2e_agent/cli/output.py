@@ -21,6 +21,7 @@ from e2e_agent.events import (
     JobCompleted,
     JobFailed,
     JobStarted,
+    RepairStarted,
     TestRunCompleted,
 )
 
@@ -41,6 +42,7 @@ SURFACE_TYPES: tuple[type[Event], ...] = (
     FailureClassified,
     BudgetWarning,
     BudgetExhausted,
+    RepairStarted,
 )
 
 __all__ = [
@@ -75,6 +77,8 @@ def format_event_human(event: Event) -> str:
             return f"[{ts}] Flow discovered: {title} ({pri})"
         case FlowsPlanned(total_discovered=n, total_skipped=s):
             return f"[{ts}] {n} flows planned, {s} skipped"
+        case RepairStarted(spec_path=sp, target_count=n):
+            return f"[{ts}] Repairing {sp} ({n} target(s))"
         case FlowStarted(flow_title=title, priority=pri):
             return f"[{ts}] Flow started: {title} ({pri})"
         case FlowCompleted(status=st, iterations=it, duration_ms=ms):
