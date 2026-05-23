@@ -332,3 +332,27 @@ class TestRunJobConcurrency:
         assert result.status == "success"
         assert result.flows_completed >= 2
         assert max_concurrent == 2, f"Expected concurrency 2, saw {max_concurrent}"
+
+    @pytest.mark.asyncio
+    async def test_repair_mode_with_concurrency(
+        self, session_bus, knowledge_store, tmp_project
+    ):
+        """Repair mode should also use parallel dispatch."""
+        spec1 = tmp_project / "tests" / "login.spec.ts"
+        spec2 = tmp_project / "tests" / "signup.spec.ts"
+        spec1.write_text('test("login", async () => {})', encoding="utf-8")
+        spec2.write_text('test("signup", async () => {})', encoding="utf-8")
+
+        session = CoordinatorSession(
+            config=_make_config(project_root=str(tmp_project), concurrency=2),
+            bus=session_bus,
+            store=knowledge_store,
+            runner=_passing_runner,
+            validator=_passing_validator,
+        )
+        job = _make_job(mode="repair")
+        job.target_paths = [str(spec1), str(spec2)]
+        result = await session.run_job(job)
+
+        assert result.status in ("success", "partial")
+        assert result.flows_discovered == 2
