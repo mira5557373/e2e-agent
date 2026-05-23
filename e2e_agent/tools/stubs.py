@@ -88,7 +88,17 @@ P1_TOOL_STUBS: list[ToolDef] = [
 ]
 
 
-def register_p1_tools(registry: ToolRegistry) -> None:
-    """Register all P1 tool stubs into a ToolRegistry."""
+def register_p1_tools(
+    registry: ToolRegistry,
+    *,
+    skip_groups: set[ToolGroup] | None = None,
+) -> None:
+    """Register P1 tool stubs into a ToolRegistry.
+
+    Tools whose group is in skip_groups are skipped, allowing callers
+    to register real implementations for those groups separately.
+    """
     for stub in P1_TOOL_STUBS:
+        if skip_groups and stub.group in skip_groups:
+            continue
         registry.register(stub)

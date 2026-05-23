@@ -150,6 +150,41 @@ def test_p1_absent_groups_rejected_by_active_filter():
     assert "audit.a11y_axe" not in qnames
 
 
+def test_register_p1_tools_skip_groups():
+    registry = ToolRegistry()
+    register_p1_tools(registry, skip_groups={ToolGroup.PLAYWRIGHT_RUNNER})
+
+    runner_tools = registry.list_group(ToolGroup.PLAYWRIGHT_RUNNER)
+    assert runner_tools == []
+
+    browser_tools = registry.list_group(ToolGroup.BROWSER)
+    assert len(browser_tools) > 0
+
+
+def test_register_p1_tools_skip_multiple_groups():
+    registry = ToolRegistry()
+    register_p1_tools(
+        registry,
+        skip_groups={ToolGroup.PLAYWRIGHT_RUNNER, ToolGroup.EXISTING_TESTS},
+    )
+
+    runner_tools = registry.list_group(ToolGroup.PLAYWRIGHT_RUNNER)
+    assert runner_tools == []
+    et_tools = registry.list_group(ToolGroup.EXISTING_TESTS)
+    assert et_tools == []
+
+    browser_tools = registry.list_group(ToolGroup.BROWSER)
+    assert len(browser_tools) > 0
+
+
+def test_register_p1_tools_no_skip():
+    registry = ToolRegistry()
+    register_p1_tools(registry)
+
+    runner_tools = registry.list_group(ToolGroup.PLAYWRIGHT_RUNNER)
+    assert len(runner_tools) == 3
+
+
 def test_p1_absent_groups_allowed_with_expanded_active():
     """In P2+ with expanded active groups, audit tools ARE returned for Debugger."""
     reg = ToolRegistry()

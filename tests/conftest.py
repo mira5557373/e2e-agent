@@ -215,6 +215,42 @@ def debugger_config() -> DebuggerConfig:
 
 
 @pytest.fixture
+def sample_test_dir(tmp_path: Path) -> Path:
+    """Create a test directory with sample Playwright test files."""
+    test_dir = tmp_path / "tests"
+    test_dir.mkdir()
+
+    (test_dir / "login.spec.ts").write_text(
+        'import { test, expect } from "@playwright/test";\n'
+        'test("should login", async ({ page }) => {\n'
+        '  await page.goto("/login");\n'
+        '  await page.getByRole("button", { name: "Sign in" }).click();\n'
+        '  await expect(page).toHaveURL("/dashboard");\n'
+        "});\n",
+        encoding="utf-8",
+    )
+
+    (test_dir / "checkout.spec.ts").write_text(
+        'import { test, expect } from "@playwright/test";\n'
+        'test("should complete checkout", async ({ page }) => {\n'
+        '  await page.goto("/checkout");\n'
+        '  await page.getByTestId("pay-button").click();\n'
+        '  await expect(page.getByText("Order confirmed")).toBeVisible();\n'
+        "});\n",
+        encoding="utf-8",
+    )
+
+    support = test_dir / "support"
+    support.mkdir()
+    (support / "fixtures.ts").write_text(
+        'import { test as base } from "@playwright/test";\nexport const test = base.extend({});\n',
+        encoding="utf-8",
+    )
+
+    return test_dir
+
+
+@pytest.fixture
 def coordinator_config(tmp_project: Path) -> CoordinatorConfig:
     return CoordinatorConfig(
         project_root=str(tmp_project),
