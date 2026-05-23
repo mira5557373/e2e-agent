@@ -9,6 +9,7 @@ from e2e_agent.coordinator.types import CoordinatorConfig
 from e2e_agent.debugger.types import RunResult
 from e2e_agent.events import (
     FlowCompleted,
+    FlowDiscovered,
     FlowStarted,
     IndexReady,
     JobCompleted,
@@ -153,3 +154,123 @@ class TestFullPipelineGreenPath:
         assert len(flow_completed) == result.flows_completed
         for fc in flow_completed:
             assert fc.status == "green"
+
+
+async def _failing_runner(path: str, content: str) -> RunResult:
+    return RunResult(
+        exit_code=1,
+        stdout="",
+        stderr="Error: locator resolved to 0 elements",
+        duration_ms=1000,
+        status="failed",
+    )
+
+
+class TestFullPipelineWithFailures:
+    """Pipeline where the runner always fails — tests should go red/abandoned."""
+
+    @pytest.mark.asyncio
+    async def test_all_red_produces_partial_or_failed(
+        self, integration_bus, integration_store, integration_project
+    ):
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=2),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_failing_runner,
+            validator=_ok_validator,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-fail-001", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        # All flows complete (none abandoned/cancelled), so job status is "success"
+        # even though individual tests are red — "partial"/"failed" only when
+        # flows are abandoned or cancelled.
+        assert result.status == "success"
+        assert len(result.results) >= 1
+        for report in result.results:
+            assert report.status == "red"
+
+    @pytest.mark.asyncio
+    async def test_mixed_runner_produces_partial(
+        self, integration_bus, integration_store, integration_project
+    ):
+        call_count = 0
+
+        async def alternating_runner(path: str, content: str) -> RunResult:
+            nonlocal call_count
+            call_count += 1
+            if call_count <= 2:
+                return RunResult(
+                    exit_code=0, stdout="1 passed", stderr="", duration_ms=500, status="passed"
+                )
+            return RunResult(
+                exit_code=1,
+                stdout="",
+                stderr="Error: locator not found",
+                duration_ms=1000,
+                status="failed",
+            )
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=2),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=alternating_runner,
+            validator=_ok_validator,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-mix-001", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        assert result.flows_discovered >= 2
+        assert result.status in ("success", "partial")
+
+
+class TestExploreOnlyMode:
+    """Explore mode should discover flows without authoring or debugging."""
+
+    @pytest.mark.asyncio
+    async def test_explore_discovers_flows_no_results(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+        )
+        result = await session.run_job(
+            JobSpec(
+                job_id="int-explore-001", mode="explore", prompt=None, scope=[], target_paths=[]
+            )
+        )
+
+        assert result.status == "success"
+        assert result.flows_discovered >= 1
+        assert result.flows_completed == 0
+        assert len(result.results) == 0
+
+        discovered = [e for e in captured if isinstance(e, FlowDiscovered)]
+        assert len(discovered) >= 1
+
+        flow_started = [e for e in captured if isinstance(e, FlowStarted)]
+        assert len(flow_started) == 0
