@@ -1,53 +1,19 @@
 {
-  "pass": 1,
-  "critical_gaps": 0,
-  "architectural_gaps": 2,
-  "important_gaps": 0,
-  "minor_gaps": 3,
-  "deferred_gaps": 12,
-  "total_gaps_found": 23,
-  "gaps_fixed_this_pass": 10,
-  "tests_green": true,
+  "milestone": "p2-m5-recipes",
+  "timestamp": "2026-05-23",
+  "scope": "e2e_agent/recipes/ + tests/test_recipe_*.py + exceptions.py + __init__.py",
+  "files_reviewed": 18,
+  "tests_total": 109,
+  "tests_passed": 109,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "mechanical_fixed": [
-      "RecipeError not imported in root __init__.py — added explicit import to exceptions block",
-      "Import merging unclear for appended test sections — added implementation note after File Structure",
-      "Task 7 matcher.py import block incomplete — showed complete replacement import block",
-      "parse_recipe_dict missing dep constraint type validation — added isinstance check + RecipeError",
-      "Test counts incorrect across 7 tasks — recounted and corrected all expected counts",
-      "Missing pytest import in initial test_recipe_types.py — added to Task 1 imports"
-    ],
-    "minor_fixed": [
-      "Added test_empty_string to TestParseDepConstraint (edge case coverage)",
-      "Added test_all_three_constraint_types to TestScoreRecipe (combined constraint coverage)",
-      "Added test_non_string_dep_raises to TestLoadRecipeFile (type validation coverage)",
-      "Import merge instructions added to Task 7 and Task 2 append sections"
-    ],
-    "architectural_flagged": [
-      "No coordinator integration — spec says 'At job start, the Coordinator evaluates all recipes against the fingerprint.' Plan builds standalone recipe system but does not modify coordinator to call select_best_recipes(). Wiring is ~5 lines but was deliberately scoped out. Should be wired in p2-m6 or a follow-up.",
-      "No prompt prefix wiring — spec section 4.8 says 'login recipes excerpt' in cache-stable prefix. format_recipes_excerpt() exists but is not wired into prompt builder. Same scope concern as coordinator integration."
-    ],
-    "important_remaining": [],
-    "minor_remaining": [
-      "parse_recipe_dict does not validate name field type (YAML handles this correctly for built-ins)",
-      "format_recipes_excerpt produces extra blank line for whitespace-only prompt_context (cosmetic)",
-      "select_best_recipes tie-breaking test only covers score-0 ties (adequate for current logic)"
-    ],
-    "deferred": [
-      "auth_invalid failure -> login recipe refresh (debugger integration, cross-milestone)",
-      "Debugger learning loop write-back to login_recipes (debugger concern, cross-milestone)",
-      "resolve_login_recipe test isolation from real builtins (acceptable given task ordering)",
-      "No RecipeLoaded/RecipeSelected event (spec does not require)",
-      "resolve_login_recipe loads builtins from disk per call (acceptable for P2 call frequency)",
-      "No recipe schema version migration (consistent with SCHEMA_VERSION=1 approach)",
-      "auth0/clerk recipes only match Next.js SDKs (add more framework variants later)",
-      "No Vite framework recipe support (needs P2.M7 indexer expansion first)",
-      "_compare_versions returns False for unknown operators (safe fallback)",
-      "No additional RecipeConcern values beyond AUTH/PAYMENT/FILE_UPLOAD (extensible enum)",
-      "Spec says 'recipes/' at root vs plan's e2e_agent/recipes/builtins/ (plan approach better for packaging)",
-      "No recipe version > 1 test (deferred to schema migration milestone)"
-    ]
-  }
+  "critical_gaps": 0,
+  "important_gaps": 0,
+  "minor_gaps": 4,
+  "minor_details": [
+    "Stray file-path comments on line 1 of matcher.py, loader.py, resolver.py (redundant with path)",
+    "score_recipe has 3-line docstring (plan-specified, borderline vs convention)",
+    "resolve_login_recipe re-parses builtins YAML on each call (fine for current use, no perf issue)",
+    "parse_recipe_dict lacks runtime type validation for optional fields (by-design per project convention)"
+  ],
+  "converged": true
 }
