@@ -8,13 +8,17 @@ from e2e_agent.coordinator.session import CoordinatorSession
 from e2e_agent.coordinator.types import CoordinatorConfig
 from e2e_agent.debugger.types import RunResult
 from e2e_agent.events import (
+    FlowAbandoned,
     FlowCompleted,
     FlowDiscovered,
     FlowStarted,
     IndexReady,
     JobCompleted,
+    JobFailed,
     JobStarted,
 )
+from e2e_agent.exceptions import IndexerError
+from e2e_agent.indexer.types import FrameworkFingerprint, ProjectIndex
 from e2e_agent.types import BudgetConfig, JobSpec
 
 
@@ -274,3 +278,114 @@ class TestExploreOnlyMode:
 
         flow_started = [e for e in captured if isinstance(e, FlowStarted)]
         assert len(flow_started) == 0
+
+
+class TestIndexerErrorPropagation:
+    """IndexerError produces a failed job with JobFailed event."""
+
+    @pytest.mark.asyncio
+    async def test_indexer_error_produces_job_failed(
+        self, integration_bus, integration_store, tmp_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        async def broken_indexer(root, store, bus):
+            raise IndexerError("simulated indexer crash")
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(tmp_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            indexer=broken_indexer,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-err-001", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        assert result.status == "failed"
+        failed = [e for e in captured if isinstance(e, JobFailed)]
+        assert len(failed) == 1
+        assert "indexer" in failed[0].reason
+
+
+class TestAuthorFailurePropagation:
+    """Author compile errors propagate as FlowAbandoned events."""
+
+    @pytest.mark.asyncio
+    async def test_validation_failure_abandons_flow(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        async def failing_validator() -> ValidationResult:
+            return ValidationResult(
+                typecheck_ok=False,
+                lint_ok=True,
+                typecheck_errors=["TS2304: Cannot find name 'foo'"],
+            )
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=1),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=failing_validator,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-err-002", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        assert result.flows_abandoned >= 1
+        abandoned = [e for e in captured if isinstance(e, FlowAbandoned)]
+        assert len(abandoned) >= 1
+        for a in abandoned:
+            assert "compile_error" in a.reason
+
+
+class TestEmptyProjectPropagation:
+    """Empty project (no routes) produces success with zero flows."""
+
+    @pytest.mark.asyncio
+    async def test_empty_index_produces_success_with_zero_flows(
+        self, integration_bus, integration_store, tmp_project
+    ):
+        captured = []
+        integration_bus.subscribe(captured.append)
+
+        async def indexer_empty(root, store, bus):
+            return ProjectIndex(framework=FrameworkFingerprint(name="generic"))
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(tmp_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            indexer=indexer_empty,
+            runner=_green_runner,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-err-003", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        assert result.status == "success"
+        assert result.flows_discovered == 0
+        assert result.flows_completed == 0
+        completed = [e for e in captured if isinstance(e, JobCompleted)]
+        assert len(completed) == 1
+        assert completed[0].status == "success"
