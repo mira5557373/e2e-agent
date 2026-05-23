@@ -1,5 +1,8 @@
 """Tests for FlowQueue priority ordering, sentinel termination, and qsize."""
 
+import asyncio
+import contextlib
+
 import pytest
 
 from e2e_agent.coordinator.queue import FlowQueue
@@ -101,3 +104,37 @@ class TestFlowQueueQsize:
         assert q.qsize() == 2
         await q.get()
         assert q.qsize() == 1
+
+
+class TestFlowQueueBackpressure:
+    @pytest.mark.asyncio
+    async def test_bounded_queue_blocks_on_full(self):
+        q = FlowQueue(maxsize=2)
+        await q.put(_make_flow("f-1"))
+        await q.put(_make_flow("f-2"))
+        # Queue is full (maxsize=2), put should block
+        put_completed = False
+
+        async def delayed_put():
+            nonlocal put_completed
+            await q.put(_make_flow("f-3"))
+            put_completed = True
+
+        task = asyncio.create_task(delayed_put())
+        await asyncio.sleep(0.05)
+        assert not put_completed, "put should block when queue is full"
+
+        # Drain one item to unblock
+        await q.get()
+        await asyncio.sleep(0.05)
+        assert put_completed, "put should complete after space freed"
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+    @pytest.mark.asyncio
+    async def test_unbounded_queue_does_not_block(self):
+        q = FlowQueue()  # maxsize=0 means unbounded
+        for i in range(100):
+            await q.put(_make_flow(f"f-{i}"))
+        assert q.qsize() == 100
