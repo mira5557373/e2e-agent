@@ -153,6 +153,34 @@ class TestImportEntries:
         with pytest.raises(KnowledgeStoreError, match="missing required field"):
             knowledge_store.import_entries(data)
 
+    def test_import_rejects_non_int_schema_version(self, knowledge_store: KnowledgeStore):
+        data = {"schema_version": "1", "exported_at": time.time(), "entries": []}
+        with pytest.raises(KnowledgeStoreError, match="integer"):
+            knowledge_store.import_entries(data)
+
+    def test_import_atomic_no_partial_on_bad_entry(self, knowledge_store: KnowledgeStore):
+        data = {
+            "schema_version": SCHEMA_VERSION,
+            "exported_at": time.time(),
+            "entries": [
+                {
+                    "kind": "selector_map",
+                    "key": "good-1",
+                    "sha": "aaa",
+                    "payload": {"v": 1},
+                },
+                {
+                    "kind": "not_a_real_kind",
+                    "key": "bad",
+                    "sha": "bbb",
+                    "payload": {},
+                },
+            ],
+        }
+        with pytest.raises(KnowledgeStoreError, match="kind"):
+            knowledge_store.import_entries(data)
+        assert knowledge_store.get(EntryKind.SELECTOR_MAP, "good-1") is None
+
 
 class TestExportImportRoundTrip:
     def test_round_trip_preserves_entries(self, knowledge_store: KnowledgeStore):

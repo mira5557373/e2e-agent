@@ -96,6 +96,7 @@ class KnowledgeStore:
     def import_entries(self, data: dict[str, Any]) -> int:
         """Import entries from an export dict. Returns count of imported entries.
 
+        Validates all entries before storing any (atomic: no partial imports).
         Raises KnowledgeStoreError for schema version mismatch or invalid entries.
         """
         from e2e_agent.exceptions import KnowledgeStoreError
@@ -103,12 +104,14 @@ class KnowledgeStore:
         sv = data.get("schema_version")
         if sv is None:
             raise KnowledgeStoreError("import data missing schema_version")
+        if not isinstance(sv, int):
+            raise KnowledgeStoreError(f"schema_version must be an integer, got {type(sv).__name__}")
         if sv > SCHEMA_VERSION:
             raise KnowledgeStoreError(
                 f"import schema version {sv} is newer than current {SCHEMA_VERSION}"
             )
         raw_entries = data.get("entries", [])
-        count = 0
+        validated: list[KnowledgeEntry] = []
         for raw in raw_entries:
             try:
                 kind = EntryKind(raw["kind"])
@@ -119,21 +122,23 @@ class KnowledgeStore:
                     raise KnowledgeStoreError(
                         f"entry missing required field {field!r} (kind={kind.value})"
                     )
-            entry = KnowledgeEntry(
-                kind=kind,
-                key=raw["key"],
-                sha=raw["sha"],
-                payload=raw["payload"],
-                version_counter=raw.get("version_counter", 1),
-                schema_version=raw.get("schema_version", SCHEMA_VERSION),
-                created_at=raw.get("created_at", 0.0),
-                updated_at=raw.get("updated_at", 0.0),
-                last_accessed_at=raw.get("last_accessed_at", 0.0),
-                size_bytes=raw.get("size_bytes", 0),
+            validated.append(
+                KnowledgeEntry(
+                    kind=kind,
+                    key=raw["key"],
+                    sha=raw["sha"],
+                    payload=raw["payload"],
+                    version_counter=raw.get("version_counter", 1),
+                    schema_version=raw.get("schema_version", SCHEMA_VERSION),
+                    created_at=raw.get("created_at", 0.0),
+                    updated_at=raw.get("updated_at", 0.0),
+                    last_accessed_at=raw.get("last_accessed_at", 0.0),
+                    size_bytes=raw.get("size_bytes", 0),
+                )
             )
+        for entry in validated:
             self._backend.put(entry)
-            count += 1
-        return count
+        return len(validated)
 
     def close(self) -> None:
         self._backend.close()

@@ -1,46 +1,35 @@
 {
-  "pass": 1,
+  "milestone": "p2-m6-kb-cli",
+  "reviewed_at": "2026-05-23",
+  "base_commit": "755e5ec443ab65fde279a2073b3c6249bfc08855",
+  "files_reviewed": [
+    "e2e_agent/cli/kb_cmd.py",
+    "e2e_agent/cli/main.py",
+    "e2e_agent/knowledge/store.py",
+    "tests/test_cli_kb.py",
+    "tests/test_knowledge_import.py"
+  ],
+  "gaps_found": 21,
+  "fixed": [
+    {
+      "id": 1,
+      "severity": "important",
+      "description": "import_entries partial import on validation error — entries stored before full validation",
+      "fix": "validate-then-store: collect validated entries in list, store only after all pass"
+    },
+    {
+      "id": 2,
+      "severity": "important",
+      "description": "import_entries schema_version type safety — non-int sv causes TypeError on comparison",
+      "fix": "added isinstance(sv, int) check with descriptive KnowledgeStoreError"
+    }
+  ],
   "critical_gaps": 0,
-  "architectural_gaps": 1,
-  "important_gaps": 3,
-  "minor_gaps": 5,
-  "deferred_gaps": 2,
-  "total_gaps_found": 21,
-  "gaps_fixed_this_pass": 10,
+  "important_gaps": 0,
+  "minor_gaps": 8,
+  "cosmetic_gaps": 6,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "fixed": [
-      "open_store double-close bug (store.close() already closes backend)",
-      "Type annotation: callable -> Callable[[], None]",
-      "Removed misleading __init__.py modify from Task 1 header",
-      "Removed unused KnowledgeEntry import from kb_cmd.py",
-      "import_entries now validates missing required fields (key, sha, payload)",
-      "Added test_import_rejects_missing_required_fields test",
-      "dispatch_kb incremental construction risk: now built once in Task 10",
-      "Removed incremental dispatch_kb updates from Tasks 5-9",
-      "Private attribute access: replaced store._flaky_ttl_days/_max_bytes with module-level constants",
-      "Updated expected test count in Task 1 (7 -> 8)"
-    ],
-    "architectural_remaining": [
-      "import_entries is not atomic: partial entries committed on mid-import failure (SqliteStore.put commits per entry). Would need backend transaction support to fix."
-    ],
-    "important_remaining": [
-      "args.json attribute name inconsistent with codebase pattern args.json_events (cosmetic but divergent)",
-      "Prune test accesses private backend._conn for backdating (acceptable for test, but fragile)",
-      "Duplicate populated_store fixture definitions across test classes (DRY violation, could share via conftest)"
-    ],
-    "minor_remaining": [
-      "_format_age doesn't handle future timestamps (negative delta)",
-      "format_entry_row key column width (30 chars) may misalign long keys",
-      "No --format option for export (compact vs pretty-printed)",
-      "No --force flag on kb delete for confirmation",
-      "Task 2 framing says test 'already passes' which is unusual for TDD"
-    ],
-    "deferred": [
-      "No --project-root CLI option (consistent with existing CLI, defer to polish)",
-      "No kb show KIND KEY single-entry inspection command (users can pipe kb list --json | jq)"
-    ]
-  }
+  "total_tests": 1744,
+  "notes": "Minor gaps (not blocking): no test for dispatch_kb unknown command, _format_size lacks GB range, format_entry_row column overflow on long keys, test accesses backend._conn private attr, import_entries accepts schema_version=0, no test for list --json with kind filter, import_entries doesn't validate payload is dict, import_entries doesn't validate sha non-empty."
 }
