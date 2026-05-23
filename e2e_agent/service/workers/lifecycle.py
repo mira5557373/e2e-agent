@@ -66,3 +66,12 @@ async def check_user_concurrency(session: AsyncSession, user_id: uuid.UUID, limi
     result = await session.execute(stmt)
     count = result.scalar_one()
     return count < limit
+
+
+async def mark_job_crashed(session: AsyncSession, job_id: str) -> bool:
+    job = await session.get(Job, uuid.UUID(job_id))
+    if job is not None and job.status in (JobStatus.QUEUED, JobStatus.RUNNING):
+        job.status = JobStatus.FAILED
+        job.completed_at = datetime.now(UTC)
+        return True
+    return False
