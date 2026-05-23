@@ -1,41 +1,39 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 0,
-  "important_gaps": 3,
+  "architectural_gaps": 1,
+  "important_gaps": 0,
   "minor_gaps": 0,
-  "deferred_gaps": 7,
+  "deferred_gaps": 10,
   "total_gaps_found": 20,
-  "gaps_fixed_this_pass": 10,
+  "gaps_fixed_this_pass": 9,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
-  "details": {
-    "fixed": [
-      "🔴 Remove unused `from sqlalchemy.dialects import postgresql` import from models.py",
-      "🔴 Remove unused `Boolean`, `Float`, `Integer` imports from models.py (inferred from Mapped annotations)",
-      "🔴 Remove unused `ASGIApp` import from middleware.py",
-      "🔴 Fix forward reference ordering — Project.jobs/knowledge_entries and Job.events/artifacts/cost_events deferred to tasks that define target models",
-      "🔴 Add CORS middleware to create_app() using config.cors_origins",
-      "🔵 Add `Index` import instruction in Task 8 for KnowledgeEntryRow",
-      "🔵 Change exports test from subset to equality check for precision",
-      "🔵 Add error handler registration order comment (Starlette matches in insertion order)",
-      "🔵 Remove ambiguous forward-reference note from Task 6, replace with concrete deferred-relationship instructions",
-      "🔵 Add explicit relationship-addition steps in Tasks 7 and 8 for cross-task relationships"
-    ],
-    "important_remaining": [
-      "🟡 /ready endpoint does not return 503 on DB connection failure (returns 500 via generic handler)",
-      "🟡 Duplicated test fixtures (model_engine/session) across test_service_models.py and test_service_health.py — consider shared conftest",
-      "🟡 e2e-agent-service entry point fails with raw ImportError when web extras not installed"
-    ],
+  "notes": {
+    "architectural_flagged": "workers/__init__.py cannot import actors.py without a Dramatiq broker configured. Mitigated by keeping actors out of __init__.py and documenting the import pattern. Splitting execute_job into a broker-free module would fully decouple but is over-engineering for v1.",
     "deferred": [
-      "🟢 Float type for cost_usd — acceptable for cost estimates, not billing (spec §9.7 cost_events)",
-      "🟢 No PostgreSQL integration tests — expected for scaffold, aiosqlite validates schema correctness",
-      "🟢 Redis dependency listed but unused in M1 — needed for Dramatiq workers in p3-m2",
-      "🟢 BaseHTTPMiddleware has known streaming response limitations — addressed when WebSocket endpoints added",
-      "🟢 No direct lifespan test — verified indirectly via health endpoint integration test",
-      "🟢 No direct deps.py unit test — get_db/get_config tested via health endpoint",
-      "🟢 No test for app.py run() entry point — trivial uvicorn wrapper"
+      "CostEvent recording — deferred to sandbox/coordinator integration",
+      "Relay N+1 per-event DB transactions — acceptable for v1 event volumes",
+      "Cancel watcher integration test during execute_job — tested independently",
+      "FK constraint enforcement in SQLite tests — known limitation",
+      "Race condition mark_running vs concurrent cancel — mitigated by QUEUED status guard",
+      "Reaper for crash detection — deferred to p3-m6-quotas-admin",
+      "dispatch_job asyncio.run() incompatible with running event loop — documented",
+      "DB failure cascading in execute_job — reaper handles stuck jobs",
+      "Production worker startup documentation — deployment docs concern",
+      "serialize_event public visibility — useful for future WebSocket handlers"
+    ],
+    "fixes_applied": [
+      "Task 10: replaced httpx lifespan test with direct _lifespan() context manager test",
+      "Added import-merging implementation note for append-style tasks",
+      "mark_running now guards against non-QUEUED status to prevent race condition",
+      "EventRelay.run() now has try/except around _publish/_persist with logging",
+      "Added 2 relay error handling tests (publish failure, persist failure)",
+      "workers/__init__.py no longer imports actors.py to avoid broker dependency",
+      "service/__init__.py not modified (no workers re-export)",
+      "Heartbeat interval type simplified to float",
+      "execute_job finally block suppresses relay_task exceptions"
     ]
   }
 }
