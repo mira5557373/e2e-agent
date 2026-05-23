@@ -14,6 +14,11 @@ from e2e_agent.debugger.types import (
     IterationRecord,
     RunResult,
 )
+from e2e_agent.debugger.vision import (
+    StubVisionClassifier,
+    VisionClassifier,
+    should_escalate_to_vision,
+)
 
 __all__ = [
     "DebuggerConfig",
@@ -23,6 +28,8 @@ __all__ = [
     "FlakeResult",
     "IterationRecord",
     "RunResult",
+    "StubVisionClassifier",
+    "VisionClassifier",
     "classify",
     "extract_signals",
     "has_progressed",
@@ -30,4 +37,5 @@ __all__ = [
     "observe_fix",
     "propose_fix",
     "run_flake_check",
+    "should_escalate_to_vision",
 ]
