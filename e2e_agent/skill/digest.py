@@ -11,6 +11,7 @@ from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING
 
 from e2e_agent.events import (
+    A11yReport,
     BudgetWarning,
     ConfirmationRequired,
     Event,
@@ -20,6 +21,7 @@ from e2e_agent.events import (
     FlowDiscovered,
     JobCompleted,
     TestRunCompleted,
+    VisualRegression,
 )
 
 if TYPE_CHECKING:
@@ -34,6 +36,8 @@ CHAT_VISIBLE_TYPES: tuple[type[Event], ...] = (
     BudgetWarning,
     ConfirmationRequired,
     JobCompleted,
+    A11yReport,
+    VisualRegression,
 )
 
 
@@ -62,6 +66,10 @@ def format_for_chat(event: Event) -> str | None:
             return f"Confirmation needed: {prompt}"
         case JobCompleted(status=st, result_count=n, total_usd=usd):
             return f"Job {st}: {n} results (${usd:.2f})"
+        case A11yReport(violations=v, critical=c):
+            return f"A11y: {v} violations ({c} critical)"
+        case VisualRegression(new=n, changed=ch):
+            return f"Visual: {n} new baselines, {ch} changed"
         case _:
             return None
 

@@ -1,6 +1,12 @@
 """e2e_agent — end-to-end test authoring agent."""
 
-from e2e_agent.config import ProjectConfig, default_config_dict, load_config
+from e2e_agent.audit.types import AuditSummary
+from e2e_agent.config import (
+    ProjectConfig,
+    all_dims_budget_defaults,
+    default_config_dict,
+    load_config,
+)
 from e2e_agent.enums import (
     EntryKind,
     ErrorKind,
@@ -43,6 +49,7 @@ __version__ = "0.1.0.dev0"
 
 __all__ = [
     "__version__",
+    "AuditSummary",
     "AuthRole",
     "BudgetConfig",
     "BudgetUsage",
@@ -79,6 +86,7 @@ __all__ = [
     "ToolGroup",
     "ToolResult",
     "Viewport",
+    "all_dims_budget_defaults",
     "default_config_dict",
     "load_config",
 ]

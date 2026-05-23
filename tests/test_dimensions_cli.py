@@ -256,3 +256,73 @@ def test_format_lighthouse_report():
     text = format_event_human(e)
     assert "Lighthouse" in text
     assert "perf=95" in text
+
+
+# --- Root package exports ---
+
+
+def test_root_exports_audit_types():
+    from e2e_agent import AuditSummary
+
+    assert AuditSummary is not None
+
+
+def test_root_exports_audit_events():
+    from e2e_agent.events import A11yReport, LighthouseReport, VisualRegression
+
+    assert A11yReport is not None
+    assert VisualRegression is not None
+    assert LighthouseReport is not None
+
+
+def test_root_exports_all_dims_budget():
+    from e2e_agent import all_dims_budget_defaults
+
+    assert callable(all_dims_budget_defaults)
+
+
+# --- Skill digest handles audit events ---
+
+
+def test_skill_digest_handles_a11y_report():
+    from e2e_agent.events import A11yReport
+    from e2e_agent.skill.digest import format_for_chat, is_chat_visible
+
+    e = A11yReport(
+        event_id="ev1",
+        seq=1,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=0.0,
+        level="info",
+        violations=3,
+        critical=1,
+    )
+    assert is_chat_visible(e) is True
+    text = format_for_chat(e)
+    assert text is not None
+    assert "3" in text
+
+
+def test_skill_digest_handles_visual_regression():
+    from e2e_agent.events import VisualRegression
+    from e2e_agent.skill.digest import format_for_chat, is_chat_visible
+
+    e = VisualRegression(
+        event_id="ev2",
+        seq=2,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=0.0,
+        level="warn",
+        new=1,
+        changed=2,
+    )
+    assert is_chat_visible(e) is True
+    text = format_for_chat(e)
+    assert text is not None
+    assert "2" in text

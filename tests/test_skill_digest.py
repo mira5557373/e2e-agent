@@ -4,6 +4,7 @@ import pytest
 
 from e2e_agent.coordinator.types import JobResult
 from e2e_agent.events import (
+    A11yReport,
     BudgetExhausted,
     BudgetWarning,
     ConfirmationRequired,
@@ -29,6 +30,7 @@ from e2e_agent.events import (
     KnowledgeUpdated,
     TestRunCompleted,
     TestRunStarted,
+    VisualRegression,
 )
 from e2e_agent.skill.digest import (
     CHAT_VISIBLE_TYPES,
@@ -54,6 +56,8 @@ class TestChatVisibility:
             BudgetWarning,
             ConfirmationRequired,
             JobCompleted,
+            A11yReport,
+            VisualRegression,
         }
         assert set(CHAT_VISIBLE_TYPES) == expected
 
