@@ -102,3 +102,16 @@ def register_p1_tools(
         if skip_groups and stub.group in skip_groups:
             continue
         registry.register(stub)
+
+
+AUDIT_TOOL_STUBS: list[ToolDef] = [
+    _stub("a11y_axe", ToolGroup.AUDIT, read_only=True),
+    _stub("visual_baseline", ToolGroup.AUDIT, read_only=True),
+    _stub("lighthouse", ToolGroup.AUDIT, read_only=True),
+]
+
+
+def register_audit_tools(registry: ToolRegistry) -> None:
+    """Register P2 audit tool stubs into a ToolRegistry."""
+    for stub in AUDIT_TOOL_STUBS:
+        registry.register(stub)

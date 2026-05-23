@@ -50,6 +50,8 @@ P1_ACTIVE_GROUPS: frozenset[ToolGroup] = frozenset(
     }
 )
 
+P2_ACTIVE_GROUPS: frozenset[ToolGroup] = P1_ACTIVE_GROUPS | frozenset({ToolGroup.AUDIT})
+
 DEFAULT_TIMEOUTS: dict[ToolGroup, float] = {
     ToolGroup.BROWSER: 30.0,
     ToolGroup.CDP: 30.0,
