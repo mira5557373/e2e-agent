@@ -160,6 +160,19 @@ e2e_agent/
 - Skill adapter: digest_events and format_skill_report over P2 pipeline events
 - Error propagation: repair with bad targets, all-red parallel repair
 
+### P3.M9 — P3 Integration Test Suite
+105 tests. Cross-component integration tests for P3 readiness.
+- Full pipeline: register → login → create project → submit job → events → complete
+- Auth flow: registration, login, token access, admin controls, single-tenant mode
+- Worker lifecycle: state transitions, EventRelay to Redis + DB, cancel propagation
+- Sandbox lifecycle: allocate → clone → run → push → teardown with StubSandboxBackend
+- BYO runner: dispatch → workflow → HMAC feedback → timeout expiry
+- Quota enforcement: concurrent/monthly/walltime/storage limits with DB seeding
+- WebSocket streaming: auth, event relay→Redis→WS, event persistence, ordering
+- PAT security: no-leak in responses/events, audit logging, vault roundtrip
+- Error propagation: worker failures → API, sandbox errors → cleanup, validation → 422/404
+- Package exports: all 6 P3 packages verified for __all__ completeness
+
 ## What's next
 
 P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
