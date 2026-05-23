@@ -86,3 +86,92 @@ class TestCreateProject:
             pat_row = result.scalar_one()
             assert pat_row.ciphertext != "ghp_secret_pat"
             assert pat_row.key_id == "v1"
+
+
+class TestCreateJob:
+    async def test_creates_job(self, api_client, api_user, api_app):
+        _, token = api_user
+        proj_resp = await api_client.post(
+            "/projects",
+            json={
+                "git_url": "https://github.com/u/r",
+                "pat": "ghp_123",
+                "base_url": "https://a.test",
+            },
+            headers=auth_headers(token),
+        )
+        project_id = proj_resp.json()["id"]
+        resp = await api_client.post(
+            f"/projects/{project_id}/jobs",
+            json={"mode": "run", "prompt": "test login"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 201
+        data = resp.json()
+        assert data["mode"] == "run"
+        assert data["status"] == "queued"
+        assert data["prompt"] == "test login"
+
+    async def test_rejects_nonexistent_project(self, api_client, api_user):
+        import uuid
+
+        _, token = api_user
+        fake_id = str(uuid.uuid4())
+        resp = await api_client.post(
+            f"/projects/{fake_id}/jobs",
+            json={"mode": "run"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 404
+
+    async def test_rejects_concurrent_limit(self, api_app, api_client, api_user):
+        _, token = api_user
+        proj_resp = await api_client.post(
+            "/projects",
+            json={
+                "git_url": "https://github.com/u/quota",
+                "pat": "ghp_q",
+                "base_url": "https://q.test",
+            },
+            headers=auth_headers(token),
+        )
+        project_id = proj_resp.json()["id"]
+        import uuid
+
+        from e2e_agent.service.models import Job
+
+        async with api_app.state.session_factory() as session:
+            for _ in range(2):
+                session.add(
+                    Job(
+                        project_id=uuid.UUID(project_id),
+                        mode="run",
+                        status="running",
+                    )
+                )
+            await session.commit()
+        resp = await api_client.post(
+            f"/projects/{project_id}/jobs",
+            json={"mode": "run"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 429
+
+    async def test_rejects_invalid_mode(self, api_client, api_user):
+        _, token = api_user
+        proj_resp = await api_client.post(
+            "/projects",
+            json={
+                "git_url": "https://github.com/u/mode",
+                "pat": "ghp_m",
+                "base_url": "https://m.test",
+            },
+            headers=auth_headers(token),
+        )
+        project_id = proj_resp.json()["id"]
+        resp = await api_client.post(
+            f"/projects/{project_id}/jobs",
+            json={"mode": "invalid"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 422
