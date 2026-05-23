@@ -191,3 +191,116 @@ class TestRunOneFlowDebuggerOutcomes:
         assert outcome == "completed"
         assert report is not None
         assert report.status in ("red", "abandoned")
+
+
+class TestCompileErrorBounceBack:
+    @pytest.mark.asyncio
+    async def test_retry_succeeds_on_second_attempt(self, dispatch_bus, ledger):
+        """Author fails with compile_error first, succeeds on retry."""
+        flow = _make_flow()
+        call_count = 0
+
+        async def validator() -> ValidationResult:
+            return ValidationResult(typecheck_ok=True, lint_ok=True)
+
+        author = AuthorSession(
+            config=AuthorConfig(test_dir="tests", base_url="http://localhost:3000"),
+            bus=EventBus(job_id="test"),
+            validator=validator,
+            path_exists=lambda p: False,
+        )
+        original = author.author_flow
+
+        async def flaky_author(flow_arg, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                return AuthorResult(
+                    ok=False,
+                    error="compile_error",
+                    error_kind=ErrorKind.UNKNOWN,
+                    validation_attempts=3,
+                )
+            return await original(flow_arg, **kwargs)
+
+        author.author_flow = flaky_author  # type: ignore[assignment]
+
+        report, outcome = await run_one_flow(
+            flow,
+            author=author,
+            debugger=_make_debugger(),
+            bus=dispatch_bus,
+            budgets=ledger,
+            mode="run",
+        )
+        assert call_count == 2
+        assert outcome == "completed"
+        assert report is not None
+
+    @pytest.mark.asyncio
+    async def test_retry_fails_both_times(self, dispatch_bus, ledger):
+        """Author fails compile_error on both attempts -> abandoned."""
+        flow = _make_flow()
+        author = _make_author(ok=False, error="compile_error")
+
+        report, outcome = await run_one_flow(
+            flow,
+            author=author,
+            debugger=_make_debugger(),
+            bus=dispatch_bus,
+            budgets=ledger,
+            mode="run",
+        )
+        assert outcome == "abandoned"
+        assert report is None
+
+    @pytest.mark.asyncio
+    async def test_no_retry_for_file_conflict(self, dispatch_bus, ledger):
+        """file_conflict is not retried."""
+        flow = _make_flow()
+        call_count = 0
+
+        async def counting_author(flow_arg, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            return AuthorResult(ok=False, error="file_conflict", error_kind=ErrorKind.FORBIDDEN)
+
+        author = _make_author()
+        author.author_flow = counting_author  # type: ignore[assignment]
+
+        report, outcome = await run_one_flow(
+            flow,
+            author=author,
+            debugger=_make_debugger(),
+            bus=dispatch_bus,
+            budgets=ledger,
+            mode="run",
+        )
+        assert call_count == 1
+        assert outcome == "abandoned"
+
+    @pytest.mark.asyncio
+    async def test_no_retry_when_max_retries_zero(self, dispatch_bus, ledger):
+        """max_compile_retries=0 disables bounce-back."""
+        flow = _make_flow()
+        call_count = 0
+
+        async def counting_author(flow_arg, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            return AuthorResult(ok=False, error="compile_error", error_kind=ErrorKind.UNKNOWN)
+
+        author = _make_author()
+        author.author_flow = counting_author  # type: ignore[assignment]
+
+        report, outcome = await run_one_flow(
+            flow,
+            author=author,
+            debugger=_make_debugger(),
+            bus=dispatch_bus,
+            budgets=ledger,
+            mode="run",
+            max_compile_retries=0,
+        )
+        assert call_count == 1
+        assert outcome == "abandoned"
