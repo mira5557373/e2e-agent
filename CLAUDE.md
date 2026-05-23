@@ -143,6 +143,23 @@ e2e_agent/
 - RepairStarted event with CLI surface formatting
 - End-to-end integration tests: green-on-first, fix-then-green, multi-target, cancellation
 
+### P2.M8 — P2 Integration Test Suite
+96 tests. Cross-component integration tests for P2 readiness.
+- Full pipeline: dimensions (a11y + visual) flow through CoordinatorSession to audit events
+- Repair + parallel: concurrent repair dispatch with concurrency > 1, event ordering
+- Repair + dimensions: audit events emitted during repair mode green path
+- P2 event timeline: monotonic seq, unique IDs, job_id stamps for all P2 events
+- P2 event type completeness: A11yReport, VisualRegression in dimensions run; RepairStarted in repair
+- KB persistence: coverage map with dimensions, recipe store entries, indexer cache
+- KB hit rate >= 50%: second run skips covered flows, force_rerun bypass verified
+- Budget + choice_manager: headless default, auto-respond continue/stop, budget exhaustion
+- Tool registry: P2_ACTIVE_GROUPS, audit stubs, debugger role matrix, P1 coexistence
+- Package exports: all 5 P2 packages verified for __all__ completeness
+- P2 event exports: all 7 P2 event types importable from e2e_agent.events
+- CLI output: all 6 P2 surface events format human + JSON correctly
+- Skill adapter: digest_events and format_skill_report over P2 pipeline events
+- Error propagation: repair with bad targets, all-red parallel repair
+
 ## What's next
 
 P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
