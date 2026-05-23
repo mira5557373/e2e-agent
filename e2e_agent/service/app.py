@@ -54,6 +54,10 @@ def create_app(config: ServiceConfig) -> FastAPI:
     from e2e_agent.service.routers.projects import project_router
 
     app.include_router(project_router)
+
+    from e2e_agent.service.routers.jobs import jobs_router
+
+    app.include_router(jobs_router)
     return app
 
 
