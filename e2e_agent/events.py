@@ -253,6 +253,32 @@ class ConfirmationRequired(Event):
     timeout_ms: int = 30_000
 
 
+@dataclass
+class A11yReport(Event):
+    """Emitted after a11y audit with axe-core results (spec section 7.2)."""
+
+    violations: int = 0
+    critical: int = 0
+    link: str = ""
+
+
+@dataclass
+class VisualRegression(Event):
+    """Emitted after visual baseline comparison (spec section 7.2)."""
+
+    new: int = 0
+    changed: int = 0
+    link: str = ""
+
+
+@dataclass
+class LighthouseReport(Event):
+    """Emitted after Lighthouse audit (spec section 7.2, off by default)."""
+
+    summary: str = ""
+    link: str = ""
+
+
 logger = logging.getLogger(__name__)
 
 
