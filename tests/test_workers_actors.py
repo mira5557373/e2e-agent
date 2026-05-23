@@ -12,7 +12,7 @@ from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.database import Base, create_session_factory
 from e2e_agent.service.enums import JobStatus
 from e2e_agent.service.models import Job, Project, User
-from e2e_agent.service.workers.actors import execute_job
+from e2e_agent.service.workers.actors import _load_config, dispatch_job, execute_job
 
 TEST_CONFIG = ServiceConfig(
     database_url="sqlite+aiosqlite:///:memory:",
@@ -210,3 +210,31 @@ class TestExecuteJobConcurrency:
         async with actor_sf() as session:
             job = await session.get(Job, JOB_ID)
             assert job.status == JobStatus.FAILED
+
+
+class TestDispatchJobActor:
+    def test_is_dramatiq_actor(self):
+        assert hasattr(dispatch_job, "send")
+        assert hasattr(dispatch_job, "queue_name")
+
+    def test_queue_name(self):
+        from e2e_agent.service.workers.broker import JOB_QUEUE
+
+        assert dispatch_job.queue_name == JOB_QUEUE
+
+    def test_max_retries_zero(self):
+        assert dispatch_job.options.get("max_retries", None) == 0
+
+
+class TestLoadConfig:
+    def test_loads_from_env(self, monkeypatch):
+        monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+        monkeypatch.setenv("SECRET_KEY", "a" * 32)
+        config = _load_config()
+        assert config.database_url == "sqlite+aiosqlite:///:memory:"
+
+    def test_raises_without_env(self, monkeypatch):
+        monkeypatch.delenv("DATABASE_URL", raising=False)
+        monkeypatch.delenv("SECRET_KEY", raising=False)
+        with pytest.raises(KeyError):
+            _load_config()
