@@ -156,3 +156,117 @@ class TestResponseModels:
         resp = PRResponse(status="pending")
         assert resp.url is None
         assert resp.number is None
+
+
+class TestQuotaUsageResponse:
+    def test_all_fields(self):
+        from e2e_agent.service.routers.schemas import QuotaUsageResponse
+
+        resp = QuotaUsageResponse(
+            concurrent_jobs=1,
+            concurrent_limit=2,
+            monthly_jobs=10,
+            monthly_limit=50,
+            daily_walltime_s=3600.0,
+            daily_walltime_limit_s=14400,
+            artifact_storage_bytes=1000,
+            artifact_storage_limit_bytes=21_474_836_480,
+        )
+        assert resp.concurrent_jobs == 1
+        assert resp.concurrent_limit == 2
+        assert resp.artifact_storage_limit_bytes == 21_474_836_480
+
+
+class TestAuditLogEntryResponse:
+    def test_with_actor(self):
+        from e2e_agent.service.routers.schemas import AuditLogEntryResponse
+
+        resp = AuditLogEntryResponse(
+            id="abc",
+            actor_id="user-1",
+            action="admin_kill_job",
+            target_id="job-1",
+            payload={"reason": "test"},
+            created_at="2026-01-01T00:00:00",
+        )
+        assert resp.action == "admin_kill_job"
+
+    def test_with_null_actor(self):
+        from e2e_agent.service.routers.schemas import AuditLogEntryResponse
+
+        resp = AuditLogEntryResponse(
+            id="abc",
+            actor_id=None,
+            action="sandbox_crashed",
+            target_id="job-1",
+            payload=None,
+            created_at="2026-01-01T00:00:00",
+        )
+        assert resp.actor_id is None
+
+
+class TestAuditLogListResponse:
+    def test_structure(self):
+        from e2e_agent.service.routers.schemas import (
+            AuditLogEntryResponse,
+            AuditLogListResponse,
+        )
+
+        resp = AuditLogListResponse(
+            entries=[
+                AuditLogEntryResponse(
+                    id="a",
+                    actor_id=None,
+                    action="x",
+                    target_id="t",
+                    payload=None,
+                    created_at="2026-01-01T00:00:00",
+                )
+            ],
+            total=1,
+        )
+        assert resp.total == 1
+        assert len(resp.entries) == 1
+
+
+class TestAdminJobListResponse:
+    def test_structure(self):
+        from e2e_agent.service.routers.schemas import (
+            AdminJobListResponse,
+            JobResponse,
+        )
+
+        resp = AdminJobListResponse(
+            jobs=[
+                JobResponse(
+                    id="j1",
+                    project_id="p1",
+                    mode="run",
+                    status="queued",
+                    prompt=None,
+                    scope=None,
+                    force_rerun=False,
+                    sandbox_id=None,
+                    created_at="2026-01-01T00:00:00",
+                    completed_at=None,
+                )
+            ],
+            total=1,
+        )
+        assert resp.total == 1
+
+
+class TestCostSummaryResponse:
+    def test_all_fields(self):
+        from e2e_agent.service.routers.schemas import CostSummaryResponse
+
+        resp = CostSummaryResponse(
+            job_id="j1",
+            total_tokens=1000,
+            total_usd=0.50,
+            total_sandbox_cpu_seconds=120.5,
+            total_storage_bytes=5000,
+            event_count=3,
+        )
+        assert resp.total_usd == 0.50
+        assert resp.event_count == 3

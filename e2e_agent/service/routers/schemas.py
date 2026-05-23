@@ -111,6 +111,45 @@ class ResumeResponse(BaseModel):
     status: str
 
 
+class QuotaUsageResponse(BaseModel):
+    concurrent_jobs: int
+    concurrent_limit: int
+    monthly_jobs: int
+    monthly_limit: int
+    daily_walltime_s: float
+    daily_walltime_limit_s: int
+    artifact_storage_bytes: int
+    artifact_storage_limit_bytes: int
+
+
+class AuditLogEntryResponse(BaseModel):
+    id: str
+    actor_id: str | None
+    action: str
+    target_id: str
+    payload: dict | None
+    created_at: str
+
+
+class AuditLogListResponse(BaseModel):
+    entries: list[AuditLogEntryResponse]
+    total: int
+
+
+class AdminJobListResponse(BaseModel):
+    jobs: list[JobResponse]
+    total: int
+
+
+class CostSummaryResponse(BaseModel):
+    job_id: str
+    total_tokens: int
+    total_usd: float
+    total_sandbox_cpu_seconds: float
+    total_storage_bytes: int
+    event_count: int
+
+
 def project_response_from_model(project: Project) -> ProjectResponse:
     """Convert a SQLAlchemy Project model to a ProjectResponse schema."""
     return ProjectResponse(
