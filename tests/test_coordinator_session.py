@@ -334,9 +334,7 @@ class TestRunJobConcurrency:
         assert max_concurrent == 2, f"Expected concurrency 2, saw {max_concurrent}"
 
     @pytest.mark.asyncio
-    async def test_repair_mode_with_concurrency(
-        self, session_bus, knowledge_store, tmp_project
-    ):
+    async def test_repair_mode_with_concurrency(self, session_bus, knowledge_store, tmp_project):
         """Repair mode should also use parallel dispatch."""
         spec1 = tmp_project / "tests" / "login.spec.ts"
         spec2 = tmp_project / "tests" / "signup.spec.ts"

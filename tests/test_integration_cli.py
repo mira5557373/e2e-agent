@@ -80,11 +80,11 @@ class TestBuildCoordinatorConfig:
         coord = build_coordinator_config(cfg, integration_project)
         assert coord.test_dir == cfg.test_dir
 
-    def test_concurrency_forced_to_1(self, integration_project):
+    def test_concurrency_maps_from_budgets(self, integration_project):
         _write_config(integration_project)
         cfg = load_project_config(integration_project)
         coord = build_coordinator_config(cfg, integration_project)
-        assert coord.concurrency == 1
+        assert coord.concurrency == cfg.budgets.concurrency
 
     def test_viewports_transferred(self, integration_project):
         _write_config(integration_project)
