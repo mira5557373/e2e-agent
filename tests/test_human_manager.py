@@ -212,6 +212,23 @@ class TestEdgeCases:
         assert response.selected == "a"
         assert response.resolved_by == "default"
 
+    async def test_cancel_all_emits_choice_resolved(self, manager, plain_bus):
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        async def do_cancel():
+            await asyncio.sleep(0.01)
+            manager.cancel_all()
+
+        task = asyncio.create_task(do_cancel())
+        await manager.request_choice(prompt="Pick", options=["a", "b"], default="a", timeout_s=5.0)
+        await task
+
+        resolved = [e for e in events if isinstance(e, ChoiceResolved)]
+        assert len(resolved) >= 1
+        assert resolved[0].resolved_by == "default"
+        assert resolved[0].selected == "a"
+
     async def test_cancel_all_returns_zero_when_empty(self, manager):
         assert manager.cancel_all() == 0
 

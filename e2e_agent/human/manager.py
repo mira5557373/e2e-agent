@@ -110,7 +110,11 @@ class ChoiceManager:
                     selected=request.default,
                     resolved_by="default",
                 )
-                future.set_result(response)
+                if self._loop is not None and self._loop.is_running():
+                    self._loop.call_soon_threadsafe(future.set_result, response)
+                else:
+                    future.set_result(response)
+                self._emit_choice_resolved(response)
                 count += 1
         self._pending.clear()
         return count
