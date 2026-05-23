@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import Literal
 
 from e2e_agent.author.session import AuthorSession
+from e2e_agent.author.types import RepairContext
 from e2e_agent.coordinator.budgets import BudgetLedger
 from e2e_agent.coordinator.results import build_run_report
 from e2e_agent.debugger.session import DebuggerSession
+from e2e_agent.enums import FailureKind
 from e2e_agent.events import EventBus, FlowAbandoned, FlowCompleted, FlowStarted
-from e2e_agent.types import FlowSpec, RunReport
+from e2e_agent.types import ClassifiedFailure, FlowSpec, RunReport
 
 
 async def run_one_flow(
@@ -22,6 +24,7 @@ async def run_one_flow(
     mode: Literal["run", "repair", "explore"] = "run",
     force_overwrite: bool = False,
     max_compile_retries: int = 1,
+    existing_content: str | None = None,
 ) -> tuple[RunReport | None, Literal["completed", "abandoned"]]:
     """Run a single flow through the Author -> Debugger pipeline.
 
@@ -30,10 +33,15 @@ async def run_one_flow(
     """
     _emit_flow_started(bus, flow, mode)
 
+    repair_ctx: RepairContext | None = None
+    if mode == "repair" and existing_content is not None:
+        repair_ctx = _build_repair_context(existing_content)
+
     author_mode: Literal["new", "repair"] = "repair" if mode == "repair" else "new"
     author_result = await author.author_flow(
         flow,
         mode=author_mode,
+        repair_ctx=repair_ctx,
         force_overwrite=force_overwrite,
     )
 
@@ -47,6 +55,7 @@ async def run_one_flow(
         author_result = await author.author_flow(
             flow,
             mode=author_mode,
+            repair_ctx=repair_ctx,
             force_overwrite=force_overwrite,
         )
 
@@ -71,6 +80,19 @@ async def run_one_flow(
     report = build_run_report(flow, debugger_result, budgets.summary())
     _emit_flow_completed(bus, flow, report)
     return report, "completed"
+
+
+def _build_repair_context(existing_content: str) -> RepairContext:
+    """Build a RepairContext with a placeholder classification for initial repair."""
+    return RepairContext(
+        existing_content=existing_content,
+        failure=ClassifiedFailure(
+            kind=FailureKind.UNKNOWN,
+            confidence=0.0,
+            rationale="initial repair: classification pending from debugger run",
+            suggested_fix="none",
+        ),
+    )
 
 
 def _emit_flow_started(bus: EventBus, flow: FlowSpec, mode: str) -> None:
