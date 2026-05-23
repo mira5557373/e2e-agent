@@ -177,3 +177,111 @@ class TestScreencastSessionFrameHandling:
         assert len(frames) == 5
         assert session.frames_captured == 5
         assert session.frames_dropped == 0
+
+
+class TestScreencastSessionStop:
+    @pytest.mark.asyncio
+    async def test_stop_sends_cdp_command(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=0.0),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        mock_cdp.simulate_frame(session_id=1)
+        mock_cdp.simulate_frame(session_id=2)
+
+        result = await session.stop()
+
+        assert result.ok is True
+        assert result.value.page_id == "page-1"
+        assert result.value.frames_captured == 2
+        assert result.value.frames_dropped == 0
+        stop_calls = [c for c in mock_cdp.calls if c[0] == "Page.stopScreencast"]
+        assert len(stop_calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_stop_flushes_pending_acks(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=0.0),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        mock_cdp.simulate_frame(session_id=10)
+        mock_cdp.simulate_frame(session_id=20)
+
+        await session.stop()
+
+        ack_calls = [
+            c for c in mock_cdp.calls if c[0] == "Page.screencastFrameAck"
+        ]
+        assert len(ack_calls) == 2
+        assert ack_calls[0][1] == {"sessionId": 10}
+        assert ack_calls[1][1] == {"sessionId": 20}
+
+    @pytest.mark.asyncio
+    async def test_stop_unregisters_frame_handler(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        await session.stop()
+
+        handlers = mock_cdp._handlers.get("Page.screencastFrame", [])
+        assert len(handlers) == 0
+
+    @pytest.mark.asyncio
+    async def test_stop_sets_inactive(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        assert session.active is True
+        await session.stop()
+        assert session.active is False
+
+
+class TestScreencastSessionFlushAcks:
+    @pytest.mark.asyncio
+    async def test_flush_sends_all_pending(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=0.0),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        mock_cdp.simulate_frame(session_id=1)
+        mock_cdp.simulate_frame(session_id=2)
+        mock_cdp.simulate_frame(session_id=3)
+
+        count = await session.flush_acks()
+
+        assert count == 3
+        assert len(session._pending_acks) == 0
+
+    @pytest.mark.asyncio
+    async def test_flush_empty_returns_zero(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(),
+            bus=bus,
+            page_id="page-1",
+        )
+        count = await session.flush_acks()
+        assert count == 0
