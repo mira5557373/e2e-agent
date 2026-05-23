@@ -2,6 +2,7 @@
 
 import pytest
 
+from e2e_agent.coordinator.types import JobResult
 from e2e_agent.events import (
     BudgetExhausted,
     BudgetWarning,
@@ -33,8 +34,10 @@ from e2e_agent.skill.digest import (
     CHAT_VISIBLE_TYPES,
     format_confirmation_prompt,
     format_for_chat,
+    format_skill_report,
     is_chat_visible,
 )
+from e2e_agent.types import BudgetUsage, RunArtifacts, RunReport
 
 
 class TestChatVisibility:
@@ -203,3 +206,163 @@ class TestFormatConfirmationPrompt:
         e = make_event(ConfirmationRequired, prompt="Proceed?", options=["ok"], default="ok")
         result = format_confirmation_prompt(e)
         assert "1. ok (default)" in result
+
+
+class TestFormatSkillReport:
+    """format_skill_report renders a markdown summary of a JobResult."""
+
+    def _artifacts(self):
+        return RunArtifacts(
+            trace_zip_url=None,
+            video_url=None,
+            html_report_url=None,
+            screenshots=[],
+            har_url=None,
+            raw_logs_url=None,
+        )
+
+    def _budget(self, **overrides):
+        defaults = {"tokens": {}, "usd": {}, "wall_seconds": 0.0, "iterations": 0}
+        defaults.update(overrides)
+        return BudgetUsage(**defaults)
+
+    def _report(self, **overrides):
+        defaults = {
+            "flow_id": "test-flow",
+            "test_id": "t-001",
+            "status": "green",
+            "iterations": 1,
+            "flake_runs_passed": 3,
+            "duration_ms": 5000,
+            "playwright_version": "1.40.0",
+            "final_path": "tests/test.spec.ts",
+            "failure": None,
+            "artifacts": self._artifacts(),
+            "cost": self._budget(),
+            "diff_vs_prior_green": None,
+        }
+        defaults.update(overrides)
+        return RunReport(**defaults)
+
+    def test_success_report(self):
+        result = JobResult(
+            job_id="j1",
+            status="success",
+            results=[self._report(flow_id="login", final_path="tests/login.spec.ts")],
+            budget=self._budget(usd={"author": 0.25}, wall_seconds=120.0),
+            flows_discovered=3,
+            flows_completed=1,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=120_000,
+        )
+        report = format_skill_report(result)
+        assert "## E2E Agent Report" in report
+        assert "**Status:** success" in report
+        assert "3 discovered" in report
+        assert "1 completed" in report
+        assert "[PASS] login" in report
+        assert "`tests/login.spec.ts`" in report
+        assert "$0.25" in report
+        assert "2m 0s" in report
+
+    def test_partial_with_abandoned(self):
+        result = JobResult(
+            job_id="j2",
+            status="partial",
+            results=[self._report(flow_id="checkout", status="abandoned", final_path=None)],
+            budget=self._budget(),
+            flows_discovered=1,
+            flows_completed=0,
+            flows_abandoned=1,
+            flows_cancelled=0,
+            duration_ms=30_000,
+        )
+        report = format_skill_report(result)
+        assert "partial" in report
+        assert "1 abandoned" in report
+        assert "[SKIP] checkout" in report
+        assert "`" not in report.split("[SKIP] checkout")[1].split("\n")[0]
+
+    def test_empty_results(self):
+        result = JobResult(
+            job_id="j3",
+            status="failed",
+            results=[],
+            budget=self._budget(),
+            flows_discovered=0,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=5000,
+        )
+        report = format_skill_report(result)
+        assert "failed" in report
+        assert "0 discovered" in report
+        assert "5s" in report
+
+    def test_short_duration_seconds(self):
+        result = JobResult(
+            job_id="j4",
+            status="success",
+            results=[],
+            budget=self._budget(),
+            flows_discovered=0,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=45_000,
+        )
+        report = format_skill_report(result)
+        assert "45s" in report
+
+    def test_no_cost_shown_when_zero(self):
+        result = JobResult(
+            job_id="j5",
+            status="success",
+            results=[],
+            budget=self._budget(),
+            flows_discovered=0,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=1000,
+        )
+        report = format_skill_report(result)
+        assert "Cost" not in report
+
+    def test_report_shows_failure_kind(self):
+        from e2e_agent.enums import FailureKind
+        from e2e_agent.types import ClassifiedFailure, FailureSummary
+
+        failure = FailureSummary(
+            classes=[
+                ClassifiedFailure(
+                    kind=FailureKind.SELECTOR_NOT_FOUND,
+                    confidence=0.95,
+                    rationale="element missing",
+                    suggested_fix="selector_swap",
+                )
+            ],
+            excerpt="button not found",
+            suggested_owner="test",
+            screenshot_url=None,
+            trace_url=None,
+            console_log_url=None,
+            network_log_url=None,
+            raw_report_url="http://example.com/report",
+        )
+        result = JobResult(
+            job_id="j6",
+            status="partial",
+            results=[self._report(flow_id="checkout", status="red", failure=failure)],
+            budget=self._budget(),
+            flows_discovered=1,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=10_000,
+        )
+        report = format_skill_report(result)
+        assert "[FAIL] checkout" in report
+        assert "selector_not_found" in report

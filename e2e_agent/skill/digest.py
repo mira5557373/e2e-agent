@@ -7,6 +7,8 @@ filter and chat-optimized formatting.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from e2e_agent.events import (
     BudgetWarning,
     ConfirmationRequired,
@@ -18,6 +20,9 @@ from e2e_agent.events import (
     JobCompleted,
     TestRunCompleted,
 )
+
+if TYPE_CHECKING:
+    from e2e_agent.coordinator.types import JobResult
 
 CHAT_VISIBLE_TYPES: tuple[type[Event], ...] = (
     FlowDiscovered,
@@ -66,4 +71,51 @@ def format_confirmation_prompt(event: ConfirmationRequired) -> str:
     for i, opt in enumerate(event.options, 1):
         marker = " (default)" if opt == event.default else ""
         lines.append(f"  {i}. {opt}{marker}")
+    return "\n".join(lines)
+
+
+_STATUS_LABELS: dict[str, str] = {
+    "green": "PASS",
+    "flaky": "FLAKY",
+    "red": "FAIL",
+    "abandoned": "SKIP",
+}
+
+
+def _format_duration(ms: int) -> str:
+    s = ms // 1000
+    if s < 60:
+        return f"{s}s"
+    m, s = divmod(s, 60)
+    return f"{m}m {s}s"
+
+
+def format_skill_report(result: JobResult) -> str:
+    """Format a JobResult as a markdown report for skill chat."""
+    lines = [
+        "## E2E Agent Report",
+        "",
+        f"**Status:** {result.status}",
+        (
+            f"**Flows:** {result.flows_discovered} discovered, "
+            f"{result.flows_completed} completed, "
+            f"{result.flows_abandoned} abandoned"
+        ),
+    ]
+    if result.results:
+        lines.append("")
+        for r in result.results:
+            label = _STATUS_LABELS.get(r.status, "?")
+            path_part = f" → `{r.final_path}`" if r.final_path else ""
+            fail_part = ""
+            if r.failure and r.failure.classes:
+                fail_part = f" ({r.failure.classes[0].kind.value})"
+            lines.append(f"- [{label}] {r.flow_id}{fail_part}{path_part}")
+    total_usd = sum(result.budget.usd.values()) if result.budget.usd else 0.0
+    lines.append("")
+    parts = []
+    if total_usd > 0:
+        parts.append(f"**Cost:** ${total_usd:.2f}")
+    parts.append(f"**Duration:** {_format_duration(result.duration_ms)}")
+    lines.append(" | ".join(parts))
     return "\n".join(lines)
