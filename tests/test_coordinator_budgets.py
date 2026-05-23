@@ -19,6 +19,11 @@ class TestBudgetLedgerConstruction:
         ledger = BudgetLedger(cfg)
         assert ledger.tokens_total == 0
 
+    def test_tokens_limit(self):
+        cfg = BudgetConfig(tokens_per_job=250_000)
+        ledger = BudgetLedger(cfg)
+        assert ledger.tokens_limit == 250_000
+
 
 class TestTokenTracking:
     def test_record_tokens(self):

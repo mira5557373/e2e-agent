@@ -36,6 +36,10 @@ class BudgetLedger:
     def wall_limit_s(self) -> float:
         return self._config.wall_time_min * 60.0
 
+    @property
+    def tokens_limit(self) -> int:
+        return self._config.tokens_per_job
+
     def record_tokens(self, subagent: str, tokens: int) -> None:
         self._tokens[subagent] = self._tokens.get(subagent, 0) + tokens
 
