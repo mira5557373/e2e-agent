@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from e2e_agent.exceptions import RecipeError
-from e2e_agent.recipes.loader import load_recipe_file, parse_recipe_dict
+from e2e_agent.recipes.loader import load_builtin_recipes, load_recipe_file, parse_recipe_dict
 from e2e_agent.recipes.types import RecipeConcern
 
 
@@ -116,3 +116,34 @@ class TestParseRecipeDict:
         assert recipe.concern == RecipeConcern.PAYMENT
         assert recipe.match.dependencies[0].name == "stripe"
         assert recipe.match.dependencies[0].op == "any"
+
+
+class TestLoadBuiltinRecipes:
+    def test_loads_yaml_files(self, tmp_path: Path):
+        builtins = tmp_path / "builtins"
+        builtins.mkdir()
+        _write_yaml(builtins / "a.yaml", {"name": "a", "concern": "auth"})
+        _write_yaml(builtins / "b.yaml", {"name": "b", "concern": "payment"})
+        recipes = load_builtin_recipes(builtins_dir=builtins)
+        assert len(recipes) == 2
+        assert {r.name for r in recipes} == {"a", "b"}
+
+    def test_sorted_by_filename(self, tmp_path: Path):
+        builtins = tmp_path / "builtins"
+        builtins.mkdir()
+        _write_yaml(builtins / "z.yaml", {"name": "z", "concern": "auth"})
+        _write_yaml(builtins / "a.yaml", {"name": "a", "concern": "auth"})
+        recipes = load_builtin_recipes(builtins_dir=builtins)
+        assert [r.name for r in recipes] == ["a", "z"]
+
+    def test_missing_dir_returns_empty(self, tmp_path: Path):
+        recipes = load_builtin_recipes(builtins_dir=tmp_path / "nonexistent")
+        assert recipes == []
+
+    def test_skips_non_yaml(self, tmp_path: Path):
+        builtins = tmp_path / "builtins"
+        builtins.mkdir()
+        _write_yaml(builtins / "a.yaml", {"name": "a", "concern": "auth"})
+        (builtins / "readme.txt").write_text("not a recipe", encoding="utf-8")
+        recipes = load_builtin_recipes(builtins_dir=builtins)
+        assert len(recipes) == 1
