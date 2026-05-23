@@ -1,4 +1,3 @@
-# e2e_agent/recipes/loader.py
 """Recipe loading: YAML parsing and built-in directory scanning."""
 
 from __future__ import annotations

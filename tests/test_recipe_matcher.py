@@ -129,6 +129,10 @@ class TestCheckDepMatch:
         dc = DepConstraint(name="next-auth", op=">=", version=(4,))
         assert check_dep_match(dc, {"next-auth": "workspace:^4.22.1"}) is True
 
+    def test_v_prefix_version(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(4,))
+        assert check_dep_match(dc, {"next-auth": "v4.22.1"}) is True
+
     def test_gte_boundary(self):
         dc = DepConstraint(name="next-auth", op=">=", version=(5,))
         assert check_dep_match(dc, {"next-auth": "^5.0.0-beta.25"}) is True

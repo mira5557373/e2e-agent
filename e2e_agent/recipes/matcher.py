@@ -1,4 +1,3 @@
-# e2e_agent/recipes/matcher.py
 """Recipe matching: constraint parsing, fingerprint scoring, best-per-concern selection."""
 
 from __future__ import annotations
@@ -62,7 +61,7 @@ def _clean_version(raw: str) -> tuple[int, ...] | None:
     cleaned = raw
     if ":" in cleaned:
         cleaned = cleaned.split(":", 1)[1]
-    cleaned = cleaned.lstrip("^~>=< ")
+    cleaned = cleaned.lstrip("^~>=< v")
     if not cleaned or cleaned in ("*", "latest", "next"):
         return None
     base = cleaned.split("-")[0]

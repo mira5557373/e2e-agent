@@ -1,4 +1,3 @@
-# e2e_agent/recipes/resolver.py
 """Recipe resolution: three-layer lookup and prompt excerpt formatting."""
 
 from __future__ import annotations
