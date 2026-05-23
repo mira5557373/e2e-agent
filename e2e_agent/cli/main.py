@@ -69,6 +69,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit events as JSON-lines on stdout",
     )
 
+    # kb
+    kb_p = sub.add_parser("kb", help="Manage the KnowledgeStore")
+    kb_sub = kb_p.add_subparsers(dest="kb_command", required=True)
+
+    # kb list
+    kb_list_p = kb_sub.add_parser("list", help="List knowledge entries")
+    kb_list_p.add_argument("--kind", type=str, default=None, help="Filter by entry kind")
+    kb_list_p.add_argument("--json", action="store_true", default=False, help="JSON output")
+
+    # kb stats
+    kb_stats_p = kb_sub.add_parser("stats", help="Show store statistics")
+    kb_stats_p.add_argument("--json", action="store_true", default=False, help="JSON output")
+
+    # kb export
+    kb_export_p = kb_sub.add_parser("export", help="Export store as JSON")
+    kb_export_p.add_argument("--output", type=str, default=None, help="Output file path")
+
+    # kb import
+    kb_import_p = kb_sub.add_parser("import", help="Import entries from JSON file")
+    kb_import_p.add_argument("file", type=str, help="JSON file to import")
+
+    # kb prune
+    kb_prune_p = kb_sub.add_parser("prune", help="Evict LRU entries and expire stale flaky notes")
+    kb_prune_p.add_argument(
+        "--dry-run", action="store_true", default=False, help="Show what would be pruned"
+    )
+
+    # kb delete
+    kb_delete_p = kb_sub.add_parser("delete", help="Delete a specific entry")
+    kb_delete_p.add_argument("kind", type=str, help="Entry kind (e.g. selector_map)")
+    kb_delete_p.add_argument("key", type=str, help="Entry key")
+
     return parser
 
 
