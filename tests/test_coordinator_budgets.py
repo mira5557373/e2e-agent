@@ -3,7 +3,7 @@
 import time
 
 from e2e_agent.coordinator.budgets import BudgetLedger
-from e2e_agent.types import BudgetConfig
+from e2e_agent.types import BudgetConfig, BudgetUsage
 
 
 class TestBudgetLedgerConstruction:
@@ -104,3 +104,104 @@ class TestWallTime:
         cfg = BudgetConfig(wall_time_min=10)
         ledger = BudgetLedger(cfg)
         assert ledger.wall_limit_s == 600.0
+
+
+class TestSubagentAllocation:
+    def test_explorer_allocation(self):
+        cfg = BudgetConfig(tokens_per_job=100_000)
+        ledger = BudgetLedger(cfg)
+        assert ledger.subagent_allocation("explorer") == 20_000
+
+    def test_author_allocation(self):
+        cfg = BudgetConfig(tokens_per_job=100_000)
+        ledger = BudgetLedger(cfg)
+        assert ledger.subagent_allocation("author") == 35_000
+
+    def test_debugger_allocation(self):
+        cfg = BudgetConfig(tokens_per_job=100_000)
+        ledger = BudgetLedger(cfg)
+        assert ledger.subagent_allocation("debugger") == 45_000
+
+    def test_unknown_subagent_allocation(self):
+        ledger = BudgetLedger(BudgetConfig())
+        assert ledger.subagent_allocation("unknown") == 0
+
+    def test_subagent_exhausted(self):
+        cfg = BudgetConfig(tokens_per_job=1000)
+        ledger = BudgetLedger(cfg)
+        ledger.record_tokens("explorer", 200)
+        assert ledger.subagent_exhausted("explorer")
+
+    def test_subagent_not_exhausted(self):
+        cfg = BudgetConfig(tokens_per_job=1000)
+        ledger = BudgetLedger(cfg)
+        ledger.record_tokens("explorer", 100)
+        assert not ledger.subagent_exhausted("explorer")
+
+
+class TestIterationTracking:
+    def test_record_iteration(self):
+        ledger = BudgetLedger(BudgetConfig())
+        ledger.record_iteration("flow-1")
+        assert ledger.flow_iterations("flow-1") == 1
+
+    def test_record_iteration_accumulates(self):
+        ledger = BudgetLedger(BudgetConfig())
+        ledger.record_iteration("flow-1")
+        ledger.record_iteration("flow-1")
+        ledger.record_iteration("flow-1")
+        assert ledger.flow_iterations("flow-1") == 3
+
+    def test_flow_iterations_unknown(self):
+        ledger = BudgetLedger(BudgetConfig())
+        assert ledger.flow_iterations("unknown") == 0
+
+    def test_flow_iterations_exhausted(self):
+        cfg = BudgetConfig(iterations_per_flow=3)
+        ledger = BudgetLedger(cfg)
+        ledger.record_iteration("flow-1")
+        ledger.record_iteration("flow-1")
+        ledger.record_iteration("flow-1")
+        assert ledger.flow_iterations_exhausted("flow-1")
+
+    def test_flow_iterations_not_exhausted(self):
+        cfg = BudgetConfig(iterations_per_flow=8)
+        ledger = BudgetLedger(cfg)
+        ledger.record_iteration("flow-1")
+        assert not ledger.flow_iterations_exhausted("flow-1")
+
+    def test_multiple_flows(self):
+        ledger = BudgetLedger(BudgetConfig())
+        ledger.record_iteration("flow-1")
+        ledger.record_iteration("flow-2")
+        ledger.record_iteration("flow-2")
+        assert ledger.flow_iterations("flow-1") == 1
+        assert ledger.flow_iterations("flow-2") == 2
+
+
+class TestSummary:
+    def test_empty_summary(self):
+        ledger = BudgetLedger(BudgetConfig())
+        summary = ledger.summary()
+        assert isinstance(summary, BudgetUsage)
+        assert summary.tokens == {}
+        assert summary.usd == {}
+        assert summary.wall_seconds >= 0.0
+        assert summary.iterations == 0
+
+    def test_summary_with_usage(self):
+        ledger = BudgetLedger(BudgetConfig())
+        ledger.record_tokens("explorer", 100)
+        ledger.record_tokens("author", 200)
+        ledger.record_iteration("flow-1")
+        ledger.record_iteration("flow-2")
+        summary = ledger.summary()
+        assert summary.tokens == {"explorer": 100, "author": 200}
+        assert summary.iterations == 2
+        assert summary.wall_seconds >= 0.0
+
+    def test_summary_usd_placeholder(self):
+        ledger = BudgetLedger(BudgetConfig())
+        ledger.record_tokens("explorer", 100)
+        summary = ledger.summary()
+        assert summary.usd == {"explorer": 0.0}

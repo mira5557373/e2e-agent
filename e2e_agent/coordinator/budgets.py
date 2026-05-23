@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from e2e_agent.types import BudgetConfig
+from e2e_agent.types import BudgetConfig, BudgetUsage
 
 SOFT_CAP_PCT = 0.80
 
@@ -49,3 +49,33 @@ class BudgetLedger:
         if self.tokens_total >= self._config.tokens_per_job:
             return True
         return self.wall_limit_s > 0 and self.wall_seconds >= self.wall_limit_s
+
+    # --- Per-subagent allocation ---
+
+    def subagent_allocation(self, subagent: str) -> int:
+        ratio = SUBAGENT_ALLOCATION.get(subagent, 0.0)
+        return int(self._config.tokens_per_job * ratio)
+
+    def subagent_exhausted(self, subagent: str) -> bool:
+        return self.subagent_tokens(subagent) >= self.subagent_allocation(subagent)
+
+    # --- Iteration tracking ---
+
+    def record_iteration(self, flow_id: str) -> None:
+        self._iterations[flow_id] = self._iterations.get(flow_id, 0) + 1
+
+    def flow_iterations(self, flow_id: str) -> int:
+        return self._iterations.get(flow_id, 0)
+
+    def flow_iterations_exhausted(self, flow_id: str) -> bool:
+        return self.flow_iterations(flow_id) >= self._config.iterations_per_flow
+
+    # --- Summary ---
+
+    def summary(self) -> BudgetUsage:
+        return BudgetUsage(
+            tokens=dict(self._tokens),
+            usd={k: 0.0 for k in self._tokens},
+            wall_seconds=self.wall_seconds,
+            iterations=sum(self._iterations.values()),
+        )
