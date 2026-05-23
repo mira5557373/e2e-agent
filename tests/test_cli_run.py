@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json as _json
+import os as _os
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -16,11 +18,13 @@ from e2e_agent.cli.exit_codes import (
     SUCCESS,
 )
 from e2e_agent.cli.run_cmd import (
+    acquire_lock,
     build_coordinator_config,
     build_job_spec,
     cmd_run,
     load_project_config,
     map_exit_code,
+    release_lock,
 )
 from e2e_agent.config import default_config_dict
 from e2e_agent.coordinator.types import JobResult
@@ -255,3 +259,79 @@ class TestCmdRun:
         for line in captured.out.strip().splitlines():
             parsed = json.loads(line)
             assert "type" in parsed
+
+
+class TestLockFile:
+    def test_acquire_creates_lock(self, tmp_path: Path):
+        lock_path = tmp_path / ".e2e-agent" / "lock"
+        (tmp_path / ".e2e-agent").mkdir()
+        acquired = acquire_lock(tmp_path, "job_123")
+        assert acquired is True
+        assert lock_path.exists()
+        data = _json.loads(lock_path.read_text())
+        assert data["job_id"] == "job_123"
+        assert "pid" in data
+
+    def test_acquire_fails_if_locked_by_live_pid(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        lock_path = tmp_path / ".e2e-agent" / "lock"
+        lock_path.write_text(_json.dumps({"job_id": "other", "pid": _os.getpid()}))
+        acquired = acquire_lock(tmp_path, "job_123")
+        assert acquired is False
+
+    def test_acquire_cleans_stale_lock(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        lock_path = tmp_path / ".e2e-agent" / "lock"
+        lock_path.write_text(_json.dumps({"job_id": "old", "pid": 2147483647}))
+        acquired = acquire_lock(tmp_path, "job_123")
+        assert acquired is True
+
+    def test_release_removes_lock(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        acquire_lock(tmp_path, "job_123")
+        release_lock(tmp_path)
+        assert not (tmp_path / ".e2e-agent" / "lock").exists()
+
+    def test_release_noop_if_no_lock(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        release_lock(tmp_path)
+
+    async def test_cmd_run_acquires_and_releases_lock(self, configured_project: Path):
+        mock_result = JobResult(
+            job_id="j1",
+            status="success",
+            results=[],
+            budget=BudgetUsage(tokens={}, usd={}, wall_seconds=5.0, iterations=1),
+            flows_discovered=1,
+            flows_completed=1,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=5000,
+        )
+        mock_session = AsyncMock()
+        mock_session.run_job.return_value = mock_result
+
+        with patch("e2e_agent.cli.run_cmd.CoordinatorSession", return_value=mock_session):
+            code = await cmd_run(
+                project_root=configured_project,
+                prompt=None,
+                scope=[],
+                dry_run=False,
+                json_events=False,
+            )
+        assert code == SUCCESS
+        assert not (configured_project / ".e2e-agent" / "lock").exists()
+
+    async def test_cmd_run_fails_when_locked(self, configured_project: Path, capsys):
+        lock_path = configured_project / ".e2e-agent" / "lock"
+        lock_path.write_text(_json.dumps({"job_id": "other", "pid": _os.getpid()}))
+        code = await cmd_run(
+            project_root=configured_project,
+            prompt=None,
+            scope=[],
+            dry_run=False,
+            json_events=False,
+        )
+        assert code == INTERNAL_ERROR
+        captured = capsys.readouterr()
+        assert "already running" in captured.err.lower()

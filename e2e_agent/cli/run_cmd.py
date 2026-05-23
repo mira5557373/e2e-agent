@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json as _json
+import os
 import sys
 from pathlib import Path
 
@@ -126,6 +128,39 @@ def _make_event_handler(json_events: bool):
     return handler
 
 
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def acquire_lock(project_root: Path, job_id: str) -> bool:
+    """Acquire a project-level lock file. Returns True if acquired."""
+    lock_path = project_root / ".e2e-agent" / "lock"
+    if lock_path.exists():
+        try:
+            data = _json.loads(lock_path.read_text(encoding="utf-8"))
+            if _pid_alive(data.get("pid", 0)):
+                return False
+        except (ValueError, OSError):
+            pass
+        lock_path.unlink(missing_ok=True)
+    lock_path.write_text(
+        _json.dumps({"job_id": job_id, "pid": os.getpid()}),
+        encoding="utf-8",
+    )
+    return True
+
+
+def release_lock(project_root: Path) -> None:
+    """Release the project-level lock file."""
+    lock_path = project_root / ".e2e-agent" / "lock"
+    if lock_path.exists():
+        lock_path.unlink()
+
+
 async def cmd_run(
     *,
     project_root: Path,
@@ -148,6 +183,10 @@ async def cmd_run(
         mode="explore" if dry_run else "run",
     )
 
+    if not acquire_lock(project_root, job.job_id):
+        print("Another job is already running in this project.", file=sys.stderr)
+        return INTERNAL_ERROR
+
     db_path = project_root / ".e2e-agent" / "knowledge.sqlite"
     backend = SqliteStore(db_path)
     store = KnowledgeStore(backend=backend)
@@ -166,4 +205,5 @@ async def cmd_run(
         print(f"Internal error: {exc}", file=sys.stderr)
         return INTERNAL_ERROR
     finally:
+        release_lock(project_root)
         store.close()
