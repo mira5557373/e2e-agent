@@ -1,71 +1,41 @@
 {
-  "milestone": "p2-m8-p2-integration",
-  "reviewed_at": "2026-05-23",
-  "base_commit": "1aba29682410ce6c341459b42b5de455f7465887",
-  "files_reviewed": [
-    "tests/test_p2_integration_pipeline.py",
-    "tests/test_p2_integration_events.py",
-    "tests/test_p2_integration_knowledge.py",
-    "tests/test_p2_integration_budget_choice.py",
-    "tests/test_p2_integration_exports.py",
-    "tests/test_p2_integration_cli.py",
-    "tests/test_p2_integration_skill.py",
-    "tests/test_p2_integration_tools.py",
-    "CLAUDE.md"
-  ],
-  "gaps_found": 24,
+  "pass": 1,
   "critical_gaps": 0,
-  "important_gaps": 0,
-  "low_gaps": 20,
+  "architectural_gaps": 0,
+  "important_gaps": 3,
+  "minor_gaps": 0,
+  "deferred_gaps": 7,
+  "total_gaps_found": 20,
+  "gaps_fixed_this_pass": 10,
   "tests_green": true,
   "lint_clean": true,
-  "test_count": 1912,
-  "fixes_applied": [
-    {
-      "gap": "test_repair_seq_monotonic missing non-empty guard",
-      "file": "tests/test_p2_integration_events.py",
-      "severity": "important",
-      "fix": "Added assert len(captured) > 0 before monotonicity check"
-    },
-    {
-      "gap": "test_headless_manager_resolves_default_stop weak assertion",
-      "file": "tests/test_p2_integration_budget_choice.py",
-      "severity": "important",
-      "fix": "Added result.status assertion including partial for budget-limited runs"
-    },
-    {
-      "gap": "test_choice_continue_allows_remaining_flows no unconditional assertion",
-      "file": "tests/test_p2_integration_budget_choice.py",
-      "severity": "important",
-      "fix": "Added unconditional result.status and flows_completed assertions"
-    },
-    {
-      "gap": "test_choice_stop_cancels_remaining_flows no unconditional assertion",
-      "file": "tests/test_p2_integration_budget_choice.py",
-      "severity": "important",
-      "fix": "Added unconditional result.status assertion"
-    }
-  ],
-  "remaining_low_gaps": [
-    "BROKEN_SPEC constant duplicated across 4 test files (DRY concern, not correctness)",
-    "_green_runner/_ok_validator/_mock_indexer helpers duplicated across 5+ test files",
-    "test_repair_seq_monotonic no unique ID check (covered by sibling test)",
-    "test_choice_continue conditional ChoiceResolved check (budget may not trigger in mock mode)",
-    "test_choice_stop conditional ChoiceResolved check (same)",
-    "test_choice_continue doesn't verify flows actually continued after choice",
-    "test_repair_concurrent_multiple_targets doesn't verify concurrency was used",
-    "test_repair_nonexistent_target_no_crash missing store parameter",
-    "ScreencastFrame imported inside test method body instead of module level",
-    "_mock_indexer inconsistent (some include routes/components/endpoints, some don't)",
-    "test_choice_requested format only checks len > 0, not content",
-    "test_no_circular_imports only does shallow import",
-    "Missing e2e_agent.parallel in P2_PACKAGES (likely part of coordinator)",
-    "test_recipe_store_entry only verifies prompt_context, not all fields",
-    "No explicit RepairStarted chat visibility test (tested in CLI tests)",
-    "No negative test for non-visible events in digest",
-    "No combined repair + budget + choice + parallel integration test",
-    "No BudgetExhausted field test in parallel repair mode",
-    "No ChoiceManager timeout behavior integration test",
-    "No assertion that VISION is NOT in P2_ACTIVE_GROUPS"
-  ]
+  "converged": true,
+  "details": {
+    "fixed": [
+      "🔴 Remove unused `from sqlalchemy.dialects import postgresql` import from models.py",
+      "🔴 Remove unused `Boolean`, `Float`, `Integer` imports from models.py (inferred from Mapped annotations)",
+      "🔴 Remove unused `ASGIApp` import from middleware.py",
+      "🔴 Fix forward reference ordering — Project.jobs/knowledge_entries and Job.events/artifacts/cost_events deferred to tasks that define target models",
+      "🔴 Add CORS middleware to create_app() using config.cors_origins",
+      "🔵 Add `Index` import instruction in Task 8 for KnowledgeEntryRow",
+      "🔵 Change exports test from subset to equality check for precision",
+      "🔵 Add error handler registration order comment (Starlette matches in insertion order)",
+      "🔵 Remove ambiguous forward-reference note from Task 6, replace with concrete deferred-relationship instructions",
+      "🔵 Add explicit relationship-addition steps in Tasks 7 and 8 for cross-task relationships"
+    ],
+    "important_remaining": [
+      "🟡 /ready endpoint does not return 503 on DB connection failure (returns 500 via generic handler)",
+      "🟡 Duplicated test fixtures (model_engine/session) across test_service_models.py and test_service_health.py — consider shared conftest",
+      "🟡 e2e-agent-service entry point fails with raw ImportError when web extras not installed"
+    ],
+    "deferred": [
+      "🟢 Float type for cost_usd — acceptable for cost estimates, not billing (spec §9.7 cost_events)",
+      "🟢 No PostgreSQL integration tests — expected for scaffold, aiosqlite validates schema correctness",
+      "🟢 Redis dependency listed but unused in M1 — needed for Dramatiq workers in p3-m2",
+      "🟢 BaseHTTPMiddleware has known streaming response limitations — addressed when WebSocket endpoints added",
+      "🟢 No direct lifespan test — verified indirectly via health endpoint integration test",
+      "🟢 No direct deps.py unit test — get_db/get_config tested via health endpoint",
+      "🟢 No test for app.py run() entry point — trivial uvicorn wrapper"
+    ]
+  }
 }
