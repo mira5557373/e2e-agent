@@ -12,6 +12,7 @@ from e2e_agent.author.types import AuthorConfig, ValidationResult
 from e2e_agent.coordinator.budgets import BudgetLedger
 from e2e_agent.coordinator.coverage import coverage_skip, update_coverage
 from e2e_agent.coordinator.dispatch import run_one_flow
+from e2e_agent.coordinator.repair import build_repair_flow, load_repair_targets, read_spec_content
 from e2e_agent.coordinator.types import CoordinatorConfig, JobResult
 from e2e_agent.debugger.session import DebuggerSession
 from e2e_agent.debugger.types import DebuggerConfig, RunResult
@@ -23,6 +24,7 @@ from e2e_agent.events import (
     JobCompleted,
     JobFailed,
     JobStarted,
+    RepairStarted,
 )
 from e2e_agent.exceptions import IndexerError
 from e2e_agent.explorer.session import ExplorerSession
@@ -64,22 +66,27 @@ class CoordinatorSession:
         self._emit_job_started(job)
         ledger = BudgetLedger(self._config.budgets)
 
-        # Phase 1: Index
-        try:
-            project_root = Path(self._config.project_root)
-            index = await self._indexer(project_root, self._store, self._bus)
-        except IndexerError as exc:
-            self._emit_job_failed("indexer_unrecoverable", str(exc))
-            return self._failed_result(job.job_id, ledger, start)
+        # Phase 1+2: Index + Discover (skip in repair mode)
+        if job.mode == "repair":
+            flows = self._build_repair_flows(job)
+            self._emit_repair_started(flows, job)
+        else:
+            # Phase 1: Index
+            try:
+                project_root = Path(self._config.project_root)
+                index = await self._indexer(project_root, self._store, self._bus)
+            except IndexerError as exc:
+                self._emit_job_failed("indexer_unrecoverable", str(exc))
+                return self._failed_result(job.job_id, ledger, start)
 
-        # Phase 2: Explore
-        flows = await self._discover_flows(index, job)
-        if flows is None:
-            self._emit_job_failed(
-                "exploration_failed",
-                self._last_explore_error or "explorer raised",
-            )
-            return self._failed_result(job.job_id, ledger, start)
+            # Phase 2: Explore
+            flows = await self._discover_flows(index, job)
+            if flows is None:
+                self._emit_job_failed(
+                    "exploration_failed",
+                    self._last_explore_error or "explorer raised",
+                )
+                return self._failed_result(job.job_id, ledger, start)
 
         # Explore-only mode
         if job.mode == "explore":
@@ -163,6 +170,33 @@ class CoordinatorSession:
             self._last_explore_error = str(exc)
             return None
 
+    def _build_repair_flows(self, job: JobSpec) -> list[FlowSpec]:
+        """Build FlowSpec list from repair target paths."""
+        targets = load_repair_targets(job.target_paths, self._config.project_root)
+        flows: list[FlowSpec] = []
+        for target in targets:
+            flow = build_repair_flow(target, self._config.base_url)
+            flows.append(flow)
+        return flows
+
+    def _emit_repair_started(self, flows: list[FlowSpec], job: JobSpec) -> None:
+        for flow in flows:
+            spec_path = flow.related_files[0] if flow.related_files else ""
+            self._bus.emit(
+                RepairStarted(
+                    event_id="",
+                    seq=0,
+                    parent_event_id=None,
+                    job_id="",
+                    flow_id=flow.id,
+                    subagent="coordinator",
+                    timestamp=0.0,
+                    level="info",
+                    spec_path=spec_path,
+                    target_count=len(flows),
+                )
+            )
+
     async def _dispatch_flows(
         self,
         flows: list[FlowSpec],
@@ -209,6 +243,10 @@ class CoordinatorSession:
             author = self._build_author()
             debugger = self._build_debugger(ledger)
 
+            existing_content: str | None = None
+            if job.mode == "repair" and flow.related_files:
+                existing_content = read_spec_content(flow.related_files[0])
+
             report, outcome = await run_one_flow(
                 flow,
                 author=author,
@@ -217,6 +255,7 @@ class CoordinatorSession:
                 budgets=ledger,
                 mode=job.mode,
                 force_overwrite=self._config.force_overwrite,
+                existing_content=existing_content,
             )
 
             # Record estimated token usage for the dispatched flow
