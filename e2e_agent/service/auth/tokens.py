@@ -37,6 +37,18 @@ def create_access_token(
     return jwt.encode(payload, secret, algorithm="HS256")
 
 
+def create_ws_token(user_id: str, job_id: str, secret: str) -> str:
+    now = datetime.now(UTC)
+    payload = {
+        "sub": user_id,
+        "exp": now + timedelta(minutes=WS_TOKEN_EXPIRE_MINUTES),
+        "jti": str(uuid.uuid4()),
+        "type": "ws",
+        "job_id": job_id,
+    }
+    return jwt.encode(payload, secret, algorithm="HS256")
+
+
 def decode_token(token: str, secret: str) -> TokenPayload:
     data = jwt.decode(token, secret, algorithms=["HS256"])
     return TokenPayload(

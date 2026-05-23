@@ -73,3 +73,35 @@ class TestAccessTokens:
         payload = decode_token(token, SECRET)
         delta = payload.exp - datetime.now(UTC)
         assert 240 < delta.total_seconds() <= 360
+
+
+class TestWSTokens:
+    def test_create_ws_token_returns_string(self):
+        from e2e_agent.service.auth.tokens import create_ws_token
+
+        token = create_ws_token("user-123", "job-456", SECRET)
+        assert isinstance(token, str)
+
+    def test_ws_token_has_job_scope(self):
+        from e2e_agent.service.auth.tokens import create_ws_token, decode_token
+
+        token = create_ws_token("user-123", "job-456", SECRET)
+        payload = decode_token(token, SECRET)
+        assert payload.type == "ws"
+        assert payload.job_id == "job-456"
+        assert payload.sub == "user-123"
+
+    def test_ws_token_expires_within_10_minutes(self):
+        from e2e_agent.service.auth.tokens import create_ws_token, decode_token
+
+        token = create_ws_token("user-123", "job-456", SECRET)
+        payload = decode_token(token, SECRET)
+        delta = payload.exp - datetime.now(UTC)
+        assert 550 < delta.total_seconds() <= 600
+
+    def test_ws_token_wrong_secret_raises(self):
+        from e2e_agent.service.auth.tokens import create_ws_token, decode_token
+
+        token = create_ws_token("user-123", "job-456", SECRET)
+        with pytest.raises(pyjwt.InvalidSignatureError):
+            decode_token(token, "b" * 32)
