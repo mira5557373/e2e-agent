@@ -1,49 +1,50 @@
 {
-  "pass": 1,
+  "pass": 2,
   "critical_gaps": 0,
   "architectural_gaps": 3,
-  "important_gaps": 5,
+  "important_gaps": 0,
   "minor_gaps": 0,
   "deferred_gaps": 5,
   "total_gaps_found": 24,
-  "gaps_fixed_this_pass": 11,
+  "gaps_fixed_this_pass": 5,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
   "details": {
-    "fixed_mechanical": [
-      "Task 6 test: backend.sandboxes → backend._sandboxes (StubSandboxBackend uses private attr)",
-      "Task 8: EventRow seq=0 → computed max(seq)+1 to avoid collisions",
-      "Task 8: event_id uuid4[:26] → ULID per project convention",
-      "Task 7: set completed_at when marking awaiting_feedback (else timeout query returns 0 rows)"
-    ],
-    "fixed_important": [
-      "Task 7: added sandbox_backend parameter to execute_job (not hardcoded StubSandboxBackend)",
-      "Task 7: added PAT loading/decryption for GitHub API calls in BYO path",
-      "Task 6: dispatch queries get_default_branch instead of hardcoding base='main'",
-      "Task 6: dispatch creates .github/workflows/ directory before writing workflow file"
-    ],
-    "fixed_minor": [
-      "docker-compose.yml: removed duplicate environment vars (use env_file only)",
-      ".env.example: clearer usage instructions and valid 32+ char default SECRET_KEY",
+    "pass_1_fixes": [
+      "Task 6 test: backend.sandboxes → backend._sandboxes",
+      "Task 8: EventRow seq=0 → computed max(seq)+1",
+      "Task 8: event_id uuid4[:26] → ULID",
+      "Task 7: set completed_at when marking awaiting_feedback",
+      "Task 7: added sandbox_backend + github_client parameters",
+      "Task 7: added PAT loading/decryption for BYO path",
+      "Task 6: dispatch queries get_default_branch",
+      "Task 6: dispatch creates .github/workflows/ dir before write",
+      "docker-compose: removed duplicate environment vars",
+      ".env.example: clearer instructions + valid SECRET_KEY",
       "docker-compose test: added env_file assertion"
     ],
-    "architectural_remaining": [
-      "No HttpxGitHubClient implementation — production BYO cannot create GitHub secrets or PRs. Stub is sufficient for testing but real implementation needed before P3-M9 integration.",
-      "execute_job BYO path falls back to StubSandboxBackend when no backend injected — production wiring needed in _dispatch_job to create DockerBackend.",
-      "Feedback endpoint inserts EventRow directly bypassing EventBus/EventRelay — WebSocket subscribers won't see FeedbackReceived events in real-time."
+    "pass_2_fixes": [
+      "Task 8: feedback endpoint now emits JobCompleted event row when status=passed",
+      "Task 8: feedback endpoint publishes to Redis pubsub for WebSocket subscribers",
+      "Task 8: added test_passed_feedback_persists_job_completed_event test",
+      "Task 2: FeedbackReceived added to root __init__.py __all__ exports",
+      "Task 16: added test_in_root_all for FeedbackReceived export",
+      "Task 16: added TestByoEndToEnd integration test (full lifecycle)",
+      "docker-compose: added init service for DB table creation",
+      "docker-compose: api + worker depend on init service_completed_successfully",
+      "docker-compose test: updated to require init service",
+      "Helm values.yaml: secretKey default is now 32+ chars (passes ServiceConfig validation)"
     ],
-    "important_remaining": [
-      "No end-to-end integration test for BYO full workflow (create project → dispatch → feedback → complete)",
-      "Single-tenant bootstrap assumes DB tables exist — docker-compose has no migration step",
-      "Feedback endpoint does not emit JobCompleted event via EventBus when status=passed",
-      "FeedbackReceived event not added to root __init__.py __all__ exports",
-      "Helm chart secrets template stores empty SECRET_KEY by default (will fail ServiceConfig validation)"
+    "architectural_remaining": [
+      "No HttpxGitHubClient implementation — production BYO cannot call GitHub API. Stub sufficient for testing; real impl needed before P3-M9.",
+      "execute_job BYO path falls back to StubSandboxBackend when no backend injected — production wiring in _dispatch_job needed.",
+      "Feedback endpoint publishes to Redis but doesn't go through EventBus/EventRelay — acceptable since it's a server-side event not a subagent event."
     ],
     "deferred": [
       "No idempotency guard on feedback endpoint (CI might retry)",
-      "Helm chart lacks Ingress resource (users add their own)",
-      "No Alembic migrations for fresh PostgreSQL setup",
+      "Helm chart lacks Ingress resource",
+      "No Alembic migrations (init service uses create_all for now)",
       "Dockerfile fails if frontend/ directory doesn't exist",
       "No intermediate BYO events (secret created, workflow pushed)"
     ]

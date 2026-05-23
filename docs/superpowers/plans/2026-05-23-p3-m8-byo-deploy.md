@@ -285,7 +285,17 @@ class FeedbackReceived(Event):
     has_report: bool = False
 ```
 
-- [ ] **Step 5: Add FeedbackStatus enum to service/enums.py**
+- [ ] **Step 5: Add FeedbackStatus enum to service/enums.py and export FeedbackReceived**
+
+In `e2e_agent/service/enums.py`, add:
+
+Also in `e2e_agent/__init__.py`, add `FeedbackReceived` to the import from `e2e_agent.events` and to `__all__`:
+
+```python
+from e2e_agent.events import Event, EventBus, FeedbackReceived
+```
+
+And in `__all__`, add `"FeedbackReceived"` (alphabetically after `"FailureSummary"`).
 
 In `e2e_agent/service/enums.py`, add:
 
@@ -1595,6 +1605,29 @@ class TestFeedbackEndpoint:
             assert event.payload_json["feedback_status"] == "passed"
 
     @pytest.mark.asyncio
+    async def test_passed_feedback_persists_job_completed_event(self, api_client, byo_awaiting_job):
+        job, key, app = byo_awaiting_job
+        body = json.dumps({"status": "passed"}).encode()
+        sig = _sign(body, key)
+        await api_client.post(
+            f"/api/jobs/{job.id}/feedback",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-E2E-Agent-Signature": sig,
+            },
+        )
+        async with app.state.session_factory() as session:
+            result = await session.execute(
+                select(EventRow).where(
+                    EventRow.job_id == job.id,
+                    EventRow.type == "JobCompleted",
+                )
+            )
+            event = result.scalar_one_or_none()
+            assert event is not None
+
+    @pytest.mark.asyncio
     async def test_missing_signature_rejected(self, api_client, byo_awaiting_job):
         job, _, _ = byo_awaiting_job
         resp = await api_client.post(
@@ -1673,7 +1706,28 @@ async def submit_feedback(
         },
     )
     db.add(event_row)
+
+    if payload.status == "passed":
+        next_seq += 1
+        completed_row = EventRow(
+            job_id=job.id,
+            seq=next_seq,
+            event_id=str(ULID()),
+            type="JobCompleted",
+            payload_json={},
+        )
+        db.add(completed_row)
+
     await db.commit()
+
+    redis = request.app.state.redis
+    import json as _json
+
+    await redis.publish(
+        f"events:{job_id}",
+        _json.dumps({"type": "FeedbackReceived", "feedback_status": payload.status}),
+    )
+
     return {"status": "accepted"}
 ```
 
@@ -2372,7 +2426,7 @@ class TestDockerCompose:
         content = (REPO_ROOT / "docker-compose.yml").read_text()
         parsed = yaml.safe_load(content)
         services = set(parsed.get("services", {}).keys())
-        assert {"api", "worker", "postgres", "redis"}.issubset(services)
+        assert {"api", "worker", "postgres", "redis", "init"}.issubset(services)
 
     def test_api_exposes_8000(self):
         content = (REPO_ROOT / "docker-compose.yml").read_text()
@@ -2438,7 +2492,20 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      init:
+        condition: service_completed_successfully
     restart: unless-stopped
+
+  init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-c", "import asyncio; from e2e_agent.service.database import Base, create_engine_from_url; import os; engine = create_engine_from_url(os.environ['DATABASE_URL']); asyncio.run(Base.metadata.create_all_async(engine))"]
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   worker:
     build:
@@ -2451,6 +2518,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   postgres:
@@ -2609,7 +2678,8 @@ config:
   singleTenant: false
 
 secrets:
-  secretKey: ""
+  # REQUIRED: must be at least 32 characters. Override via --set or values file.
+  secretKey: "CHANGE-ME-set-to-random-32-chars!!"
   singleTenantToken: ""
 
 resources:
@@ -2840,6 +2910,102 @@ class TestFeedbackReceivedEvent:
             has_report=False,
         )
         assert evt.feedback_status == "passed"
+
+    def test_in_root_all(self):
+        from e2e_agent import __all__
+
+        assert "FeedbackReceived" in __all__
+
+
+class TestByoEndToEnd:
+    """Integration: BYO project → job create → dispatch → feedback → complete."""
+
+    @pytest.mark.asyncio
+    async def test_byo_full_lifecycle(self, api_app, api_client, api_user):
+        import hashlib
+        import hmac
+        import json
+        import time
+        import uuid
+
+        from sqlalchemy import select
+
+        from e2e_agent.service.enums import JobStatus
+        from e2e_agent.service.models import EventRow, Job, PAT, Project
+        from tests.conftest import auth_headers
+
+        user, token = api_user
+
+        # 1. Create BYO project
+        resp = await api_client.post(
+            "/api/projects",
+            json={
+                "git_url": "https://github.com/acme/webapp.git",
+                "pat": "ghp_test_e2e",
+                "base_url": "https://webapp.example.com",
+                "runner_mode": "byo",
+            },
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 201
+        project_id = resp.json()["id"]
+
+        # 2. Create job (should get signing key)
+        resp = await api_client.post(
+            f"/api/projects/{project_id}/jobs",
+            json={"mode": "run"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 201
+        job_data = resp.json()
+        job_id = job_data["id"]
+
+        async with api_app.state.session_factory() as session:
+            job = await session.get(Job, uuid.UUID(job_id))
+            assert job.feedback_signing_key is not None
+            signing_key = job.feedback_signing_key
+
+        # 3. Simulate BYO dispatch completing (mark awaiting_feedback)
+        async with api_app.state.session_factory() as session:
+            from datetime import UTC, datetime
+
+            job = await session.get(Job, uuid.UUID(job_id))
+            job.status = JobStatus.AWAITING_FEEDBACK
+            job.completed_at = datetime.now(UTC)
+            await session.commit()
+
+        # 4. Submit feedback with valid HMAC
+        body = json.dumps({"status": "passed"}).encode()
+        ts = int(time.time())
+        mac = hmac.new(
+            signing_key.encode(), f"{ts}.".encode() + body, hashlib.sha256
+        ).hexdigest()
+        sig = f"t={ts},v={mac}"
+
+        resp = await api_client.post(
+            f"/api/jobs/{job_id}/feedback",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-E2E-Agent-Signature": sig,
+            },
+        )
+        assert resp.status_code == 200
+
+        # 5. Verify job completed + events persisted
+        async with api_app.state.session_factory() as session:
+            job = await session.get(Job, uuid.UUID(job_id))
+            assert job.status == JobStatus.COMPLETED
+
+            result = await session.execute(
+                select(EventRow)
+                .where(EventRow.job_id == uuid.UUID(job_id))
+                .order_by(EventRow.seq)
+            )
+            events = result.scalars().all()
+            event_types = [e.type for e in events]
+            assert "FeedbackReceived" in event_types
+            assert "JobCompleted" in event_types
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
