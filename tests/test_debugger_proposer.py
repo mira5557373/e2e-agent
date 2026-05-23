@@ -184,6 +184,18 @@ def test_fix_empty_content():
     assert fix.diff == ""
 
 
+def test_fix_timing_idempotent():
+    cls = _make_classification(FailureKind.TIMING)
+    fix1 = propose_fix(cls, SAMPLE_SPEC, "tests/login.spec.ts")
+    fix2 = propose_fix(cls, fix1.patched_content, "tests/login.spec.ts")
+    assert fix2.patched_content.count(
+        "waitForLoadState('networkidle')"
+    ) == fix1.patched_content.count("waitForLoadState('networkidle')")
+    assert fix2.patched_content.count(
+        "waitForLoadState('domcontentloaded')"
+    ) == fix1.patched_content.count("waitForLoadState('domcontentloaded')")
+
+
 def test_fix_content_without_goto():
     content = (
         "import { test } from '@playwright/test';\n"

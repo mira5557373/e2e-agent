@@ -78,6 +78,8 @@ class DebuggerSession:
             record = IterationRecord(iteration=i, run_result=run)
 
             if run.status == "passed":
+                if prev_classification is not None and prev_fix is not None:
+                    observe_fix(prev_classification, prev_fix, run, None, self._store, spec_path)
                 history.append(record)
                 flake_result = await self._run_flake_check(flow_id, spec_path, content)
                 if flake_result.passed == flake_result.total_runs:
@@ -89,8 +91,17 @@ class DebuggerSession:
                 )
                 if flake_fix_result is not None:
                     return flake_fix_result
+                # Classify the flake failure for the summary
+                flake_classifications: list[ClassifiedFailure] = []
+                if flake_result.failed_results:
+                    flake_classifications = classify(flake_result.failed_results[0])
                 return self._finalize_flaky(
-                    spec_path, content, history, flake_result.passed, start_time
+                    spec_path,
+                    content,
+                    history,
+                    flake_result.passed,
+                    start_time,
+                    flake_classifications,
                 )
 
             classifications = classify(run)
@@ -205,13 +216,15 @@ class DebuggerSession:
         history: list[IterationRecord],
         flake_passed: int,
         start_time: float,
+        classifications: list[ClassifiedFailure] | None = None,
     ) -> DebuggerResult:
         elapsed = int((time.monotonic() - start_time) * 1000)
-        last_cls: list[ClassifiedFailure] = []
-        for rec in reversed(history):
-            if rec.classification is not None:
-                last_cls = [rec.classification]
-                break
+        failure_summary = classifications or []
+        if not failure_summary:
+            for rec in reversed(history):
+                if rec.classification is not None:
+                    failure_summary = [rec.classification]
+                    break
         return DebuggerResult(
             ok=False,
             status="flaky",
@@ -219,7 +232,7 @@ class DebuggerSession:
             flake_runs_passed=flake_passed,
             final_content=content,
             final_path=spec_path,
-            failure_summary=last_cls,
+            failure_summary=failure_summary,
             iteration_history=history,
             duration_ms=elapsed,
         )

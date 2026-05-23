@@ -81,14 +81,22 @@ def _fix_timing(content: str) -> str:
     """Insert waitForLoadState after goto and before click actions."""
     lines = content.split("\n")
     result: list[str] = []
-    for line in lines:
+    for i, line in enumerate(lines):
         if re.match(r"(\s+)await page\.goto\(", line):
             result.append(line)
             indent = len(line) - len(line.lstrip())
-            result.append(" " * indent + "await page.waitForLoadState('networkidle');")
+            wait_line = " " * indent + "await page.waitForLoadState('networkidle');"
+            # Check if next line is already a waitForLoadState
+            next_line = lines[i + 1] if i + 1 < len(lines) else ""
+            if "waitForLoadState('networkidle')" not in next_line:
+                result.append(wait_line)
         elif re.match(r"(\s+)await.*\.click\(", line):
             indent = len(line) - len(line.lstrip())
-            result.append(" " * indent + "await page.waitForLoadState('domcontentloaded');")
+            wait_line = " " * indent + "await page.waitForLoadState('domcontentloaded');"
+            # Check if previous result line is already a waitForLoadState
+            prev_line = result[-1] if result else ""
+            if "waitForLoadState('domcontentloaded')" not in prev_line:
+                result.append(wait_line)
             result.append(line)
         else:
             result.append(line)
@@ -103,7 +111,9 @@ def _fix_timeout(content: str) -> str:
         for line in lines:
             result.append(line)
             if "test.describe(" in line and line.rstrip().endswith("{"):
-                result.append("  test.setTimeout(60_000);")
+                indent = len(line) - len(line.lstrip())
+                child_indent = " " * (indent + 2)
+                result.append(f"{child_indent}test.setTimeout(60_000);")
                 result.append("")
         return "\n".join(result)
     return content

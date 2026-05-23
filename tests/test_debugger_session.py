@@ -320,6 +320,26 @@ async def test_emits_file_patched_on_fix(bus):
     assert patched[0].path == "tests/login.spec.ts"
 
 
+async def test_observe_fix_called_on_success(bus, knowledge_store):
+    results = [
+        _make_run("failed", stderr="Error: locator resolved to 0 elements"),
+        _make_run("passed"),
+        _make_run("passed"),
+        _make_run("passed"),
+        _make_run("passed"),
+    ]
+    runner = _make_runner(results)
+    config = DebuggerConfig(max_iterations=8, flake_runs=3)
+    session = DebuggerSession(config, bus, runner=runner, store=knowledge_store)
+    result = await session.debug_flow("tests/login.spec.ts", SAMPLE_SPEC, "flow-1")
+    assert result.ok is True
+    from e2e_agent.enums import EntryKind
+
+    entry = knowledge_store.get(EntryKind.SELECTOR_MAP, "tests/login.spec.ts")
+    assert entry is not None
+    assert "learned_fixes" in entry.payload
+
+
 async def test_no_events_on_compile_error(bus):
     events = []
     bus.subscribe(events.append)
