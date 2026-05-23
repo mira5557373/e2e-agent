@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac as _hmac
+import json
 import time
 import uuid
 from datetime import UTC, datetime
@@ -12,8 +13,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from ulid import ULID
 
 from e2e_agent.service.auth.deps import ActiveUserDep
 from e2e_agent.service.config import ServiceConfig
@@ -163,11 +165,8 @@ async def submit_feedback(
         job.status = JobStatus.AWAITING_FEEDBACK
     job.completed_at = datetime.now(UTC)
 
-    from sqlalchemy import func as sa_func  # noqa: I001
-    from ulid import ULID
-
     max_seq_result = await db.execute(
-        select(sa_func.coalesce(sa_func.max(EventRow.seq), 0)).where(EventRow.job_id == job.id)
+        select(func.coalesce(func.max(EventRow.seq), 0)).where(EventRow.job_id == job.id)
     )
     next_seq = max_seq_result.scalar() + 1
 
@@ -196,12 +195,10 @@ async def submit_feedback(
 
     await db.commit()
 
-    import json as _json
-
     redis = request.app.state.redis
     await redis.publish(
         f"events:{job_id}",
-        _json.dumps({"type": "FeedbackReceived", "feedback_status": payload.status}),
+        json.dumps({"type": "FeedbackReceived", "feedback_status": payload.status}),
     )
 
     return {"status": "accepted"}

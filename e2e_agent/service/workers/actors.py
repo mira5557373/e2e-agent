@@ -73,6 +73,7 @@ async def execute_job(
         runner_mode = project_row.runner_mode
         signing_key = job_row.feedback_signing_key
         git_url = project_row.git_url
+        scope = job_row.scope
 
     bus = EventBus(job_id=job_id)
     relay = EventRelay(redis=redis, job_id=job_id, session_factory=session_factory)
@@ -140,6 +141,7 @@ async def execute_job(
                 pat=pat_value,
                 mode=mode,
                 prompt=job_row.prompt,
+                scope=scope,
             )
 
             async with session_factory() as session:

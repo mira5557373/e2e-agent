@@ -1,5 +1,4 @@
 # docker-compose.yml — single-node self-host for e2e-agent-service (spec §9.8)
-version: "3.8"
 
 services:
   api:
@@ -22,7 +21,18 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: ["python", "-c", "import asyncio; from e2e_agent.service.database import Base, create_engine_from_url; import os; engine = create_engine_from_url(os.environ['DATABASE_URL']); asyncio.run(Base.metadata.create_all_async(engine))"]
+    command:
+      - python
+      - -c
+      - |
+        import asyncio, os
+        from e2e_agent.service.database import Base, create_engine_from_url
+        async def _init():
+            engine = create_engine_from_url(os.environ['DATABASE_URL'])
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+            await engine.dispose()
+        asyncio.run(_init())
     env_file: .env
     depends_on:
       postgres:
