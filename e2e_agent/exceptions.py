@@ -43,3 +43,12 @@ class ServiceError(E2eAgentError):
     def __init__(self, message: str, status_code: int = 500):
         super().__init__(message)
         self.status_code = status_code
+
+
+class SandboxLifecycleError(E2eAgentError):
+    """Raised when a sandbox lifecycle step fails."""
+
+    def __init__(self, message: str, step: str, sandbox_id: str):
+        super().__init__(message)
+        self.step = step
+        self.sandbox_id = sandbox_id
