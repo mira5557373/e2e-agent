@@ -143,6 +143,10 @@ async def async_main(argv: list[str] | None = None) -> int:
                     paths=args.paths,
                     json_events=args.json_events,
                 )
+            case "kb":
+                from e2e_agent.cli.kb_cmd import dispatch_kb
+
+                return await dispatch_kb(project_root=project_root, args=args)
             case _:
                 parser.print_help()
                 return exit_codes.INTERNAL_ERROR

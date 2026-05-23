@@ -3,7 +3,16 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
+
+from e2e_agent.cli.kb_cmd import cmd_kb_list, format_entry_row, open_store
 from e2e_agent.cli.main import build_parser
+from e2e_agent.enums import EntryKind
+from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
+from e2e_agent.knowledge.store import KnowledgeStore
 
 
 class TestKbParser:
@@ -69,3 +78,86 @@ class TestKbParser:
         assert args.kb_command == "delete"
         assert args.kind == "selector_map"
         assert args.key == "login-form"
+
+
+class TestOpenStore:
+    def test_open_store_creates_db(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        store, close = open_store(tmp_path)
+        assert isinstance(store, KnowledgeStore)
+        close()
+
+    def test_open_store_missing_dir_raises(self, tmp_path: Path):
+        with pytest.raises(SystemExit):
+            open_store(tmp_path / "nonexistent")
+
+
+class TestFormatEntryRow:
+    def test_format_row(self):
+        row = format_entry_row(
+            kind="selector_map",
+            key="login-form",
+            sha="abcdef1234567890",
+            size_bytes=1234,
+            updated_at=1700000000.0,
+        )
+        assert "selector_map" in row
+        assert "login-form" in row
+        assert "abcdef12" in row  # sha truncated to 8 chars
+        assert "1.2 KB" in row
+
+
+class TestCmdKbList:
+    @pytest.fixture
+    def populated_store(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        db = tmp_path / ".e2e-agent" / "knowledge.sqlite"
+        backend = SqliteStore(db)
+        store = KnowledgeStore(backend=backend)
+        store.put(EntryKind.SELECTOR_MAP, "sel-1", sha="aaa111", payload={"s": "a"})
+        store.put(EntryKind.COVERAGE_MAP, "cov-1", sha="bbb222", payload={"c": "b"})
+        store.close()
+        backend.close()
+        return tmp_path
+
+    async def test_list_all(self, populated_store: Path, capsys):
+        code = await cmd_kb_list(project_root=populated_store, kind=None, as_json=False)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "selector_map" in out
+        assert "coverage_map" in out
+        assert "sel-1" in out
+        assert "cov-1" in out
+
+    async def test_list_filtered_by_kind(self, populated_store: Path, capsys):
+        code = await cmd_kb_list(project_root=populated_store, kind="selector_map", as_json=False)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "selector_map" in out
+        assert "sel-1" in out
+        assert "cov-1" not in out
+
+    async def test_list_json(self, populated_store: Path, capsys):
+        code = await cmd_kb_list(project_root=populated_store, kind=None, as_json=True)
+        assert code == 0
+        out = capsys.readouterr().out
+        data = json.loads(out)
+        assert isinstance(data, list)
+        assert len(data) == 2
+        kinds = {e["kind"] for e in data}
+        assert "selector_map" in kinds
+        assert "coverage_map" in kinds
+
+    async def test_list_empty_store(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        code = await cmd_kb_list(project_root=tmp_path, kind=None, as_json=False)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "No entries" in out
+
+    async def test_list_invalid_kind(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        code = await cmd_kb_list(project_root=tmp_path, kind="bogus_kind", as_json=False)
+        assert code == 40  # CONFIG_ERROR
+        err = capsys.readouterr().err
+        assert "Invalid kind" in err
