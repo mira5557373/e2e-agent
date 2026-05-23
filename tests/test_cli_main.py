@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from e2e_agent.cli.exit_codes import CONFIG_ERROR, SUCCESS
 from e2e_agent.cli.main import build_parser
 
 
@@ -73,3 +74,61 @@ class TestBuildParser:
         with pytest.raises(SystemExit) as exc_info:
             parser.parse_args(["--version"])
         assert exc_info.value.code == 0
+
+
+class TestAsyncMain:
+    async def test_init_dispatch(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "package.json").write_text('{"name":"test"}')
+        from e2e_agent.cli.main import async_main
+
+        code = await async_main(["init", "--yes"])
+        assert code == SUCCESS
+        assert (tmp_path / ".e2e-agent" / "config.yaml").exists()
+
+    async def test_status_dispatch(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        from e2e_agent.cli.main import async_main
+
+        code = await async_main(["status"])
+        assert code == SUCCESS
+
+    async def test_doctor_dispatch(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        from unittest.mock import AsyncMock, patch
+
+        mock_proc = AsyncMock()
+        mock_proc.communicate.return_value = (b"v20\n", b"")
+        mock_proc.returncode = 0
+        with (
+            patch("asyncio.create_subprocess_exec", return_value=mock_proc),
+            patch.dict("os.environ", {"ANTHROPIC_API_KEY": "sk-test"}),
+        ):
+            from e2e_agent.cli.main import async_main
+
+            code = await async_main(["doctor"])
+        assert isinstance(code, int)
+
+    async def test_run_without_config_returns_config_error(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        from e2e_agent.cli.main import async_main
+
+        code = await async_main(["run"])
+        assert code == CONFIG_ERROR
+
+    async def test_internal_error_on_unhandled_exception(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "package.json").write_text('{"name":"test"}')
+        from e2e_agent.cli.main import async_main
+
+        await async_main(["init", "--yes"])
+        from unittest.mock import patch
+
+        with patch(
+            "e2e_agent.cli.run_cmd.CoordinatorSession",
+            side_effect=RuntimeError("boom"),
+        ):
+            from e2e_agent.cli.exit_codes import INTERNAL_ERROR
+
+            code = await async_main(["run"])
+        assert code == INTERNAL_ERROR

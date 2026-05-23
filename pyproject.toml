@@ -16,6 +16,9 @@ dependencies = [
     "PyYAML>=6.0,<7",
 ]
 
+[project.scripts]
+e2e-agent = "e2e_agent.cli.main:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
