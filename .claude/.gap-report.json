@@ -1,13 +1,43 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 0,
-  "important_gaps": 2,
-  "minor_gaps": 7,
-  "deferred_gaps": 9,
-  "total_gaps_found": 24,
-  "gaps_fixed_this_pass": 7,
+  "architectural_gaps": 1,
+  "important_gaps": 5,
+  "minor_gaps": 3,
+  "deferred_gaps": 4,
+  "total_gaps_found": 23,
+  "gaps_fixed_this_pass": 10,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true
+  "converged": true,
+  "analysis": {
+    "fixed": [
+      "App.tsx eager import of LiveEditorPage defeated lazy-loading — changed to React.lazy + Suspense",
+      "JobWebSocket class was unused — useJobStream now delegates to JobWebSocket instead of reimplementing WS logic",
+      "MonacoEditorInner.tsx missing from file structure table — added",
+      "FilePatched for same path didn't re-fetch — added fileVersion counter to Zustand store as useEffect dep",
+      "Event dedup — store now skips events with duplicate event_id",
+      "Zustand store used raw type casts instead of type guards from events.ts — switched to isDraftCompleted/isFilePatched",
+      "LiveEditorPage changed to default export for React.lazy compatibility",
+      "Vite proxy missing changeOrigin for WS — added",
+      "API client test missing afterEach restore — added cleanup",
+      "Test import pattern updated for default export"
+    ],
+    "architectural_remaining": [
+      "User-added // HINT: comments lost when FilePatched triggers content re-fetch (spec §10.6). Needs a merge strategy: extract hints before overwrite, re-insert into new content. Deferred to implementation — design decision needed on whether hints are positional or appended."
+    ],
+    "important_remaining": [
+      "ConfirmationRequired event should open a modal (spec §10.3) — plan only shows it in StatusLine text. Needs Radix UI Dialog or simple modal component. Can add in P4-M1 implementation or defer to P4-M3 timeline/controls milestone.",
+      "No WebSocket reconnect with exponential backoff (spec §10.7). JobWebSocket.connect() is fire-once. Reconnect logic (backoff + toast) scoped for P4-M2 or P4-M4.",
+      "Monaco loaded from CDN by default (@monaco-editor/loader). Self-hosted deployments with no internet need bundled Monaco workers. Document CDN assumption; add self-host config option in P4-M5 polish.",
+      "Cost ticker not implemented (spec §10.3 mentions CostUpdate events). No CostUpdate event type exists in events.py. Deferred — tracked as P4-M4 history/controls scope.",
+      "CSRF token not sent in mutating API calls (spec §10.1). Existing API client omits X-CSRF-Token header. Should be added to ApiClient.request() for POST/PUT/DELETE. Low risk for same-origin SPA but spec-required."
+    ],
+    "deferred": [
+      "Radix UI primitives for accessible modals/menus (spec §10.1) — no modals needed in M1 scope",
+      "Sentry error tracking (spec §10.1) — explicitly P4-M5 scope",
+      "WCAG AA keyboard navigation and focus traps (spec §10.8) — explicitly P4-M5 scope",
+      "FileWriteRequested event referenced in spec §10.3 does not exist in events.py — DraftCompleted is the correct substitute"
+    ]
+  }
 }
