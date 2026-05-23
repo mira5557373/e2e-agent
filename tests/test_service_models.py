@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from e2e_agent.service.database import Base
-from e2e_agent.service.models import PAT, Project, User
+from e2e_agent.service.models import PAT, Flow, Job, Project, Run, User
 
 
 @pytest.fixture
@@ -131,3 +131,74 @@ class TestPATSchema:
         fetched = result.scalar_one()
         assert fetched.status == "valid"
         assert fetched.scope_validated is False
+
+
+class TestJobSchema:
+    def test_table_name(self):
+        assert Job.__tablename__ == "jobs"
+
+    def test_columns(self):
+        cols = {c.name for c in Job.__table__.columns}
+        assert cols == {
+            "id", "project_id", "mode", "status", "prompt", "scope",
+            "force_rerun", "sandbox_id", "created_at", "completed_at",
+        }
+
+    def test_project_fk(self):
+        fks = {fk.column.table.name for fk in Job.__table__.c.project_id.foreign_keys}
+        assert "projects" in fks
+
+    async def test_create_job(self, model_session):
+        user = User(email="job-owner@example.com", password_hash="h")
+        model_session.add(user)
+        await model_session.flush()
+        project = Project(
+            user_id=user.id,
+            git_url="https://github.com/t/r",
+            base_url="http://localhost:3000",
+        )
+        model_session.add(project)
+        await model_session.flush()
+        job = Job(project_id=project.id, mode="run")
+        model_session.add(job)
+        await model_session.commit()
+        result = await model_session.execute(select(Job))
+        fetched = result.scalar_one()
+        assert fetched.status == "queued"
+        assert fetched.force_rerun is False
+
+
+class TestFlowSchema:
+    def test_table_name(self):
+        assert Flow.__tablename__ == "flows"
+
+    def test_columns(self):
+        cols = {c.name for c in Flow.__table__.columns}
+        assert cols == {
+            "id", "job_id", "priority", "role", "route",
+            "intent_hash", "payload_json",
+        }
+
+    def test_job_fk(self):
+        fks = {fk.column.table.name for fk in Flow.__table__.c.job_id.foreign_keys}
+        assert "jobs" in fks
+
+
+class TestRunSchema:
+    def test_table_name(self):
+        assert Run.__tablename__ == "runs"
+
+    def test_columns(self):
+        cols = {c.name for c in Run.__table__.columns}
+        assert cols == {
+            "id", "job_id", "flow_id", "status", "iterations",
+            "cost_tokens", "cost_usd", "final_path", "started_at", "completed_at",
+        }
+
+    def test_job_fk(self):
+        fks = {fk.column.table.name for fk in Run.__table__.c.job_id.foreign_keys}
+        assert "jobs" in fks
+
+    def test_flow_fk(self):
+        fks = {fk.column.table.name for fk in Run.__table__.c.flow_id.foreign_keys}
+        assert "flows" in fks

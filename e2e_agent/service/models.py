@@ -42,6 +42,7 @@ class Project(Base):
 
     user: Mapped[User] = relationship(back_populates="projects")
     pats: Mapped[list[PAT]] = relationship(back_populates="project")
+    jobs: Mapped[list[Job]] = relationship(back_populates="project")
 
 
 class PAT(Base):
@@ -59,3 +60,55 @@ class PAT(Base):
 
     user: Mapped[User] = relationship(back_populates="pats")
     project: Mapped[Project] = relationship(back_populates="pats")
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    prompt: Mapped[str | None] = mapped_column(Text, default=None)
+    scope: Mapped[dict | None] = mapped_column(JSON, default=None)
+    force_rerun: Mapped[bool] = mapped_column(default=False)
+    sandbox_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+
+    project: Mapped[Project] = relationship(back_populates="jobs")
+    runs: Mapped[list[Run]] = relationship(back_populates="job")
+    flows: Mapped[list[Flow]] = relationship(back_populates="job")
+
+
+class Flow(Base):
+    __tablename__ = "flows"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id"), index=True)
+    priority: Mapped[int] = mapped_column(default=0)
+    role: Mapped[str] = mapped_column(String(20))
+    route: Mapped[str] = mapped_column(Text)
+    intent_hash: Mapped[str] = mapped_column(String(64))
+    payload_json: Mapped[dict | None] = mapped_column(JSON, default=None)
+
+    job: Mapped[Job] = relationship(back_populates="flows")
+
+
+class Run(Base):
+    __tablename__ = "runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id"), index=True)
+    flow_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("flows.id"), default=None
+    )
+    status: Mapped[str] = mapped_column(String(20), default="running")
+    iterations: Mapped[int] = mapped_column(default=0)
+    cost_tokens: Mapped[int] = mapped_column(default=0)
+    cost_usd: Mapped[float] = mapped_column(default=0.0)
+    final_path: Mapped[str | None] = mapped_column(Text, default=None)
+    started_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+
+    job: Mapped[Job] = relationship(back_populates="runs")
