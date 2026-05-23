@@ -99,6 +99,8 @@ def build_coordinator_config(
         budgets=budgets,
         auth_roles=auth_roles,
         concurrency=1,
+        visual_regression=cfg.visual_regression,
+        a11y=cfg.a11y,
     )
 
 
