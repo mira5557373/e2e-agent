@@ -9,6 +9,7 @@ from typing import Literal
 from e2e_agent.checkpoint import CheckpointWriter
 from e2e_agent.config import ProjectConfig
 from e2e_agent.coordinator.budgets import BudgetLedger
+from e2e_agent.coordinator.types import JobResult
 from e2e_agent.events import BudgetExhausted, BudgetWarning, ConfirmationRequired, EventBus
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
@@ -112,3 +113,23 @@ class RunContext:
             # P1: no interactive handler. P2+ will await a ConfirmationResponse
             # from the CLI skill or web service. Until then, fall back to cancel.
             self.cancelled = True
+
+    def build_result(self) -> JobResult:
+        """Snapshot self.results + self.budgets into a JobResult (spec §4.3)."""
+        if not self.results and (self._flows_cancelled > 0 or self._flows_abandoned > 0):
+            status: Literal["success", "partial", "failed"] = "failed"
+        elif self._flows_cancelled > 0 or self._flows_abandoned > 0:
+            status = "partial"
+        else:
+            status = "success"
+        return JobResult(
+            job_id=self.job_id,
+            status=status,
+            results=list(self.results),
+            budget=self.budgets.summary(),
+            flows_discovered=self._flows_discovered,
+            flows_completed=len(self.results),
+            flows_abandoned=self._flows_abandoned,
+            flows_cancelled=self._flows_cancelled,
+            duration_ms=int((time.monotonic() - self._start_time) * 1000),
+        )

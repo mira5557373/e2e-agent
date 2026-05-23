@@ -7,11 +7,12 @@ import pytest
 from e2e_agent.checkpoint import NullCheckpointWriter
 from e2e_agent.config import ProjectConfig, default_config_dict
 from e2e_agent.coordinator.budgets import BudgetLedger
+from e2e_agent.coordinator.types import JobResult
 from e2e_agent.events import BudgetExhausted, BudgetWarning, ConfirmationRequired, EventBus
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
 from e2e_agent.run_context import RunContext
-from e2e_agent.types import BudgetConfig, JobSpec
+from e2e_agent.types import BudgetConfig, BudgetUsage, JobSpec, RunArtifacts, RunReport
 
 
 class TestConfirmationRequired:
@@ -355,7 +356,10 @@ class TestConfirmOverrunContinueWithTopup:
 
         confirmations = [e for e in captured if isinstance(e, ConfirmationRequired)]
         assert len(confirmations) == 1
-        assert "budget" in confirmations[0].prompt.lower() or "continue" in confirmations[0].prompt.lower()
+        assert (
+            "budget" in confirmations[0].prompt.lower()
+            or "continue" in confirmations[0].prompt.lower()
+        )
         assert "stop" in confirmations[0].options
         assert "continue" in confirmations[0].options
 
@@ -379,3 +383,80 @@ class TestConfirmOverrunContinueWithTopup:
         )
         await ctx.confirm_overrun_or_stop()
         assert ctx.cancelled is True
+
+
+def _make_report(
+    flow_id: str,
+    status: str = "green",
+    iterations: int = 1,
+) -> RunReport:
+    return RunReport(
+        flow_id=flow_id,
+        test_id=f"tid-{flow_id}",
+        status=status,
+        iterations=iterations,
+        flake_runs_passed=3,
+        duration_ms=1000,
+        playwright_version="1.40.0",
+        final_path=f"tests/{flow_id}.spec.ts",
+        failure=None,
+        artifacts=RunArtifacts(
+            trace_zip_url=None,
+            video_url=None,
+            html_report_url=None,
+            screenshots=[],
+            har_url=None,
+            raw_logs_url=None,
+        ),
+        cost=BudgetUsage(tokens={}, usd={}, wall_seconds=1.0, iterations=1),
+        diff_vs_prior_green=None,
+    )
+
+
+class TestBuildResultEmpty:
+    def test_empty_results_success(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        result = ctx.build_result()
+
+        assert isinstance(result, JobResult)
+        assert result.job_id == "test-job-001"
+        assert result.status == "success"
+        assert result.results == []
+        assert result.flows_discovered == 0
+        assert result.flows_completed == 0
+        assert result.flows_abandoned == 0
+        assert result.flows_cancelled == 0
+
+    def test_budget_snapshot(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.budgets.record_tokens("author", 1000)
+        result = ctx.build_result()
+
+        assert isinstance(result.budget, BudgetUsage)
+        assert result.budget.tokens.get("author") == 1000
+
+    def test_duration_ms_positive(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        result = ctx.build_result()
+        assert 0 <= result.duration_ms < 5000
