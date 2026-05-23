@@ -1,3 +1,47 @@
+import { BrowserRouter, Route, Routes } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthProvider } from "./auth/AuthContext";
+import { Layout } from "./components/Layout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { ProjectListPage } from "./pages/ProjectListPage";
+import { ProjectDetailPage } from "./pages/ProjectDetailPage";
+import { JobSubmitPage } from "./pages/JobSubmitPage";
+import { JobDetailPage } from "./pages/JobDetailPage";
+import { SettingsPage } from "./pages/SettingsPage";
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+
 export default function App() {
-  return <div className="min-h-screen bg-gray-50">e2e-agent</div>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route
+              element={
+                <ProtectedRoute>
+                  <Layout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<ProjectListPage />} />
+              <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+              <Route
+                path="projects/:projectId/submit"
+                element={<JobSubmitPage />}
+              />
+              <Route path="jobs/:jobId" element={<JobDetailPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
 }
