@@ -15,6 +15,8 @@ from e2e_agent.coordinator.types import JobResult
 from e2e_agent.events import (
     BudgetExhausted,
     BudgetWarning,
+    ChoiceRequested,
+    ChoiceResolved,
     Event,
     FlowCompleted,
     IndexReady,
@@ -257,3 +259,51 @@ def test_format_duration_hours():
     assert _format_duration(5000) == "5s"
     assert _format_duration(90000) == "1m 30s"
     assert _format_duration(3661000) == "1h 1m 1s"
+
+
+class TestChoiceEventFormatting:
+    def test_choice_requested_is_surface_event(self):
+        ev = ChoiceRequested(**_base_event(), choice_id="c1", prompt="Pick", options=["a", "b"])
+        assert is_surface_event(ev)
+
+    def test_choice_resolved_is_surface_event(self):
+        ev = ChoiceResolved(**_base_event(), choice_id="c1", selected="a", resolved_by="user")
+        assert is_surface_event(ev)
+
+    def test_format_choice_requested_human(self):
+        ev = ChoiceRequested(
+            **_base_event(),
+            choice_id="c1",
+            prompt="Continue?",
+            options=["stop", "continue"],
+            default="stop",
+        )
+        out = format_event_human(ev)
+        assert "Choice needed" in out
+        assert "Continue?" in out
+        assert "stop (default)" in out
+        assert "continue" in out
+
+    def test_format_choice_resolved_human(self):
+        ev = ChoiceResolved(
+            **_base_event(),
+            choice_id="c1",
+            selected="continue",
+            resolved_by="user",
+        )
+        out = format_event_human(ev)
+        assert "Choice resolved" in out
+        assert "continue" in out
+        assert "user" in out
+
+    def test_format_choice_requested_json(self):
+        ev = ChoiceRequested(**_base_event(), choice_id="c1", prompt="Pick", options=["a", "b"])
+        out = format_event_json(ev)
+        assert '"type":"ChoiceRequested"' in out
+        assert '"choice_id":"c1"' in out
+
+    def test_format_choice_resolved_json(self):
+        ev = ChoiceResolved(**_base_event(), choice_id="c1", selected="a", resolved_by="timeout")
+        out = format_event_json(ev)
+        assert '"type":"ChoiceResolved"' in out
+        assert '"resolved_by":"timeout"' in out

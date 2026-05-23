@@ -11,6 +11,8 @@ from e2e_agent.events import (
     A11yReport,
     BudgetExhausted,
     BudgetWarning,
+    ChoiceRequested,
+    ChoiceResolved,
     Event,
     FailureClassified,
     FlowAbandoned,
@@ -46,6 +48,8 @@ SURFACE_TYPES: tuple[type[Event], ...] = (
     BudgetWarning,
     BudgetExhausted,
     RepairStarted,
+    ChoiceRequested,
+    ChoiceResolved,
     A11yReport,
     VisualRegression,
     LighthouseReport,
@@ -109,6 +113,11 @@ def format_event_human(event: Event) -> str:
             return f"[{ts}] Visual regression: {n} new baselines, {ch} changed"
         case LighthouseReport(summary=s):
             return f"[{ts}] Lighthouse: {s}"
+        case ChoiceRequested(prompt=prompt, options=opts, default=dflt):
+            opts_str = ", ".join(f"{o} (default)" if o == dflt else o for o in opts)
+            return f"[{ts}] Choice needed: {prompt} [{opts_str}]"
+        case ChoiceResolved(selected=sel, resolved_by=by):
+            return f"[{ts}] Choice resolved: {sel} (by {by})"
         case _:
             return f"[{ts}] [{type(event).__name__}] {event.level}"
 
