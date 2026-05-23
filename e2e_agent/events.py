@@ -192,6 +192,14 @@ class FlowStarted(Event):
 
 
 @dataclass
+class RepairStarted(Event):
+    """Emitted when repair mode begins processing a target spec (spec section 5.3)."""
+
+    spec_path: str = ""
+    target_count: int = 0
+
+
+@dataclass
 class FlowCompleted(Event):
     """Emitted when a flow finishes with a RunReport (spec section 7.2)."""
 
