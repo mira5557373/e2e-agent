@@ -86,12 +86,24 @@ def scaffold_playwright_config(project_root: Path, *, base_url: str) -> None:
     )
 
 
+def _scaffold_skill_md(project_root: Path) -> None:
+    """Write .claude/skills/e2e-agent/SKILL.md if it does not already exist."""
+    from e2e_agent.skill.template import SKILL_MD_TEMPLATE
+
+    skill_path = project_root / ".claude" / "skills" / "e2e-agent" / "SKILL.md"
+    if skill_path.exists():
+        return
+    skill_path.parent.mkdir(parents=True, exist_ok=True)
+    skill_path.write_text(SKILL_MD_TEMPLATE, encoding="utf-8")
+
+
 async def cmd_init(*, project_root: Path, yes: bool = False) -> int:
     """Scaffold .e2e-agent/ directory with config.yaml and .gitignore."""
     e2e_dir = project_root / ".e2e-agent"
     config_path = e2e_dir / "config.yaml"
 
     if config_path.exists():
+        _scaffold_skill_md(project_root)
         print(f"Already initialized: {config_path}")
         return SUCCESS
 
@@ -125,6 +137,7 @@ async def cmd_init(*, project_root: Path, yes: bool = False) -> int:
                 print("Failed to install Playwright. Install manually: npm i -D @playwright/test")
 
     scaffold_playwright_config(project_root, base_url=base_url)
+    _scaffold_skill_md(project_root)
 
     print(f"Detected framework: {fingerprint.name}")
     print(f"Initialized e2e-agent config at {config_path}")
