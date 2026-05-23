@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from e2e_agent.recipes.matcher import parse_dep_constraint
+from e2e_agent.recipes.matcher import check_dep_match, parse_dep_constraint
+from e2e_agent.recipes.types import DepConstraint
 
 
 class TestParseDepConstraint:
@@ -71,3 +72,69 @@ class TestParseDepConstraint:
         assert dc.name == ""
         assert dc.op == "any"
         assert dc.version is None
+
+
+class TestCheckDepMatch:
+    def test_present_any(self):
+        dc = DepConstraint(name="next", op="any", version=None)
+        assert check_dep_match(dc, {"next": "^14.0.0"}) is True
+
+    def test_missing(self):
+        dc = DepConstraint(name="next-auth", op="any", version=None)
+        assert check_dep_match(dc, {"next": "^14.0.0"}) is False
+
+    def test_gte_match(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(4,))
+        assert check_dep_match(dc, {"next-auth": "^4.22.1"}) is True
+
+    def test_gte_no_match(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(5,))
+        assert check_dep_match(dc, {"next-auth": "^4.22.1"}) is False
+
+    def test_lt_match(self):
+        dc = DepConstraint(name="next", op="<", version=(15,))
+        assert check_dep_match(dc, {"next": "^14.2.0"}) is True
+
+    def test_lt_no_match(self):
+        dc = DepConstraint(name="next", op="<", version=(14,))
+        assert check_dep_match(dc, {"next": "^14.2.0"}) is False
+
+    def test_exact_prefix_match(self):
+        dc = DepConstraint(name="react", op="=", version=(18,))
+        assert check_dep_match(dc, {"react": "^18.2.0"}) is True
+
+    def test_exact_prefix_no_match(self):
+        dc = DepConstraint(name="react", op="=", version=(17,))
+        assert check_dep_match(dc, {"react": "^18.2.0"}) is False
+
+    def test_star_version(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(4,))
+        assert check_dep_match(dc, {"next-auth": "*"}) is False
+
+    def test_latest_version(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(4,))
+        assert check_dep_match(dc, {"next-auth": "latest"}) is False
+
+    def test_tilde_cleaned(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(4,))
+        assert check_dep_match(dc, {"next-auth": "~4.22.1"}) is True
+
+    def test_workspace_protocol(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(4,))
+        assert check_dep_match(dc, {"next-auth": "workspace:^4.22.1"}) is True
+
+    def test_gte_boundary(self):
+        dc = DepConstraint(name="next-auth", op=">=", version=(5,))
+        assert check_dep_match(dc, {"next-auth": "^5.0.0-beta.25"}) is True
+
+    def test_lt_boundary(self):
+        dc = DepConstraint(name="next-auth", op="<", version=(5,))
+        assert check_dep_match(dc, {"next-auth": "^5.0.0"}) is False
+
+    def test_gt_match(self):
+        dc = DepConstraint(name="react", op=">", version=(17,))
+        assert check_dep_match(dc, {"react": "^18.2.0"}) is True
+
+    def test_lte_match(self):
+        dc = DepConstraint(name="react", op="<=", version=(18,))
+        assert check_dep_match(dc, {"react": "^18.0.0"}) is True

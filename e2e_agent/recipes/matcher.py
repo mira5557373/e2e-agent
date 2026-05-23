@@ -41,3 +41,52 @@ def _parse_version(ver_str: str) -> tuple[int, ...]:
         except ValueError:
             break
     return tuple(parts) if parts else (0,)
+
+
+def check_dep_match(constraint: DepConstraint, dependencies: dict[str, str]) -> bool:
+    """Check if a dependency constraint is satisfied by actual dependencies."""
+    if constraint.name not in dependencies:
+        return False
+    if constraint.op == "any":
+        return True
+    raw_version = dependencies[constraint.name]
+    actual = _clean_version(raw_version)
+    if actual is None:
+        return False
+    return _compare_versions(actual, constraint.op, constraint.version or (0,))
+
+
+def _clean_version(raw: str) -> tuple[int, ...] | None:
+    """Clean version from package.json: '^4.22.1' -> (4, 22, 1). None if unparseable."""
+    cleaned = raw
+    if ":" in cleaned:
+        cleaned = cleaned.split(":", 1)[1]
+    cleaned = cleaned.lstrip("^~>=< ")
+    if not cleaned or cleaned in ("*", "latest", "next"):
+        return None
+    base = cleaned.split("-")[0]
+    parts: list[int] = []
+    for part in base.split("."):
+        try:
+            parts.append(int(part))
+        except ValueError:
+            break
+    return tuple(parts) if parts else None
+
+
+def _compare_versions(actual: tuple[int, ...], op: str, required: tuple[int, ...]) -> bool:
+    """Compare version tuples using the given operator."""
+    if op == "=":
+        return actual[: len(required)] == required
+    max_len = max(len(actual), len(required))
+    a = actual + (0,) * (max_len - len(actual))
+    r = required + (0,) * (max_len - len(required))
+    if op == ">=":
+        return a >= r
+    if op == ">":
+        return a > r
+    if op == "<=":
+        return a <= r
+    if op == "<":
+        return a < r
+    return False
