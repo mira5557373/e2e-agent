@@ -3,6 +3,7 @@
 from e2e_agent.service.routers.admin import admin_router
 from e2e_agent.service.routers.auth_router import auth_router
 from e2e_agent.service.routers.deps import load_user_job, load_user_project
+from e2e_agent.service.routers.editor import editor_router
 from e2e_agent.service.routers.jobs import jobs_router
 from e2e_agent.service.routers.me import me_router
 from e2e_agent.service.routers.projects import project_router
@@ -82,6 +83,7 @@ __all__ = [
     "check_monthly_jobs",
     "count_concurrent_jobs",
     "count_monthly_jobs",
+    "editor_router",
     "get_quota_usage",
     "job_response_from_model",
     "jobs_router",
