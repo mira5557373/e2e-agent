@@ -4,10 +4,52 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import time as _time
 from typing import TYPE_CHECKING
 
+from e2e_agent.events import (
+    BudgetExhausted,
+    BudgetWarning,
+    Event,
+    FailureClassified,
+    FlowAbandoned,
+    FlowCompleted,
+    FlowDiscovered,
+    FlowsPlanned,
+    FlowStarted,
+    IndexReady,
+    JobCompleted,
+    JobFailed,
+    JobStarted,
+    TestRunCompleted,
+)
+
 if TYPE_CHECKING:
-    from e2e_agent.events import Event
+    from e2e_agent.coordinator.types import JobResult
+
+SURFACE_TYPES: tuple[type[Event], ...] = (
+    JobStarted,
+    JobCompleted,
+    JobFailed,
+    IndexReady,
+    FlowDiscovered,
+    FlowsPlanned,
+    FlowStarted,
+    FlowCompleted,
+    FlowAbandoned,
+    TestRunCompleted,
+    FailureClassified,
+    BudgetWarning,
+    BudgetExhausted,
+)
+
+__all__ = [
+    "SURFACE_TYPES",
+    "format_event_human",
+    "format_event_json",
+    "format_job_summary",
+    "is_surface_event",
+]
 
 
 def format_event_json(event: Event) -> str:
@@ -17,4 +59,75 @@ def format_event_json(event: Event) -> str:
     return json.dumps(d, default=str, separators=(",", ":"))
 
 
-__all__ = ["format_event_json"]
+def _ts(timestamp: float) -> str:
+    return _time.strftime("%H:%M:%S", _time.localtime(timestamp))
+
+
+def format_event_human(event: Event) -> str:
+    """Format an event as a single human-readable line for CLI output."""
+    ts = _ts(event.timestamp)
+    match event:
+        case JobStarted(mode=mode):
+            return f"[{ts}] Job started (mode={mode})"
+        case IndexReady(framework=fw, routes=r, components=c, endpoints=e):
+            return f"[{ts}] Index ready: {fw} — {r} routes, {c} components, {e} endpoints"
+        case FlowDiscovered(title=title, priority=pri):
+            return f"[{ts}] Flow discovered: {title} ({pri})"
+        case FlowsPlanned(total_discovered=n, total_skipped=s):
+            return f"[{ts}] {n} flows planned, {s} skipped"
+        case FlowStarted(flow_title=title, priority=pri):
+            return f"[{ts}] Flow started: {title} ({pri})"
+        case FlowCompleted(status=st, iterations=it, duration_ms=ms):
+            return f"[{ts}] Flow completed: {st} ({it} iterations, {ms}ms)"
+        case FlowAbandoned(reason=reason):
+            return f"[{ts}] Flow abandoned: {reason}"
+        case TestRunCompleted(spec_path=sp, status=st, duration_ms=ms):
+            return f"[{ts}] Test run: {st} — {sp} ({ms}ms)"
+        case FailureClassified(top_kind=kind, top_confidence=conf):
+            return f"[{ts}] Failure classified: {kind} (confidence={conf:.0%})"
+        case BudgetWarning(tokens_used=t, tokens_limit=lim):
+            return f"[{ts}] Budget warning: {t}/{lim} tokens used"
+        case BudgetExhausted(reason=reason):
+            return f"[{ts}] Budget exhausted: {reason}"
+        case JobCompleted(status=st, result_count=n, total_usd=usd):
+            return f"[{ts}] Job complete: {st} ({n} results, ${usd:.2f})"
+        case JobFailed(reason=reason, error=err):
+            return f"[{ts}] Job failed: {reason} — {err}"
+        case _:
+            return f"[{ts}] [{type(event).__name__}] {event.level}"
+
+
+def is_surface_event(event: Event) -> bool:
+    """Return True if the event type should be surfaced in CLI output."""
+    return isinstance(event, SURFACE_TYPES)
+
+
+def _format_duration(ms: int) -> str:
+    """Format milliseconds as a human-readable duration string."""
+    s = ms // 1000
+    if s < 60:
+        return f"{s}s"
+    if s < 3600:
+        m, s = divmod(s, 60)
+        return f"{m}m {s}s"
+    h, remainder = divmod(s, 3600)
+    m, s = divmod(remainder, 60)
+    return f"{h}h {m}m {s}s"
+
+
+def format_job_summary(result: JobResult) -> str:
+    """Format a JobResult as a multi-line human-readable summary."""
+    lines = [
+        "",
+        f"Status:    {result.status}",
+        f"Flows:     {result.flows_discovered} discovered, {result.flows_completed} completed",
+    ]
+    if result.flows_abandoned:
+        lines.append(f"Abandoned: {result.flows_abandoned}")
+    if result.flows_cancelled:
+        lines.append(f"Cancelled: {result.flows_cancelled}")
+    total_usd = sum(result.budget.usd.values()) if result.budget.usd else 0.0
+    if total_usd > 0:
+        lines.append(f"Cost:      ${total_usd:.2f}")
+    lines.append(f"Duration:  {_format_duration(result.duration_ms)}")
+    return "\n".join(lines)
