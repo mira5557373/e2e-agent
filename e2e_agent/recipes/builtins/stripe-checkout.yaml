@@ -1,0 +1,14 @@
+name: stripe-checkout
+concern: payment
+version: 1
+match:
+  dependencies:
+    - "@stripe/stripe-js"
+prompt_context: |
+  This project uses Stripe for payment processing via @stripe/stripe-js.
+  - Checkout: Stripe Checkout Sessions redirect to Stripe-hosted payment page
+  - Elements: Stripe Elements for embedded payment forms
+  - Webhooks: /api/webhooks/stripe handles payment events
+  - Test mode: use Stripe test card numbers (4242424242424242)
+  - Payment intent confirmation requires waiting for redirect back from Stripe
+  - Success/cancel URLs configured in checkout session creation
