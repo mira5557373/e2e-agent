@@ -132,3 +132,81 @@ class TestAsyncMain:
 
             code = await async_main(["run"])
         assert code == INTERNAL_ERROR
+
+
+class TestPackageExports:
+    def test_cli_exports_main(self):
+        from e2e_agent.cli import async_main, build_parser, main
+
+        assert callable(main)
+        assert callable(async_main)
+        assert callable(build_parser)
+
+    def test_cli_exports_exit_codes(self):
+        from e2e_agent.cli.exit_codes import (  # noqa: F401
+            AUTH_ERROR,
+            BUDGET_EXHAUSTED,
+            CONFIG_ERROR,
+            INTERNAL_ERROR,
+            PARTIAL,
+            SUCCESS,
+            TARGET_UNREACHABLE,
+            USER_CANCELLED,
+            VERSION_MISMATCH,
+        )
+
+    def test_cli_exports_commands(self):
+        from e2e_agent.cli.doctor_cmd import cmd_doctor
+        from e2e_agent.cli.init_cmd import cmd_init
+        from e2e_agent.cli.run_cmd import cmd_run
+        from e2e_agent.cli.status_cmd import cmd_status
+
+        assert callable(cmd_init)
+        assert callable(cmd_doctor)
+        assert callable(cmd_run)
+        assert callable(cmd_status)
+
+
+class TestCLIIntegration:
+    async def test_init_then_status(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "package.json").write_text('{"name":"test"}')
+        from e2e_agent.cli.main import async_main
+
+        code = await async_main(["init", "--yes"])
+        assert code == SUCCESS
+
+        code = await async_main(["status"])
+        assert code == SUCCESS
+        captured = capsys.readouterr()
+        assert "no active job" in captured.out.lower()
+
+    async def test_run_dry_run_with_valid_config(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "package.json").write_text('{"name":"test"}')
+        from e2e_agent.cli.main import async_main
+
+        await async_main(["init", "--yes"])
+
+        from unittest.mock import AsyncMock, patch
+
+        from e2e_agent.coordinator.types import JobResult
+        from e2e_agent.types import BudgetUsage
+
+        mock_result = JobResult(
+            job_id="j1",
+            status="success",
+            results=[],
+            budget=BudgetUsage(tokens={}, usd={}, wall_seconds=1.0, iterations=0),
+            flows_discovered=0,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=1000,
+        )
+        mock_session = AsyncMock()
+        mock_session.run_job.return_value = mock_result
+
+        with patch("e2e_agent.cli.run_cmd.CoordinatorSession", return_value=mock_session):
+            code = await async_main(["run", "--dry-run"])
+        assert code == SUCCESS
