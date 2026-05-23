@@ -22,6 +22,7 @@ class ServiceConfig(BaseModel):
     single_tenant: bool = False
     single_tenant_token: str | None = None
     debug: bool = False
+    frontend_dist_dir: str | None = None
     sandbox_image: str = "e2e-agent-sandbox:latest"
     sandbox_cpus: int = 2
     sandbox_memory_mb: int = 4096

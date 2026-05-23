@@ -93,6 +93,8 @@ class TestPackageExports:
             "me_router",
             "project_router",
             "stream_router",
+            "auth_router",
+            "mount_frontend",
         }
         assert expected == set(svc.__all__)
 

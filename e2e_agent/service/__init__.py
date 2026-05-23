@@ -34,6 +34,7 @@ from e2e_agent.service.routers import (
     project_router,
     stream_router,
 )
+from e2e_agent.service.static import mount_frontend
 
 __all__ = [
     "ArtifactKind",
@@ -65,6 +66,7 @@ __all__ = [
     "create_session_factory",
     "jobs_router",
     "me_router",
+    "mount_frontend",
     "project_router",
     "stream_router",
 ]
