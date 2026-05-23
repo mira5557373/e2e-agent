@@ -342,3 +342,80 @@ class TestRouterWiring:
     async def test_admin_user_quotas_in_openapi(self, api_app):
         openapi = api_app.openapi()
         assert "/admin/users/{user_id}/quotas" in openapi["paths"]
+
+
+class TestQuotaLifecycleIntegration:
+    async def test_full_quota_enforcement_and_observability(
+        self, api_app, api_client, api_user, api_admin
+    ):
+        """End-to-end: create jobs until blocked, verify audit + quota endpoints."""
+        user, user_token = api_user
+        admin, admin_token = api_admin
+
+        # Create a project
+        resp = await api_client.post(
+            "/projects",
+            json={
+                "git_url": "https://github.com/u/integ",
+                "pat": "ghp_test",
+                "base_url": "https://integ.test",
+            },
+            headers=auth_headers(user_token),
+        )
+        assert resp.status_code == 201
+        project_id = resp.json()["id"]
+
+        # Set a low monthly limit for test speed
+        api_app.state.config.monthly_job_limit = 2
+
+        # Create 2 jobs (should succeed)
+        for _ in range(2):
+            resp = await api_client.post(
+                f"/projects/{project_id}/jobs",
+                json={"mode": "run"},
+                headers=auth_headers(user_token),
+            )
+            assert resp.status_code == 201
+
+        # Third job should be blocked
+        resp = await api_client.post(
+            f"/projects/{project_id}/jobs",
+            json={"mode": "run"},
+            headers=auth_headers(user_token),
+        )
+        assert resp.status_code == 429
+        assert "monthly" in resp.json()["detail"]
+
+        # User can see their quota usage
+        resp = await api_client.get("/me/quotas", headers=auth_headers(user_token))
+        assert resp.status_code == 200
+        usage = resp.json()
+        assert usage["monthly_jobs"] == 2
+        assert usage["monthly_limit"] == 2
+
+        # Admin can see the user's quota usage
+        resp = await api_client.get(
+            f"/admin/users/{user.id}/quotas",
+            headers=auth_headers(admin_token),
+        )
+        assert resp.status_code == 200
+        assert resp.json()["monthly_jobs"] == 2
+
+        # Admin can see the audit log entry for the quota violation
+        resp = await api_client.get(
+            "/admin/audit",
+            params={"action": "quota_monthly_blocked"},
+            headers=auth_headers(admin_token),
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] >= 1
+        assert data["entries"][0]["target_id"] == project_id
+
+        # Admin can list all jobs
+        resp = await api_client.get(
+            "/admin/jobs",
+            headers=auth_headers(admin_token),
+        )
+        assert resp.status_code == 200
+        assert resp.json()["total"] >= 2
