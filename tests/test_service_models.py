@@ -327,3 +327,71 @@ class TestAllTablesComplete:
             )
             tables = {row[0] for row in result.fetchall()}
         assert self.EXPECTED_TABLES.issubset(tables)
+
+
+class TestRelationshipNavigation:
+    async def test_user_to_projects(self, model_session):
+        user = User(email="nav-user@example.com", password_hash="h")
+        model_session.add(user)
+        await model_session.flush()
+        p1 = Project(
+            user_id=user.id, git_url="https://github.com/a/b", base_url="http://localhost:3000"
+        )
+        p2 = Project(
+            user_id=user.id, git_url="https://github.com/c/d", base_url="http://localhost:3001"
+        )
+        model_session.add_all([p1, p2])
+        await model_session.commit()
+        await model_session.refresh(user, ["projects"])
+        assert len(user.projects) == 2
+
+    async def test_project_to_user(self, model_session):
+        user = User(email="nav-owner@example.com", password_hash="h")
+        model_session.add(user)
+        await model_session.flush()
+        project = Project(
+            user_id=user.id, git_url="https://github.com/e/f", base_url="http://localhost:3000"
+        )
+        model_session.add(project)
+        await model_session.commit()
+        await model_session.refresh(project, ["user"])
+        assert project.user.email == "nav-owner@example.com"
+
+    async def test_job_to_runs(self, model_session):
+        user = User(email="nav-job@example.com", password_hash="h")
+        model_session.add(user)
+        await model_session.flush()
+        project = Project(
+            user_id=user.id, git_url="https://github.com/g/h", base_url="http://localhost:3000"
+        )
+        model_session.add(project)
+        await model_session.flush()
+        job = Job(project_id=project.id, mode="run")
+        model_session.add(job)
+        await model_session.flush()
+        run = Run(job_id=job.id)
+        model_session.add(run)
+        await model_session.commit()
+        await model_session.refresh(job, ["runs"])
+        assert len(job.runs) == 1
+
+    async def test_job_to_events(self, model_session):
+        user = User(email="nav-evt@example.com", password_hash="h")
+        model_session.add(user)
+        await model_session.flush()
+        project = Project(
+            user_id=user.id, git_url="https://github.com/i/j", base_url="http://localhost:3000"
+        )
+        model_session.add(project)
+        await model_session.flush()
+        job = Job(project_id=project.id, mode="run")
+        model_session.add(job)
+        await model_session.flush()
+        evt = EventRow(
+            job_id=job.id, seq=1, event_id="01ABCDEFGHIJKLMNOPQRSTUVWX", type="JobStarted"
+        )
+        model_session.add(evt)
+        await model_session.commit()
+        await model_session.refresh(job, ["events"])
+        assert len(job.events) == 1
+        assert job.events[0].type == "JobStarted"
