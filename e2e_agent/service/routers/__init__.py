@@ -3,6 +3,7 @@
 from e2e_agent.service.routers.admin import admin_router
 from e2e_agent.service.routers.deps import load_user_job, load_user_project
 from e2e_agent.service.routers.jobs import jobs_router
+from e2e_agent.service.routers.me import me_router
 from e2e_agent.service.routers.projects import project_router
 from e2e_agent.service.routers.quotas import (
     CONCURRENT_LIMIT,
@@ -50,6 +51,7 @@ __all__ = [
     "jobs_router",
     "load_user_job",
     "load_user_project",
+    "me_router",
     "project_router",
     "project_response_from_model",
     "stream_router",
