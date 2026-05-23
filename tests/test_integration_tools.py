@@ -147,3 +147,304 @@ class TestDefaultTimeouts:
         for group in P1_ACTIVE_GROUPS:
             assert group in DEFAULT_TIMEOUTS, f"No default timeout for {group}"
             assert DEFAULT_TIMEOUTS[group] > 0
+
+
+class TestP1PackageExports:
+    """All P1 packages export their documented public API."""
+
+    def test_coordinator_exports(self) -> None:
+        from e2e_agent.coordinator import (
+            BudgetLedger,
+            CoordinatorConfig,
+            CoordinatorSession,
+            JobResult,
+            build_run_report,
+            coverage_skip,
+            flow_key,
+            run_one_flow,
+            update_coverage,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                build_run_report,
+                coverage_skip,
+                flow_key,
+                run_one_flow,
+                update_coverage,
+            ]
+        )
+        # Verify classes are importable (not callable checks — they're types)
+        assert BudgetLedger is not None
+        assert CoordinatorConfig is not None
+        assert CoordinatorSession is not None
+        assert JobResult is not None
+
+    def test_explorer_exports(self) -> None:
+        from e2e_agent.explorer import (
+            CandidateFlow,
+            ExplorerConfig,
+            ExplorerSession,
+            StoppingResult,
+            candidate_to_flowspec,
+            check_stopping,
+            classify_priority,
+            dedup_flows,
+            intent_hash,
+            is_api_route,
+            quick_scan,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                candidate_to_flowspec,
+                check_stopping,
+                classify_priority,
+                dedup_flows,
+                intent_hash,
+                is_api_route,
+                quick_scan,
+            ]
+        )
+        assert CandidateFlow is not None
+        assert ExplorerConfig is not None
+        assert ExplorerSession is not None
+        assert StoppingResult is not None
+
+    def test_author_exports(self) -> None:
+        from e2e_agent.author import (
+            AuthorConfig,
+            AuthorResult,
+            AuthorSession,
+            FixtureStatus,
+            RepairContext,
+            ValidationResult,
+            apply_failure_fix,
+            build_selectors_used,
+            derive_spec_path,
+            detect_fixture_status,
+            extract_imports,
+            flow_group,
+            flow_slug,
+            generate_repair_diff,
+            render_assertion,
+            render_spec,
+            run_validation_loop,
+            scaffold_auth_fixture,
+            scaffold_test_fixtures,
+            selector_for_button,
+            selector_for_field,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                apply_failure_fix,
+                build_selectors_used,
+                derive_spec_path,
+                detect_fixture_status,
+                extract_imports,
+                flow_group,
+                flow_slug,
+                generate_repair_diff,
+                render_assertion,
+                render_spec,
+                run_validation_loop,
+                scaffold_auth_fixture,
+                scaffold_test_fixtures,
+                selector_for_button,
+                selector_for_field,
+            ]
+        )
+        assert AuthorConfig is not None
+        assert AuthorResult is not None
+        assert AuthorSession is not None
+        assert FixtureStatus is not None
+        assert RepairContext is not None
+        assert ValidationResult is not None
+
+    def test_debugger_exports(self) -> None:
+        from e2e_agent.debugger import (
+            DebuggerConfig,
+            DebuggerResult,
+            DebuggerSession,
+            FixProposal,
+            FlakeResult,
+            IterationRecord,
+            RunResult,
+            classify,
+            extract_signals,
+            has_progressed,
+            is_infinite_loop,
+            observe_fix,
+            propose_fix,
+            run_flake_check,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                classify,
+                extract_signals,
+                has_progressed,
+                is_infinite_loop,
+                observe_fix,
+                propose_fix,
+                run_flake_check,
+            ]
+        )
+        assert DebuggerConfig is not None
+        assert DebuggerResult is not None
+        assert DebuggerSession is not None
+        assert FixProposal is not None
+        assert FlakeResult is not None
+        assert IterationRecord is not None
+        assert RunResult is not None
+
+    def test_knowledge_exports(self) -> None:
+        from e2e_agent.knowledge import (
+            CURRENT_SCHEMA_VERSION,
+            KnowledgeStore,
+            StoreBackend,
+            migrate_entry,
+        )
+
+        assert isinstance(CURRENT_SCHEMA_VERSION, int)
+        assert callable(migrate_entry)
+        assert KnowledgeStore is not None
+        assert StoreBackend is not None
+
+    def test_indexer_exports(self) -> None:
+        from e2e_agent.indexer import (
+            ComponentInfo,
+            EndpointInfo,
+            FrameworkFingerprint,
+            MonorepoInfo,
+            ProjectIndex,
+            RouteInfo,
+            build_or_load_incremental,
+            detect_framework,
+            detect_monorepo,
+            find_source_dir,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                build_or_load_incremental,
+                detect_framework,
+                detect_monorepo,
+                find_source_dir,
+            ]
+        )
+        assert ComponentInfo is not None
+        assert EndpointInfo is not None
+        assert FrameworkFingerprint is not None
+        assert MonorepoInfo is not None
+        assert ProjectIndex is not None
+        assert RouteInfo is not None
+
+    def test_skill_exports(self) -> None:
+        from e2e_agent.skill import (
+            CHAT_VISIBLE_TYPES,
+            CLI_MIN_VERSION,
+            SKILL_MD_TEMPLATE,
+            check_cli_version,
+            digest_events,
+            exit_message,
+            format_confirmation_prompt,
+            format_for_chat,
+            format_skill_report,
+            is_chat_visible,
+            parse_version,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                check_cli_version,
+                digest_events,
+                exit_message,
+                format_confirmation_prompt,
+                format_for_chat,
+                format_skill_report,
+                is_chat_visible,
+                parse_version,
+            ]
+        )
+        assert isinstance(CHAT_VISIBLE_TYPES, (set, frozenset, list, tuple))
+        assert isinstance(CLI_MIN_VERSION, (str, tuple))
+        assert isinstance(SKILL_MD_TEMPLATE, str)
+
+    def test_cli_exports(self) -> None:
+        from e2e_agent.cli import async_main, build_parser, main
+
+        assert callable(main)
+        assert callable(async_main)
+        assert callable(build_parser)
+
+    def test_runner_exports(self) -> None:
+        from e2e_agent.runner import (
+            ParsedResult,
+            PlaywrightOutput,
+            TestSuite,
+            output_to_run_result,
+            parse_json_report,
+            register_runner_tools,
+            run_spec,
+            runner_parse_result,
+            runner_run,
+            runner_update_snapshots,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                output_to_run_result,
+                parse_json_report,
+                register_runner_tools,
+                run_spec,
+                runner_parse_result,
+                runner_run,
+                runner_update_snapshots,
+            ]
+        )
+        assert ParsedResult is not None
+        assert PlaywrightOutput is not None
+        assert TestSuite is not None
+
+    def test_existing_tests_exports(self) -> None:
+        from e2e_agent.existing_tests import (
+            ConventionReport,
+            CoverageEntry,
+            TestFileInfo,
+            et_conventions,
+            et_coverage,
+            et_list,
+            et_read,
+            extract_conventions,
+            list_test_files,
+            load_coverage,
+            read_test_file,
+            register_existing_tests_tools,
+        )
+
+        assert all(
+            callable(f)
+            for f in [
+                et_conventions,
+                et_coverage,
+                et_list,
+                et_read,
+                extract_conventions,
+                list_test_files,
+                load_coverage,
+                read_test_file,
+                register_existing_tests_tools,
+            ]
+        )
+        assert ConventionReport is not None
+        assert CoverageEntry is not None
+        assert TestFileInfo is not None
