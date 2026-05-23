@@ -147,3 +147,55 @@ class TestLoadBuiltinRecipes:
         (builtins / "readme.txt").write_text("not a recipe", encoding="utf-8")
         recipes = load_builtin_recipes(builtins_dir=builtins)
         assert len(recipes) == 1
+
+
+class TestBuiltinRecipeValidation:
+    """Validate all shipped built-in recipes load and have correct structure."""
+
+    def test_all_load_without_error(self):
+        recipes = load_builtin_recipes()
+        assert len(recipes) >= 6
+
+    def test_unique_names(self):
+        recipes = load_builtin_recipes()
+        names = [r.name for r in recipes]
+        assert len(names) == len(set(names)), f"duplicate names: {names}"
+
+    def test_all_have_concern(self):
+        recipes = load_builtin_recipes()
+        for r in recipes:
+            assert r.concern in RecipeConcern, f"{r.name} has invalid concern"
+
+    def test_auth_recipes_have_login_template(self):
+        recipes = load_builtin_recipes()
+        auth = [r for r in recipes if r.concern == RecipeConcern.AUTH]
+        assert len(auth) >= 5
+        for r in auth:
+            assert r.login_template is not None, f"{r.name} missing login_template"
+            assert len(r.login_template.strip()) > 0
+
+    def test_all_have_prompt_context(self):
+        recipes = load_builtin_recipes()
+        for r in recipes:
+            assert r.prompt_context.strip(), f"{r.name} missing prompt_context"
+
+    def test_all_have_match_constraints(self):
+        recipes = load_builtin_recipes()
+        for r in recipes:
+            has_deps = len(r.match.dependencies) > 0
+            has_framework = r.match.framework is not None
+            has_config = len(r.match.config_files) > 0
+            assert has_deps or has_framework or has_config, f"{r.name} has no match constraints"
+
+    def test_expected_recipe_names(self):
+        recipes = load_builtin_recipes()
+        names = {r.name for r in recipes}
+        expected = {
+            "next-auth",
+            "nextauth-v5",
+            "auth0",
+            "clerk",
+            "supabase-auth",
+            "stripe-checkout",
+        }
+        assert expected <= names
