@@ -98,3 +98,42 @@ class TestCheckDailyWalltime:
             await session.commit()
             result = await check_daily_walltime(session, user.id, limit_seconds=3600)
             assert result is False
+
+
+class TestQuotaConfig:
+    def test_default_monthly_limit(self):
+        from e2e_agent.service.config import ServiceConfig
+
+        cfg = ServiceConfig(
+            database_url="sqlite+aiosqlite:///:memory:",
+            secret_key="x" * 32,
+        )
+        assert cfg.monthly_job_limit == 50
+
+    def test_default_daily_walltime_limit(self):
+        from e2e_agent.service.config import ServiceConfig
+
+        cfg = ServiceConfig(
+            database_url="sqlite+aiosqlite:///:memory:",
+            secret_key="x" * 32,
+        )
+        assert cfg.daily_walltime_limit_s == 14400
+
+    def test_default_artifact_storage_limit(self):
+        from e2e_agent.service.config import ServiceConfig
+
+        cfg = ServiceConfig(
+            database_url="sqlite+aiosqlite:///:memory:",
+            secret_key="x" * 32,
+        )
+        assert cfg.artifact_storage_limit_bytes == 21_474_836_480
+
+    def test_custom_monthly_limit(self):
+        from e2e_agent.service.config import ServiceConfig
+
+        cfg = ServiceConfig(
+            database_url="sqlite+aiosqlite:///:memory:",
+            secret_key="x" * 32,
+            monthly_job_limit=100,
+        )
+        assert cfg.monthly_job_limit == 100

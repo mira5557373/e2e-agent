@@ -16,6 +16,9 @@ class ServiceConfig(BaseModel):
     s3_endpoint: str | None = None
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     max_concurrent_jobs_per_user: int = 2
+    monthly_job_limit: int = 50
+    daily_walltime_limit_s: int = 14400
+    artifact_storage_limit_bytes: int = 21_474_836_480  # 20 GB
     single_tenant: bool = False
     single_tenant_token: str | None = None
     debug: bool = False
