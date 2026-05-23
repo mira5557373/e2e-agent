@@ -5,7 +5,6 @@ Validates spec §9.5: concurrent/monthly/walltime/storage limits.
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from httpx import AsyncClient
 
 from e2e_agent.service.models import ArtifactMeta, Job
@@ -16,8 +15,6 @@ from e2e_agent.service.routers.quotas import (
     check_monthly_jobs,
 )
 from tests.conftest import auth_headers
-
-pytestmark = pytest.mark.asyncio
 
 
 class TestConcurrentJobQuota:
@@ -81,6 +78,15 @@ class TestMonthlyJobQuota:
 
 
 class TestWalltimeQuota:
+    async def test_allows_under_limit(self, api_app, api_user, p3_project):
+        async with api_app.state.session_factory() as session:
+            ok = await check_daily_walltime(
+                session,
+                api_user[0].id,
+                limit_seconds=3600,
+            )
+        assert ok is True
+
     async def test_blocks_when_exceeded(self, api_app, api_user, p3_project):
         """Walltime uses (completed_at - created_at) for today's completed jobs."""
         now = datetime.now(UTC)
@@ -105,6 +111,15 @@ class TestWalltimeQuota:
 
 
 class TestStorageQuota:
+    async def test_allows_under_limit(self, api_app, api_user, p3_project, p3_job):
+        async with api_app.state.session_factory() as session:
+            ok = await check_artifact_storage(
+                session,
+                api_user[0].id,
+                limit_bytes=21_474_836_480,
+            )
+        assert ok is True
+
     async def test_blocks_when_exceeded(self, api_app, api_user, p3_project, p3_job):
         async with api_app.state.session_factory() as session:
             session.add(
