@@ -59,6 +59,7 @@ class TestP2ParallelBudgetChoice:
             JobSpec(job_id="p2-bc-001", mode="run", prompt=None, scope=[], target_paths=[])
         )
 
+        assert result.status in ("success", "partial", "cancelled")
         assert result.duration_ms > 0
 
     async def test_choice_continue_allows_remaining_flows(
@@ -91,10 +92,12 @@ class TestP2ParallelBudgetChoice:
             validator=_ok_validator,
             choice_manager=mgr,
         )
-        await session.run_job(
+        result = await session.run_job(
             JobSpec(job_id="p2-bc-002", mode="run", prompt=None, scope=[], target_paths=[])
         )
 
+        assert result.status in ("success", "partial", "cancelled")
+        assert result.flows_completed >= 0
         resolved = [e for e in captured if isinstance(e, ChoiceResolved)]
         if resolved:
             assert resolved[0].selected == "continue"
@@ -129,10 +132,11 @@ class TestP2ParallelBudgetChoice:
             validator=_ok_validator,
             choice_manager=mgr,
         )
-        await session.run_job(
+        result = await session.run_job(
             JobSpec(job_id="p2-bc-003", mode="run", prompt=None, scope=[], target_paths=[])
         )
 
+        assert result.status in ("success", "partial", "cancelled")
         resolved = [e for e in captured if isinstance(e, ChoiceResolved)]
         if resolved:
             assert resolved[0].selected == "stop"

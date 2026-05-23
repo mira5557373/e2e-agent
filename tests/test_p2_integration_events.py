@@ -178,6 +178,7 @@ class TestP2EventTimelineOrdering:
             )
         )
 
+        assert len(captured) > 0, "No events captured during repair run"
         seqs = [e.seq for e in captured]
         assert seqs == sorted(seqs)
 

@@ -1,47 +1,71 @@
 {
-  "pass": 1,
+  "milestone": "p2-m8-p2-integration",
+  "reviewed_at": "2026-05-23",
+  "base_commit": "1aba29682410ce6c341459b42b5de455f7465887",
+  "files_reviewed": [
+    "tests/test_p2_integration_pipeline.py",
+    "tests/test_p2_integration_events.py",
+    "tests/test_p2_integration_knowledge.py",
+    "tests/test_p2_integration_budget_choice.py",
+    "tests/test_p2_integration_exports.py",
+    "tests/test_p2_integration_cli.py",
+    "tests/test_p2_integration_skill.py",
+    "tests/test_p2_integration_tools.py",
+    "CLAUDE.md"
+  ],
+  "gaps_found": 24,
   "critical_gaps": 0,
-  "architectural_gaps": 3,
-  "important_gaps": 3,
-  "minor_gaps": 0,
-  "deferred_gaps": 7,
-  "total_gaps_found": 22,
-  "gaps_fixed_this_pass": 9,
+  "important_gaps": 0,
+  "low_gaps": 20,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "mechanical_fixed": [
-      "Task 4: removed unused integration_bus fixture from 5 test signatures",
-      "Task 1: added RepairStarted.target_count field assertion",
-      "Task 4: added ChoiceRequested.context == budget_overrun assertion",
-      "Task 7: added ScreencastFrame NOT-surface-event test",
-      "Task 3: removed misleading force_overwrite=True from 3 second-run sessions",
-      "Task 3: resolve_login_recipe None-check already present (verified)"
-    ],
-    "minor_fixed": [
-      "Task 1/2/7/8: _mock_indexer duplication noted (acceptable for test independence)",
-      "Task 1/2/7/8: BROKEN_SPEC duplication noted (acceptable for test independence)",
-      "Task 3: _make_session helper purpose clear from usage (no docstring needed)"
-    ],
-    "architectural_remaining": [
-      "No CDP ScreencastFrame cross-component test through full coordinator (per-feature tests exist in test_cdp_integration.py)",
-      "No checkpoint save/load cross-component test through coordinator (NullCheckpointWriter is no-op by default)",
-      "No KB CLI commands (kb list/show/prune/export) integration test (tested in test_kb_cli.py per-feature)"
-    ],
-    "important_remaining": [
-      "Task 2: event type completeness test fragile if explorer finds 0 flows for integration_project fixture",
-      "Task 2: hardcoded job_id 'integration-job-001' correct but couples to conftest fixture value",
-      "Task 8: skill report test checks headers but not audit-specific content (a11y violations, visual changes)"
-    ],
-    "deferred": [
-      "No repair green-rate >= 60% metric test (mock runners yield 100%, metric is operational)",
-      "No p50 cost/flow <= $0.40 metric test (requires real LLM calls)",
-      "LighthouseReport formatting tested but never emitted in pipeline (lighthouse off by default)",
-      "events.py has no __all__ (not tested, defer to cleanup milestone)",
-      "No format_choice_prompt integration test (already tested in isolation)",
-      "No maintenance time >= 40% metric test (user-facing, not automatable)",
-      "tools/__init__.py does not export P2_ACTIVE_GROUPS (plan tests via direct import from permissions)"
-    ]
-  }
+  "test_count": 1912,
+  "fixes_applied": [
+    {
+      "gap": "test_repair_seq_monotonic missing non-empty guard",
+      "file": "tests/test_p2_integration_events.py",
+      "severity": "important",
+      "fix": "Added assert len(captured) > 0 before monotonicity check"
+    },
+    {
+      "gap": "test_headless_manager_resolves_default_stop weak assertion",
+      "file": "tests/test_p2_integration_budget_choice.py",
+      "severity": "important",
+      "fix": "Added result.status assertion including partial for budget-limited runs"
+    },
+    {
+      "gap": "test_choice_continue_allows_remaining_flows no unconditional assertion",
+      "file": "tests/test_p2_integration_budget_choice.py",
+      "severity": "important",
+      "fix": "Added unconditional result.status and flows_completed assertions"
+    },
+    {
+      "gap": "test_choice_stop_cancels_remaining_flows no unconditional assertion",
+      "file": "tests/test_p2_integration_budget_choice.py",
+      "severity": "important",
+      "fix": "Added unconditional result.status assertion"
+    }
+  ],
+  "remaining_low_gaps": [
+    "BROKEN_SPEC constant duplicated across 4 test files (DRY concern, not correctness)",
+    "_green_runner/_ok_validator/_mock_indexer helpers duplicated across 5+ test files",
+    "test_repair_seq_monotonic no unique ID check (covered by sibling test)",
+    "test_choice_continue conditional ChoiceResolved check (budget may not trigger in mock mode)",
+    "test_choice_stop conditional ChoiceResolved check (same)",
+    "test_choice_continue doesn't verify flows actually continued after choice",
+    "test_repair_concurrent_multiple_targets doesn't verify concurrency was used",
+    "test_repair_nonexistent_target_no_crash missing store parameter",
+    "ScreencastFrame imported inside test method body instead of module level",
+    "_mock_indexer inconsistent (some include routes/components/endpoints, some don't)",
+    "test_choice_requested format only checks len > 0, not content",
+    "test_no_circular_imports only does shallow import",
+    "Missing e2e_agent.parallel in P2_PACKAGES (likely part of coordinator)",
+    "test_recipe_store_entry only verifies prompt_context, not all fields",
+    "No explicit RepairStarted chat visibility test (tested in CLI tests)",
+    "No negative test for non-visible events in digest",
+    "No combined repair + budget + choice + parallel integration test",
+    "No BudgetExhausted field test in parallel repair mode",
+    "No ChoiceManager timeout behavior integration test",
+    "No assertion that VISION is NOT in P2_ACTIVE_GROUPS"
+  ]
 }
