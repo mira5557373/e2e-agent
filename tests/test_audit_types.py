@@ -190,3 +190,30 @@ def test_audit_summary_has_findings_with_visual():
         ),
     )
     assert s.has_findings is True
+
+
+# --- Package exports ---
+
+
+def test_audit_package_exports():
+    from e2e_agent.audit import (
+        A11yResult,
+        A11yViolation,
+        AuditSummary,
+        LighthouseResult,
+        VisualDiff,
+        VisualResult,
+        parse_axe_results,
+        parse_lighthouse,
+        parse_visual_output,
+    )
+
+    assert A11yViolation is not None
+    assert A11yResult is not None
+    assert VisualDiff is not None
+    assert VisualResult is not None
+    assert LighthouseResult is not None
+    assert AuditSummary is not None
+    assert parse_axe_results is not None
+    assert parse_visual_output is not None
+    assert parse_lighthouse is not None
