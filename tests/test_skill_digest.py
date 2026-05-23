@@ -112,3 +112,30 @@ class TestFormatForChatFlowEvents:
     def test_non_visible_returns_none(self, make_event):
         e = make_event(JobStarted, mode="run")
         assert format_for_chat(e) is None
+
+
+class TestFormatForChatTestEvents:
+    """format_for_chat for TestRunCompleted and FailureClassified."""
+
+    def test_test_run_completed(self, make_event):
+        e = make_event(
+            TestRunCompleted, spec_path="tests/login.spec.ts", status="passed", duration_ms=1200
+        )
+        assert format_for_chat(e) == "Test passed (1200ms)"
+
+    def test_test_run_failed(self, make_event):
+        e = make_event(
+            TestRunCompleted, spec_path="tests/x.spec.ts", status="failed", duration_ms=800
+        )
+        assert format_for_chat(e) == "Test failed (800ms)"
+
+    def test_failure_classified_top_label_only(self, make_event):
+        e = make_event(
+            FailureClassified,
+            top_kind="selector_not_found",
+            top_confidence=0.92,
+            total_classifications=3,
+        )
+        result = format_for_chat(e)
+        assert result == "Failure: selector_not_found"
+        assert "0.92" not in result

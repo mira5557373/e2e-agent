@@ -45,5 +45,9 @@ def format_for_chat(event: Event) -> str | None:
             return f"Flow {st}: {it} iterations, {ms}ms"
         case FlowAbandoned(reason=reason):
             return f"Flow abandoned: {reason}"
+        case TestRunCompleted(status=st, duration_ms=ms):
+            return f"Test {st} ({ms}ms)"
+        case FailureClassified(top_kind=kind):
+            return f"Failure: {kind}"
         case _:
             return None
