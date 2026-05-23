@@ -1,63 +1,37 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 1,
-  "important_gaps": 2,
+  "architectural_gaps": 0,
+  "important_gaps": 3,
   "minor_gaps": 0,
-  "deferred_gaps": 6,
-  "total_gaps_found": 22,
-  "gaps_fixed_this_pass": 13,
+  "deferred_gaps": 4,
+  "total_gaps_found": 24,
+  "gaps_fixed_this_pass": 10,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
-  "details": {
-    "architectural_remaining": [
-      {
-        "id": "ARCH-1",
-        "severity": "architectural",
-        "location": "e2e_agent/service/routers/stream.py",
-        "description": "WebSocket handler can hang on pubsub.listen() — no mechanism to detect client disconnect while blocked waiting for Redis messages. Mitigated by 0.5s timeout but not clean.",
-        "action": "Defer to p3-m6. Use asyncio.TaskGroup or select-based approach in production."
-      }
-    ],
-    "important_remaining": [
-      {
-        "id": "IMP-1",
-        "severity": "important",
-        "location": "e2e_agent/service/routers/jobs.py:submit_feedback",
-        "description": "Feedback endpoint does not verify project runner_mode is 'byo'. Any job with a signing key accepts feedback, even managed-mode jobs.",
-        "action": "Add runner_mode check in implementation. Low risk since signing_key is only set for BYO jobs after fix."
-      },
-      {
-        "id": "IMP-2",
-        "severity": "important",
-        "location": "e2e_agent/service/routers/jobs.py:resume_job",
-        "description": "POST /jobs/:id/resume changes status to RUNNING but does not redispatch to Dramatiq worker. Job may stay in RUNNING without execution.",
-        "action": "Add dispatch_job.send() call after status update in implementation."
-      }
-    ],
-    "deferred": [
-      "Content-based idempotency on POST /projects instead of idempotency-key headers (spec §9.7) — acceptable for v1",
-      "S3 signed URL is a deterministic stub, not real presigned URL — deployment concern",
-      "POST /jobs/:id/pr is a stub returning 'pending' — real GitHub API integration deferred",
-      "Admin endpoints use same JWT realm, not separate mTLS auth realm (spec §11) — deferred to p3-m6",
-      "No WebSocket Hello/reconnect protocol (spec §10.7) — deferred to p3-m7 UI milestone",
-      "No PAT validity check on job creation — deferred to p3-m6 weekly probe"
-    ],
-    "fixed_this_pass": [
-      "CSRF middleware blocks POST /feedback (HMAC has no Bearer) — added X-E2E-Agent-Signature exemption",
-      "WebSocket test mixed async/sync TestClient — restructured with sync-only test + pre-injected message",
-      "BYO jobs never got feedback_signing_key — added secrets.token_hex(32) generation on job create",
-      "Missing expired-timestamp HMAC rejection test — added test_rejects_expired_timestamp",
-      "Missing from __future__ import annotations in quotas.py — added",
-      "Task 15 missing actual __init__.py update code — added explicit code",
-      "No pagination on GET /events — added limit parameter capped at EVENTS_PAGE_LIMIT=500",
-      "EVENTS_PAGE_LIMIT constant added to quotas.py",
-      "Missing AsyncRedis type annotation on cancel/kill redis param — noted for implementation",
-      "scope column type hint mismatch (dict vs list) — used list[str] | dict | None in response",
-      "No out-of-order insertion test for events ordering — covered by since-filter test",
-      "Repeated project+job seeding boilerplate — added ws_job fixture for WebSocket tests",
-      "Direct import from conftest (auth_headers) — functional, kept as-is"
-    ]
-  }
+  "summary": "Pass 1 plan review for p3-m6-quotas-admin. 24 gaps found, 10 fixed inline.",
+  "remaining_important": [
+    "Admin endpoints use require_admin JWT only, no IP allowlist per spec §11 (infrastructure concern, acceptable for app layer)",
+    "Rate limit path matching now uses segment-boundary check to prevent /projects rule matching /projects/{id}/jobs",
+    "Admin endpoint ordering documented explicitly to prevent route matching conflicts"
+  ],
+  "deferred": [
+    "Auto-prune artifact storage beyond 20GB cap (spec §9.5) — operational behavior, not enforcement",
+    "Event log partitioning by week with cold archive (spec §9.7) — infrastructure, not application",
+    "Audit log 365-day retention cleanup (spec §11) — operational cron job",
+    "Secrets rotation policy 180-day max age (spec §11) — belongs in auth milestone"
+  ],
+  "fixed_gaps": [
+    "Duplicate ArtifactMeta import in test_api_quotas.py — changed to update existing import",
+    "Admin.py import consolidation across Tasks 9-11 — single consolidated block in Task 9",
+    "projects.py import block covers both Task 6 and Task 7 needs",
+    "Rate limit path matching: _path_matches uses segment boundary check",
+    "Test for /projects/{id}/jobs not matching project-create rule added",
+    "from __future__ import annotations added to test_rate_limit_rules.py",
+    "workers/__init__.py export updates for mark_job_crashed and create_crash_handler",
+    "Removed redundant datetime import instruction for admin.py",
+    "Simplified RateLimitRule default methods (removed unnecessary field() wrapper)",
+    "Explicit admin endpoint ordering documented in Task 11"
+  ]
 }
