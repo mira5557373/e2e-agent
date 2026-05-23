@@ -1,7 +1,6 @@
 """Failure classifier: regex signal extraction + confidence scoring (spec section 4.4).
 
-Phase 1 scope: 6 classes (selector_not_found, selector_ambiguous, timing, timeout,
-assertion_mismatch, app_error). No vision escalation.
+All 16 FailureKind classes have signal patterns. No vision escalation.
 """
 
 from __future__ import annotations
@@ -22,6 +21,7 @@ class Signal:
 
 
 SIGNALS: tuple[Signal, ...] = (
+    # P1 signals (existing)
     Signal(FailureKind.SELECTOR_NOT_FOUND, r"locator resolved to 0 elements", 0.90),
     Signal(FailureKind.SELECTOR_NOT_FOUND, r"waiting for locator", 0.60),
     Signal(FailureKind.SELECTOR_NOT_FOUND, r"No element found", 0.80),
@@ -38,8 +38,31 @@ SIGNALS: tuple[Signal, ...] = (
     Signal(FailureKind.ASSERTION_MISMATCH, r"AssertionError", 0.80),
     Signal(FailureKind.APP_ERROR, r"page\.on\(['\"]pageerror['\"]\)", 0.90),
     Signal(FailureKind.APP_ERROR, r"Uncaught", 0.70),
-    Signal(FailureKind.APP_ERROR, r"500 Internal Server Error", 0.85),
+    Signal(FailureKind.APP_ERROR, r"(?<![Rr]equest failed: )500 Internal Server Error", 0.85),
     Signal(FailureKind.APP_ERROR, r"unhandledrejection", 0.80),
+    # P2 signals (new)
+    Signal(FailureKind.SELECTOR_OBSOLETE, r"resolved using fallback strategy", 0.85),
+    Signal(FailureKind.SELECTOR_OBSOLETE, r"deprecated locator", 0.80),
+    Signal(FailureKind.ROUTE_NOT_FOUND, r"Navigation failed.*404", 0.90),
+    Signal(FailureKind.ROUTE_NOT_FOUND, r"net::ERR_ABORTED 404", 0.85),
+    Signal(FailureKind.NETWORK_FAILURE, r"[Rr]equest failed:.*(?:4\d{2}|5\d{2})", 0.85),
+    Signal(FailureKind.NETWORK_FAILURE, r"waitForResponse:.*(?:5\d{2}|Bad Gateway)", 0.80),
+    Signal(FailureKind.NETWORK_TIMEOUT, r"waitForResponse timed out", 0.90),
+    Signal(FailureKind.NETWORK_TIMEOUT, r"[Rr]equest to .* timed out", 0.80),
+    Signal(FailureKind.AUTH_INVALID, r"unexpected redirect to.*/login", 0.90),
+    Signal(FailureKind.AUTH_INVALID, r"401 Unauthorized", 0.85),
+    Signal(FailureKind.AUTH_INVALID, r"session expired", 0.80),
+    Signal(FailureKind.PERMISSION_DENIED, r"blocked by CORS policy", 0.90),
+    Signal(FailureKind.PERMISSION_DENIED, r"Mixed Content:", 0.85),
+    Signal(FailureKind.PERMISSION_DENIED, r"Content-Security-Policy", 0.80),
+    Signal(FailureKind.COMPILE_ERROR, r"error TS\d+:", 0.95),
+    Signal(FailureKind.COMPILE_ERROR, r"SyntaxError:", 0.90),
+    Signal(FailureKind.COMPILE_ERROR, r"Cannot find name", 0.80),
+    Signal(FailureKind.BROWSER_CRASH, r"Target closed", 0.90),
+    Signal(FailureKind.BROWSER_CRASH, r"[Bb]rowser has been closed", 0.85),
+    Signal(FailureKind.BROWSER_CRASH, r"browser process closed", 0.80),
+    Signal(FailureKind.INFINITE_LOOP, r"Maximum call stack size exceeded", 0.90),
+    Signal(FailureKind.INFINITE_LOOP, r"JavaScript heap out of memory", 0.85),
 )
 
 
@@ -69,9 +92,17 @@ def extract_signals(run: RunResult) -> dict[FailureKind, float]:
 SUGGESTED_FIX: dict[FailureKind, str] = {
     FailureKind.SELECTOR_NOT_FOUND: "selector_swap",
     FailureKind.SELECTOR_AMBIGUOUS: "selector_swap",
+    FailureKind.SELECTOR_OBSOLETE: "selector_swap",
+    FailureKind.ROUTE_NOT_FOUND: "none",
+    FailureKind.NETWORK_FAILURE: "escalate_human",
+    FailureKind.NETWORK_TIMEOUT: "add_wait",
+    FailureKind.AUTH_INVALID: "refresh_auth",
+    FailureKind.PERMISSION_DENIED: "escalate_human",
     FailureKind.TIMING: "add_wait",
     FailureKind.TIMEOUT: "none",
     FailureKind.ASSERTION_MISMATCH: "none",
+    FailureKind.COMPILE_ERROR: "none",
+    FailureKind.BROWSER_CRASH: "none",
     FailureKind.APP_ERROR: "escalate_human",
 }
 
