@@ -285,3 +285,56 @@ class TestScreencastSessionFlushAcks:
         )
         count = await session.flush_acks()
         assert count == 0
+
+
+class TestScreencastSessionErrors:
+    @pytest.mark.asyncio
+    async def test_start_when_already_active(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        result = await session.start()
+
+        assert result.ok is False
+        assert result.error_kind == ErrorKind.INVALID
+        assert "already active" in result.error
+
+    @pytest.mark.asyncio
+    async def test_stop_when_not_active(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(),
+            bus=bus,
+            page_id="page-1",
+        )
+        result = await session.stop()
+
+        assert result.ok is False
+        assert result.error_kind == ErrorKind.INVALID
+        assert "not active" in result.error
+
+    @pytest.mark.asyncio
+    async def test_start_stop_start_cycle(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(),
+            bus=bus,
+            page_id="page-1",
+        )
+        r1 = await session.start()
+        assert r1.ok is True
+        r2 = await session.stop()
+        assert r2.ok is True
+        r3 = await session.start()
+        assert r3.ok is True
+        assert session.active is True
+        # Verify handler was re-registered after restart
+        handlers = mock_cdp._handlers.get("Page.screencastFrame", [])
+        assert len(handlers) == 1
