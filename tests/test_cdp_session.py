@@ -107,9 +107,7 @@ class TestScreencastSessionFrameHandling:
         assert session._pending_acks[0] == 7
 
     @pytest.mark.asyncio
-    async def test_throttled_frame_dropped_but_still_queues_ack(
-        self, mock_cdp, redactor
-    ):
+    async def test_throttled_frame_dropped_but_still_queues_ack(self, mock_cdp, redactor):
         bus = EventBus(job_id="sc-test", redactor=redactor)
         captured: list[Event] = []
         bus.subscribe(captured.append)
@@ -147,9 +145,7 @@ class TestScreencastSessionFrameHandling:
             page_id="page-1",
         )
         await session.start()
-        mock_cdp.simulate_frame(
-            device_width=800, device_height=600, timestamp=12345.678
-        )
+        mock_cdp.simulate_frame(device_width=800, device_height=600, timestamp=12345.678)
 
         frames = [e for e in captured if isinstance(e, ScreencastFrame)]
         assert frames[0].width == 800
@@ -217,9 +213,7 @@ class TestScreencastSessionStop:
 
         await session.stop()
 
-        ack_calls = [
-            c for c in mock_cdp.calls if c[0] == "Page.screencastFrameAck"
-        ]
+        ack_calls = [c for c in mock_cdp.calls if c[0] == "Page.screencastFrameAck"]
         assert len(ack_calls) == 2
         assert ack_calls[0][1] == {"sessionId": 10}
         assert ack_calls[1][1] == {"sessionId": 20}
