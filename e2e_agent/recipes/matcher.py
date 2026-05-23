@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from e2e_agent.indexer.types import FrameworkFingerprint
-from e2e_agent.recipes.types import DepConstraint, MatchResult, Recipe
+from e2e_agent.recipes.types import DepConstraint, MatchResult, Recipe, RecipeConcern
 
 _OPS = (">=", "<=", ">", "<", "=")
 
@@ -134,3 +134,18 @@ def score_recipe(recipe: Recipe, fingerprint: FrameworkFingerprint) -> MatchResu
             )
 
     return MatchResult(recipe_name=recipe.name, matched=True, score=score)
+
+
+def select_best_recipes(
+    recipes: list[Recipe], fingerprint: FrameworkFingerprint
+) -> dict[RecipeConcern, Recipe]:
+    """Select the highest-scoring recipe per concern. Ties won by input order."""
+    best: dict[RecipeConcern, tuple[int, Recipe]] = {}
+    for recipe in recipes:
+        result = score_recipe(recipe, fingerprint)
+        if not result.matched:
+            continue
+        current = best.get(recipe.concern)
+        if current is None or result.score > current[0]:
+            best[recipe.concern] = (result.score, recipe)
+    return {concern: recipe for concern, (_, recipe) in best.items()}

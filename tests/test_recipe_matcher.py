@@ -4,7 +4,12 @@
 from __future__ import annotations
 
 from e2e_agent.indexer.types import FrameworkFingerprint
-from e2e_agent.recipes.matcher import check_dep_match, parse_dep_constraint, score_recipe
+from e2e_agent.recipes.matcher import (
+    check_dep_match,
+    parse_dep_constraint,
+    score_recipe,
+    select_best_recipes,
+)
 from e2e_agent.recipes.types import DepConstraint, Recipe, RecipeConcern, RecipeMatch
 
 
@@ -265,3 +270,53 @@ class TestScoreRecipe:
         result = score_recipe(recipe, fp)
         assert result.matched is True
         assert result.score == 3
+
+
+class TestSelectBestRecipes:
+    def test_highest_score_wins(self):
+        generic_auth = Recipe(
+            name="generic-auth",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(),
+        )
+        specific_auth = Recipe(
+            name="next-auth",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(
+                dependencies=[DepConstraint(name="next-auth", op=">=", version=(4,))],
+                framework="nextjs",
+            ),
+        )
+        fp = FrameworkFingerprint(name="nextjs", dependencies={"next-auth": "^4.22.1"})
+        result = select_best_recipes([generic_auth, specific_auth], fp)
+        assert result[RecipeConcern.AUTH].name == "next-auth"
+
+    def test_multiple_concerns(self):
+        auth = Recipe(name="auth", concern=RecipeConcern.AUTH, match=RecipeMatch())
+        payment = Recipe(name="payment", concern=RecipeConcern.PAYMENT, match=RecipeMatch())
+        fp = FrameworkFingerprint(name="generic")
+        result = select_best_recipes([auth, payment], fp)
+        assert RecipeConcern.AUTH in result
+        assert RecipeConcern.PAYMENT in result
+
+    def test_unmatched_excluded(self):
+        recipe = Recipe(
+            name="next-auth",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(framework="nextjs"),
+        )
+        fp = FrameworkFingerprint(name="generic")
+        result = select_best_recipes([recipe], fp)
+        assert result == {}
+
+    def test_empty_input(self):
+        fp = FrameworkFingerprint(name="generic")
+        result = select_best_recipes([], fp)
+        assert result == {}
+
+    def test_first_wins_on_tie(self):
+        a = Recipe(name="a", concern=RecipeConcern.AUTH, match=RecipeMatch())
+        b = Recipe(name="b", concern=RecipeConcern.AUTH, match=RecipeMatch())
+        fp = FrameworkFingerprint(name="generic")
+        result = select_best_recipes([a, b], fp)
+        assert result[RecipeConcern.AUTH].name == "a"
