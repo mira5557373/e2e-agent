@@ -1,3 +1,84 @@
 """e2e_agent — end-to-end test authoring agent."""
 
+from e2e_agent.config import ProjectConfig, default_config_dict, load_config
+from e2e_agent.enums import (
+    EntryKind,
+    ErrorKind,
+    FailureKind,
+    SelectorStrategy,
+    SubagentRole,
+    ToolGroup,
+)
+from e2e_agent.events import Event, EventBus
+from e2e_agent.exceptions import (
+    ConfigError,
+    CoordinatorError,
+    E2eAgentError,
+    IndexerError,
+    KnowledgeStoreError,
+    OptimisticLockError,
+    PathPolicyViolation,
+    RedactionError,
+)
+from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
+from e2e_agent.types import (
+    SCHEMA_VERSION,
+    AuthRole,
+    BudgetConfig,
+    BudgetUsage,
+    ClassifiedFailure,
+    DraftSpec,
+    FailureSummary,
+    FlowSpec,
+    JobSpec,
+    KnowledgeEntry,
+    RunArtifacts,
+    RunnerConfig,
+    RunReport,
+    ToolResult,
+    Viewport,
+)
+
 __version__ = "0.1.0.dev0"
+
+__all__ = [
+    "__version__",
+    "AuthRole",
+    "BudgetConfig",
+    "BudgetUsage",
+    "ClassifiedFailure",
+    "ConfigError",
+    "CoordinatorError",
+    "DraftSpec",
+    "E2eAgentError",
+    "EntryKind",
+    "ErrorKind",
+    "Event",
+    "EventBus",
+    "FailureKind",
+    "FailureSummary",
+    "FlowSpec",
+    "IndexerError",
+    "JobSpec",
+    "KnowledgeEntry",
+    "KnowledgeStoreError",
+    "NetworkPolicy",
+    "OptimisticLockError",
+    "PathPolicy",
+    "PathPolicyViolation",
+    "ProjectConfig",
+    "RedactionError",
+    "RedactionPolicy",
+    "Redactor",
+    "RunArtifacts",
+    "RunReport",
+    "RunnerConfig",
+    "SCHEMA_VERSION",
+    "SelectorStrategy",
+    "SubagentRole",
+    "ToolGroup",
+    "ToolResult",
+    "Viewport",
+    "default_config_dict",
+    "load_config",
+]

@@ -1,0 +1,32 @@
+"""Package-level verification tests for e2e_agent."""
+
+from __future__ import annotations
+
+import dataclasses  # noqa: F401 — used in later test classes
+import importlib  # noqa: F401 — used in later test classes
+import inspect  # noqa: F401 — used in later test classes
+import pkgutil  # noqa: F401 — used in later test classes
+import re as re_mod  # noqa: F401 — used in later test classes
+import tomllib  # noqa: F401 — used in later test classes
+from pathlib import Path  # noqa: F401 — used in later test classes
+
+import pytest  # noqa: F401
+
+import e2e_agent
+import e2e_agent.events  # noqa: F401 — used in later test classes
+from e2e_agent.config import ProjectConfig, default_config_dict, load_config  # noqa: F401
+from e2e_agent.exceptions import ConfigError  # noqa: F401
+
+
+class TestRootPackageAPI:
+    def test_root_package_has_all(self):
+        assert hasattr(e2e_agent, "__all__")
+        assert len(e2e_agent.__all__) >= 30
+
+    def test_root_all_items_importable(self):
+        for name in e2e_agent.__all__:
+            assert hasattr(e2e_agent, name), f"{name} in __all__ but not importable"
+
+    def test_root_all_sorted(self):
+        non_dunder = [n for n in e2e_agent.__all__ if not n.startswith("_")]
+        assert non_dunder == sorted(non_dunder)
