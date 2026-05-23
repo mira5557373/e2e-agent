@@ -140,3 +140,30 @@ class TestProjectMetadata:
         assert exc_info.value.code == 0
         captured = capsys.readouterr()
         assert e2e_agent.__version__ in captured.out
+
+
+class TestSubpackageExports:
+    SUBPACKAGES = [
+        "e2e_agent.knowledge",
+        "e2e_agent.indexer",
+        "e2e_agent.tools",
+        "e2e_agent.explorer",
+        "e2e_agent.author",
+        "e2e_agent.debugger",
+        "e2e_agent.coordinator",
+        "e2e_agent.runner",
+        "e2e_agent.cli",
+        "e2e_agent.skill",
+        "e2e_agent.existing_tests",
+    ]
+
+    def test_all_subpackages_have_all(self):
+        for mod_name in self.SUBPACKAGES:
+            mod = importlib.import_module(mod_name)
+            assert hasattr(mod, "__all__"), f"{mod_name} missing __all__"
+
+    def test_all_subpackage_exports_importable(self):
+        for mod_name in self.SUBPACKAGES:
+            mod = importlib.import_module(mod_name)
+            for name in mod.__all__:
+                assert hasattr(mod, name), f"{mod_name}.{name} in __all__ but not importable"
