@@ -3,6 +3,7 @@
 from e2e_agent.skill.digest import (
     CHAT_VISIBLE_TYPES,
     digest_events,
+    format_choice_prompt,
     format_confirmation_prompt,
     format_for_chat,
     format_skill_report,
@@ -19,6 +20,7 @@ __all__ = [
     "check_cli_version",
     "digest_events",
     "exit_message",
+    "format_choice_prompt",
     "format_confirmation_prompt",
     "format_for_chat",
     "format_skill_report",

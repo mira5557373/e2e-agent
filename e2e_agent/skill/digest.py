@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 from e2e_agent.events import (
     A11yReport,
     BudgetWarning,
+    ChoiceRequested,
+    ChoiceResolved,
     ConfirmationRequired,
     Event,
     FailureClassified,
@@ -35,6 +37,8 @@ CHAT_VISIBLE_TYPES: tuple[type[Event], ...] = (
     FailureClassified,
     BudgetWarning,
     ConfirmationRequired,
+    ChoiceRequested,
+    ChoiceResolved,
     JobCompleted,
     A11yReport,
     VisualRegression,
@@ -64,6 +68,10 @@ def format_for_chat(event: Event) -> str | None:
             return f"Budget warning: {pct:.0f}% tokens used ({used}/{limit})"
         case ConfirmationRequired(prompt=prompt):
             return f"Confirmation needed: {prompt}"
+        case ChoiceRequested(prompt=prompt):
+            return f"Choice needed: {prompt}"
+        case ChoiceResolved(selected=sel, resolved_by=by):
+            return f"Choice: {sel} (resolved by {by})"
         case JobCompleted(status=st, result_count=n, total_usd=usd):
             return f"Job {st}: {n} results (${usd:.2f})"
         case A11yReport(violations=v, critical=c):
@@ -80,6 +88,17 @@ def format_confirmation_prompt(event: ConfirmationRequired) -> str:
     for i, opt in enumerate(event.options, 1):
         marker = " (default)" if opt == event.default else ""
         lines.append(f"  {i}. {opt}{marker}")
+    return "\n".join(lines)
+
+
+def format_choice_prompt(event: ChoiceRequested) -> str:
+    """Format a ChoiceRequested event as an interactive prompt for the user."""
+    lines = [event.prompt, ""]
+    for i, opt in enumerate(event.options, 1):
+        marker = " (default)" if opt == event.default else ""
+        lines.append(f"  {i}. {opt}{marker}")
+    if event.timeout_ms > 0:
+        lines.append(f"\n  Timeout: {event.timeout_ms // 1000}s (default: {event.default})")
     return "\n".join(lines)
 
 

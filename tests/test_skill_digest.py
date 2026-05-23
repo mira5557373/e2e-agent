@@ -7,6 +7,8 @@ from e2e_agent.events import (
     A11yReport,
     BudgetExhausted,
     BudgetWarning,
+    ChoiceRequested,
+    ChoiceResolved,
     ConfirmationRequired,
     DraftCompleted,
     DraftFailed,
@@ -35,6 +37,7 @@ from e2e_agent.events import (
 from e2e_agent.skill.digest import (
     CHAT_VISIBLE_TYPES,
     digest_events,
+    format_choice_prompt,
     format_confirmation_prompt,
     format_for_chat,
     format_skill_report,
@@ -55,6 +58,8 @@ class TestChatVisibility:
             FailureClassified,
             BudgetWarning,
             ConfirmationRequired,
+            ChoiceRequested,
+            ChoiceResolved,
             JobCompleted,
             A11yReport,
             VisualRegression,
@@ -399,3 +404,51 @@ class TestDigestEvents:
         events = [make_event(FlowDiscovered, title="X", priority="p1", route="/x")]
         result = digest_events(events)
         assert hasattr(result, "__next__")
+
+
+class TestChoiceDigest:
+    def test_choice_requested_is_chat_visible(self, make_event):
+        ev = make_event(ChoiceRequested, choice_id="c1", prompt="Pick")
+        assert is_chat_visible(ev)
+
+    def test_choice_resolved_is_chat_visible(self, make_event):
+        ev = make_event(ChoiceResolved, choice_id="c1", selected="a", resolved_by="user")
+        assert is_chat_visible(ev)
+
+    def test_format_for_chat_choice_requested(self, make_event):
+        ev = make_event(ChoiceRequested, choice_id="c1", prompt="Continue?")
+        line = format_for_chat(ev)
+        assert line == "Choice needed: Continue?"
+
+    def test_format_for_chat_choice_resolved(self, make_event):
+        ev = make_event(ChoiceResolved, choice_id="c1", selected="continue", resolved_by="user")
+        line = format_for_chat(ev)
+        assert line == "Choice: continue (resolved by user)"
+
+    def test_format_choice_prompt_numbered_options(self, make_event):
+        ev = make_event(
+            ChoiceRequested,
+            choice_id="c1",
+            prompt="Which flow?",
+            options=["login", "checkout", "search"],
+            default="login",
+            timeout_ms=30_000,
+        )
+        out = format_choice_prompt(ev)
+        assert "Which flow?" in out
+        assert "1. login (default)" in out
+        assert "2. checkout" in out
+        assert "3. search" in out
+        assert "30s" in out
+
+    def test_format_choice_prompt_no_timeout(self, make_event):
+        ev = make_event(
+            ChoiceRequested,
+            choice_id="c1",
+            prompt="Pick",
+            options=["a", "b"],
+            default="a",
+            timeout_ms=0,
+        )
+        out = format_choice_prompt(ev)
+        assert "Timeout" not in out
