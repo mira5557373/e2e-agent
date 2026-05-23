@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from e2e_agent.author.session import AuthorSession
 from e2e_agent.author.types import AuthorConfig, ValidationResult
@@ -43,6 +43,7 @@ class CoordinatorSession:
         indexer: Callable[..., Awaitable[ProjectIndex]] | None = None,
         runner: Callable[[str, str], Awaitable[RunResult]] | None = None,
         validator: Callable[[], Awaitable[ValidationResult]] | None = None,
+        choice_manager: Any | None = None,
     ) -> None:
         self._config = config
         self._bus = bus
@@ -50,6 +51,7 @@ class CoordinatorSession:
         self._indexer = indexer or self._default_indexer
         self._runner = runner
         self._validator = validator
+        self._choice_manager = choice_manager
         self._cancelled = False
         self._last_explore_error = ""
 

@@ -14,6 +14,7 @@ from e2e_agent.events import (
     JobCompleted,
     JobStarted,
 )
+from e2e_agent.human.manager import ChoiceManager
 from e2e_agent.indexer.types import FrameworkFingerprint, ProjectIndex, RouteInfo
 from e2e_agent.types import BudgetConfig, JobSpec
 
@@ -339,3 +340,14 @@ def test_package_exports():
     assert flow_key is not None
     assert run_one_flow is not None
     assert update_coverage is not None
+
+
+class TestCoordinatorChoiceManager:
+    async def test_session_accepts_choice_manager(self, coordinator_config, bus):
+        mgr = ChoiceManager(bus)
+        session = CoordinatorSession(config=coordinator_config, bus=bus, choice_manager=mgr)
+        assert session._choice_manager is mgr
+
+    async def test_session_defaults_choice_manager_to_none(self, coordinator_config, bus):
+        session = CoordinatorSession(config=coordinator_config, bus=bus)
+        assert session._choice_manager is None
