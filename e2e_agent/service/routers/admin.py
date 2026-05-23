@@ -16,11 +16,13 @@ from e2e_agent.service.auth.deps import require_admin
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.deps import get_config, get_db, get_redis
 from e2e_agent.service.enums import JobStatus
-from e2e_agent.service.models import AuditLog, Job, User
+from e2e_agent.service.models import AuditLog, CostEvent, Job, Project, User
 from e2e_agent.service.routers.quotas import get_quota_usage
 from e2e_agent.service.routers.schemas import (
+    AdminJobListResponse,
     AuditLogEntryResponse,
     AuditLogListResponse,
+    CostSummaryResponse,
     JobResponse,
     QuotaUsageResponse,
     job_response_from_model,
@@ -105,6 +107,66 @@ async def admin_get_user_quotas(
         daily_walltime_limit_s=config.daily_walltime_limit_s,
         artifact_storage_bytes=usage["artifact_storage_bytes"],
         artifact_storage_limit_bytes=config.artifact_storage_limit_bytes,
+    )
+
+
+@admin_router.get("/jobs", response_model=AdminJobListResponse)
+async def admin_list_jobs(
+    admin: AdminDep,
+    db: DbDep,
+    status: str | None = None,
+    user_id: uuid.UUID | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> AdminJobListResponse:
+    stmt = select(Job)
+    count_stmt = select(func.count(Job.id))
+
+    if status is not None:
+        stmt = stmt.where(Job.status == status)
+        count_stmt = count_stmt.where(Job.status == status)
+    if user_id is not None:
+        stmt = stmt.join(Project, Job.project_id == Project.id).where(Project.user_id == user_id)
+        count_stmt = count_stmt.join(Project, Job.project_id == Project.id).where(
+            Project.user_id == user_id
+        )
+
+    total = (await db.execute(count_stmt)).scalar_one()
+    stmt = stmt.order_by(Job.created_at.desc()).offset(offset).limit(limit)
+    result = await db.execute(stmt)
+    jobs = result.scalars().all()
+
+    return AdminJobListResponse(
+        jobs=[job_response_from_model(j) for j in jobs],
+        total=total,
+    )
+
+
+@admin_router.get("/jobs/{job_id}/cost")
+async def admin_get_job_cost(
+    job_id: uuid.UUID,
+    admin: AdminDep,
+    db: DbDep,
+) -> CostSummaryResponse:
+    job = await db.get(Job, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="job not found")
+    stmt = select(
+        func.coalesce(func.sum(CostEvent.tokens), 0),
+        func.coalesce(func.sum(CostEvent.usd), 0.0),
+        func.coalesce(func.sum(CostEvent.sandbox_cpu_seconds), 0.0),
+        func.coalesce(func.sum(CostEvent.storage_bytes), 0),
+        func.count(CostEvent.id),
+    ).where(CostEvent.job_id == job_id)
+    result = await db.execute(stmt)
+    row = result.one()
+    return CostSummaryResponse(
+        job_id=str(job_id),
+        total_tokens=row[0],
+        total_usd=float(row[1]),
+        total_sandbox_cpu_seconds=float(row[2]),
+        total_storage_bytes=row[3],
+        event_count=row[4],
     )
 
 
