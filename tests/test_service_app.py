@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi import FastAPI
 
-from e2e_agent.service.app import create_app
+from e2e_agent.service.app import _create_app_from_env, create_app
 from e2e_agent.service.config import ServiceConfig
 
 
@@ -40,3 +41,24 @@ class TestCreateApp:
         schema = app.openapi()
         assert "/health" in schema["paths"]
         assert "/ready" in schema["paths"]
+
+
+class TestCreateAppFromEnv:
+    def test_creates_app_from_env(self, monkeypatch):
+        monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+        monkeypatch.setenv("SECRET_KEY", "a" * 32)
+        app = _create_app_from_env()
+        assert isinstance(app, FastAPI)
+        assert app.state.config.database_url == "sqlite+aiosqlite:///:memory:"
+
+    def test_raises_without_database_url(self, monkeypatch):
+        monkeypatch.delenv("DATABASE_URL", raising=False)
+        monkeypatch.setenv("SECRET_KEY", "a" * 32)
+        with pytest.raises(KeyError):
+            _create_app_from_env()
+
+    def test_raises_without_secret_key(self, monkeypatch):
+        monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+        monkeypatch.delenv("SECRET_KEY", raising=False)
+        with pytest.raises(KeyError):
+            _create_app_from_env()

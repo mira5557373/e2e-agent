@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -45,11 +46,19 @@ def create_app(config: ServiceConfig) -> FastAPI:
     return app
 
 
+def _create_app_from_env() -> FastAPI:
+    config = ServiceConfig(
+        database_url=os.environ["DATABASE_URL"],
+        secret_key=os.environ["SECRET_KEY"],
+    )
+    return create_app(config)
+
+
 def run() -> None:
     import uvicorn
 
     uvicorn.run(
-        "e2e_agent.service.app:create_app",
+        "e2e_agent.service.app:_create_app_from_env",
         factory=True,
         host="0.0.0.0",
         port=8000,

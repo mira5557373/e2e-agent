@@ -23,18 +23,14 @@ async def _config_error_handler(request: Request, exc: ConfigError) -> JSONRespo
     )
 
 
-async def _e2e_agent_error_handler(
-    request: Request, exc: E2eAgentError
-) -> JSONResponse:
+async def _e2e_agent_error_handler(request: Request, exc: E2eAgentError) -> JSONResponse:
     return JSONResponse(
         status_code=500,
         content={"error": str(exc), "type": type(exc).__name__},
     )
 
 
-async def _validation_error_handler(
-    request: Request, exc: ValidationError
-) -> JSONResponse:
+async def _validation_error_handler(request: Request, exc: ValidationError) -> JSONResponse:
     return JSONResponse(
         status_code=422,
         content={"error": str(exc), "type": "ValidationError"},
