@@ -1,6 +1,8 @@
 import time
 
 from e2e_agent.events import (
+    ChoiceRequested,
+    ChoiceResolved,
     Event,
     EventBus,
     IndexerWarning,
@@ -368,3 +370,96 @@ def test_indexer_warning_defaults():
     )
     assert evt.file == ""
     assert evt.reason == ""
+
+
+class TestChoiceRequested:
+    def test_fields(self):
+        ev = ChoiceRequested(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="j1",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            choice_id="c1",
+            prompt="Pick a flow",
+            options=["login", "checkout", "search"],
+            default="login",
+            timeout_ms=30_000,
+            context="flow_selection",
+        )
+        assert ev.choice_id == "c1"
+        assert ev.prompt == "Pick a flow"
+        assert ev.options == ["login", "checkout", "search"]
+        assert ev.default == "login"
+        assert ev.timeout_ms == 30_000
+        assert ev.context == "flow_selection"
+
+    def test_defaults(self):
+        ev = ChoiceRequested(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent=None,
+            timestamp=0.0,
+            level="info",
+        )
+        assert ev.choice_id == ""
+        assert ev.prompt == ""
+        assert ev.options == []
+        assert ev.default == ""
+        assert ev.timeout_ms == 30_000
+        assert ev.context == ""
+
+    def test_inherits_event_base(self):
+        ev = ChoiceRequested(
+            event_id="x",
+            seq=1,
+            parent_event_id=None,
+            job_id="j1",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=1.0,
+            level="info",
+        )
+        assert ev.schema_version == 1
+        assert ev.event_version == 1
+
+
+class TestChoiceResolved:
+    def test_fields(self):
+        ev = ChoiceResolved(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="j1",
+            flow_id=None,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="info",
+            choice_id="c1",
+            selected="checkout",
+            resolved_by="user",
+        )
+        assert ev.choice_id == "c1"
+        assert ev.selected == "checkout"
+        assert ev.resolved_by == "user"
+
+    def test_defaults(self):
+        ev = ChoiceResolved(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=None,
+            subagent=None,
+            timestamp=0.0,
+            level="info",
+        )
+        assert ev.choice_id == ""
+        assert ev.selected == ""
+        assert ev.resolved_by == ""

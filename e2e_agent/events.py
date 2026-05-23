@@ -254,6 +254,27 @@ class ConfirmationRequired(Event):
 
 
 @dataclass
+class ChoiceRequested(Event):
+    """Emitted when the coordinator needs a human decision (spec section 6.3)."""
+
+    choice_id: str = ""
+    prompt: str = ""
+    options: list[str] = field(default_factory=list)
+    default: str = ""
+    timeout_ms: int = 30_000
+    context: str = ""
+
+
+@dataclass
+class ChoiceResolved(Event):
+    """Emitted when a human choice is resolved by user, timeout, or default."""
+
+    choice_id: str = ""
+    selected: str = ""
+    resolved_by: str = ""
+
+
+@dataclass
 class A11yReport(Event):
     """Emitted after a11y audit with axe-core results (spec section 7.2)."""
 
