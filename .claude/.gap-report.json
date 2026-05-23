@@ -1,35 +1,61 @@
 {
-  "milestone": "p2-m6-kb-cli",
-  "reviewed_at": "2026-05-23",
-  "base_commit": "755e5ec443ab65fde279a2073b3c6249bfc08855",
-  "files_reviewed": [
-    "e2e_agent/cli/kb_cmd.py",
-    "e2e_agent/cli/main.py",
-    "e2e_agent/knowledge/store.py",
-    "tests/test_cli_kb.py",
-    "tests/test_knowledge_import.py"
-  ],
-  "gaps_found": 21,
-  "fixed": [
-    {
-      "id": 1,
-      "severity": "important",
-      "description": "import_entries partial import on validation error — entries stored before full validation",
-      "fix": "validate-then-store: collect validated entries in list, store only after all pass"
-    },
-    {
-      "id": 2,
-      "severity": "important",
-      "description": "import_entries schema_version type safety — non-int sv causes TypeError on comparison",
-      "fix": "added isinstance(sv, int) check with descriptive KnowledgeStoreError"
-    }
-  ],
+  "pass": 1,
   "critical_gaps": 0,
-  "important_gaps": 0,
-  "minor_gaps": 8,
-  "cosmetic_gaps": 6,
+  "architectural_gaps": 1,
+  "important_gaps": 2,
+  "minor_gaps": 0,
+  "deferred_gaps": 6,
+  "total_gaps_found": 20,
+  "gaps_fixed_this_pass": 11,
   "tests_green": true,
   "lint_clean": true,
-  "total_tests": 1744,
-  "notes": "Minor gaps (not blocking): no test for dispatch_kb unknown command, _format_size lacks GB range, format_entry_row column overflow on long keys, test accesses backend._conn private attr, import_entries accepts schema_version=0, no test for list --json with kind filter, import_entries doesn't validate payload is dict, import_entries doesn't validate sha non-empty."
+  "converged": true,
+  "gap_details": {
+    "architectural": [
+      {
+        "id": "A1",
+        "severity": "architectural",
+        "location": "workflow.json:167-172",
+        "description": "Milestone scope omits indexer expansions (Remix, React Router, SvelteKit, Vite-SPA) listed in workflow.json p2-m7 description. These are independent subsystems per writing-plans skill guidance and should be a separate plan.",
+        "action": "Create separate plan for indexer expansions, or split p2-m7 into p2-m7a (human.choose) and p2-m7b (indexer-expansions) at execution time."
+      }
+    ],
+    "important_remaining": [
+      {
+        "id": "I1",
+        "severity": "important",
+        "location": "tests/test_human_manager.py",
+        "description": "No test for concurrent multiple pending choices. With parallel flows (P2), multiple workers could hit soft overrun simultaneously.",
+        "action": "Add a test that calls request_choice concurrently from two tasks, with two separate auto-responders."
+      },
+      {
+        "id": "I2",
+        "severity": "important",
+        "location": "tests/test_integration_events.py",
+        "description": "Existing integration test suite checks event type completeness. Adding ChoiceRequested/ChoiceResolved may require test updates in p2-m8-integration.",
+        "action": "Verify after implementation; update test_integration_events.py if type completeness check fails."
+      }
+    ],
+    "fixed_this_pass": [
+      "Task 9 _dispatch_flows premature modification deferred to Task 10",
+      "Task 8 missing import asyncio added",
+      "Task 10 missing import asyncio added",
+      "Task 12 test file placement made explicit (tests/test_skill_template.py)",
+      "Task 11 default marker changed from * to (default) for consistency",
+      "Task 8 closure variable ordering fixed",
+      "Task 10 mock replaced with create_autospec for proper interface matching",
+      "Task 14 repair_cmd.py integration added",
+      "Task 15 integration test simplified to test wiring correctness",
+      "Task 10 added test_soft_overrun_topup_stop for stop path",
+      "Post-impl checklist updated with repair_cmd.py verification"
+    ],
+    "deferred": [
+      "Interactive reader provides no stderr feedback on invalid input (UX improvement)",
+      "format_choice_prompt timeout shows raw seconds not formatted duration",
+      "RunContext.choice_manager typed as Any instead of proper type annotation",
+      "No test_package.py update (events.py has no __all__, so not needed)",
+      "Task 14 test uses fragile CoordinatorSession.__init__ mock",
+      "cancel_all doesn't use call_soon_threadsafe (only called from event loop thread)"
+    ]
+  }
 }
