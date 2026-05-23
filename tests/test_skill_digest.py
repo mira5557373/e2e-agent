@@ -139,3 +139,33 @@ class TestFormatForChatTestEvents:
         result = format_for_chat(e)
         assert result == "Failure: selector_not_found"
         assert "0.92" not in result
+
+
+class TestFormatForChatBudgetEvents:
+    """format_for_chat for BudgetWarning, ConfirmationRequired, JobCompleted."""
+
+    def test_budget_warning(self, make_event):
+        e = make_event(BudgetWarning, tokens_used=400_000, tokens_limit=500_000)
+        assert format_for_chat(e) == "Budget warning: 80% tokens used (400000/500000)"
+
+    def test_budget_warning_zero_limit(self, make_event):
+        e = make_event(BudgetWarning, tokens_used=0, tokens_limit=0)
+        assert "0%" in format_for_chat(e)
+
+    def test_confirmation_required(self, make_event):
+        e = make_event(ConfirmationRequired, prompt="Soft budget cap reached. Continue?")
+        assert format_for_chat(e) == "Confirmation needed: Soft budget cap reached. Continue?"
+
+    def test_job_completed_success(self, make_event):
+        e = make_event(JobCompleted, status="success", result_count=5, total_usd=0.42)
+        assert format_for_chat(e) == "Job success: 5 results ($0.42)"
+
+    def test_job_completed_partial(self, make_event):
+        e = make_event(JobCompleted, status="partial", result_count=2, total_usd=0.18)
+        assert format_for_chat(e) == "Job partial: 2 results ($0.18)"
+
+    @pytest.mark.parametrize("cls", list(CHAT_VISIBLE_TYPES))
+    def test_every_visible_type_has_formatter(self, make_event, cls):
+        """Every type in CHAT_VISIBLE_TYPES must return non-None from format_for_chat."""
+        result = format_for_chat(make_event(cls))
+        assert result is not None, f"format_for_chat returned None for {cls.__name__}"

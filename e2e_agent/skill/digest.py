@@ -49,5 +49,12 @@ def format_for_chat(event: Event) -> str | None:
             return f"Test {st} ({ms}ms)"
         case FailureClassified(top_kind=kind):
             return f"Failure: {kind}"
+        case BudgetWarning(tokens_used=used, tokens_limit=limit):
+            pct = (used / limit * 100) if limit > 0 else 0
+            return f"Budget warning: {pct:.0f}% tokens used ({used}/{limit})"
+        case ConfirmationRequired(prompt=prompt):
+            return f"Confirmation needed: {prompt}"
+        case JobCompleted(status=st, result_count=n, total_usd=usd):
+            return f"Job {st}: {n} results (${usd:.2f})"
         case _:
             return None
