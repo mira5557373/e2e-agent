@@ -47,8 +47,13 @@ class TestUserSchema:
     def test_columns(self):
         cols = {c.name for c in User.__table__.columns}
         assert cols == {
-            "id", "email", "password_hash", "mfa_secret",
-            "created_at", "status", "telemetry_opt_in",
+            "id",
+            "email",
+            "password_hash",
+            "mfa_secret",
+            "created_at",
+            "status",
+            "telemetry_opt_in",
         }
 
     def test_email_unique(self):
@@ -77,8 +82,14 @@ class TestProjectSchema:
     def test_columns(self):
         cols = {c.name for c in Project.__table__.columns}
         assert cols == {
-            "id", "user_id", "git_url", "base_url",
-            "runner_mode", "network_policy", "redaction_policy", "created_at",
+            "id",
+            "user_id",
+            "git_url",
+            "base_url",
+            "runner_mode",
+            "network_policy",
+            "redaction_policy",
+            "created_at",
         }
 
     def test_user_fk(self):
@@ -108,8 +119,15 @@ class TestPATSchema:
     def test_columns(self):
         cols = {c.name for c in PAT.__table__.columns}
         assert cols == {
-            "id", "user_id", "project_id", "ciphertext", "key_id",
-            "scope_validated", "last_probed", "expires_at", "status",
+            "id",
+            "user_id",
+            "project_id",
+            "ciphertext",
+            "key_id",
+            "scope_validated",
+            "last_probed",
+            "expires_at",
+            "status",
         }
 
     def test_user_fk(self):
@@ -152,8 +170,16 @@ class TestJobSchema:
     def test_columns(self):
         cols = {c.name for c in Job.__table__.columns}
         assert cols == {
-            "id", "project_id", "mode", "status", "prompt", "scope",
-            "force_rerun", "sandbox_id", "created_at", "completed_at",
+            "id",
+            "project_id",
+            "mode",
+            "status",
+            "prompt",
+            "scope",
+            "force_rerun",
+            "sandbox_id",
+            "created_at",
+            "completed_at",
         }
 
     def test_project_fk(self):
@@ -187,8 +213,13 @@ class TestFlowSchema:
     def test_columns(self):
         cols = {c.name for c in Flow.__table__.columns}
         assert cols == {
-            "id", "job_id", "priority", "role", "route",
-            "intent_hash", "payload_json",
+            "id",
+            "job_id",
+            "priority",
+            "role",
+            "route",
+            "intent_hash",
+            "payload_json",
         }
 
     def test_job_fk(self):
@@ -203,8 +234,16 @@ class TestRunSchema:
     def test_columns(self):
         cols = {c.name for c in Run.__table__.columns}
         assert cols == {
-            "id", "job_id", "flow_id", "status", "iterations",
-            "cost_tokens", "cost_usd", "final_path", "started_at", "completed_at",
+            "id",
+            "job_id",
+            "flow_id",
+            "status",
+            "iterations",
+            "cost_tokens",
+            "cost_usd",
+            "final_path",
+            "started_at",
+            "completed_at",
         }
 
     def test_job_fk(self):
@@ -223,8 +262,14 @@ class TestEventRowSchema:
     def test_columns(self):
         cols = {c.name for c in EventRow.__table__.columns}
         assert cols == {
-            "id", "job_id", "seq", "event_id", "parent_event_id",
-            "type", "payload_json", "created_at",
+            "id",
+            "job_id",
+            "seq",
+            "event_id",
+            "parent_event_id",
+            "type",
+            "payload_json",
+            "created_at",
         }
 
     def test_job_fk(self):
@@ -242,15 +287,18 @@ class TestKnowledgeEntryRowSchema:
     def test_columns(self):
         cols = {c.name for c in KnowledgeEntryRow.__table__.columns}
         assert cols == {
-            "id", "project_id", "kind", "file_path", "sha",
-            "version_counter", "payload_json", "encrypted",
+            "id",
+            "project_id",
+            "kind",
+            "file_path",
+            "sha",
+            "version_counter",
+            "payload_json",
+            "encrypted",
         }
 
     def test_project_fk(self):
-        fks = {
-            fk.column.table.name
-            for fk in KnowledgeEntryRow.__table__.c.project_id.foreign_keys
-        }
+        fks = {fk.column.table.name for fk in KnowledgeEntryRow.__table__.c.project_id.foreign_keys}
         assert "projects" in fks
 
     def test_composite_unique_index(self):
@@ -265,8 +313,14 @@ class TestArtifactMetaSchema:
     def test_columns(self):
         cols = {c.name for c in ArtifactMeta.__table__.columns}
         assert cols == {
-            "id", "job_id", "kind", "s3_key", "sha256",
-            "size_bytes", "content_type", "retention_until",
+            "id",
+            "job_id",
+            "kind",
+            "s3_key",
+            "sha256",
+            "size_bytes",
+            "content_type",
+            "retention_until",
         }
 
     def test_job_fk(self):
@@ -281,8 +335,13 @@ class TestCostEventSchema:
     def test_columns(self):
         cols = {c.name for c in CostEvent.__table__.columns}
         assert cols == {
-            "id", "job_id", "tokens", "usd",
-            "sandbox_cpu_seconds", "storage_bytes", "recorded_at",
+            "id",
+            "job_id",
+            "tokens",
+            "usd",
+            "sandbox_cpu_seconds",
+            "storage_bytes",
+            "recorded_at",
         }
 
     def test_job_fk(self):
@@ -297,8 +356,12 @@ class TestAuditLogSchema:
     def test_columns(self):
         cols = {c.name for c in AuditLog.__table__.columns}
         assert cols == {
-            "id", "actor_id", "action", "target_id",
-            "payload_json", "created_at",
+            "id",
+            "actor_id",
+            "action",
+            "target_id",
+            "payload_json",
+            "created_at",
         }
 
     def test_actor_fk(self):
@@ -308,8 +371,17 @@ class TestAuditLogSchema:
 
 class TestAllTablesComplete:
     EXPECTED_TABLES = {
-        "users", "pats", "projects", "jobs", "runs", "flows",
-        "events", "knowledge_entries", "artifacts_meta", "cost_events", "audit_log",
+        "users",
+        "pats",
+        "projects",
+        "jobs",
+        "runs",
+        "flows",
+        "events",
+        "knowledge_entries",
+        "artifacts_meta",
+        "cost_events",
+        "audit_log",
     }
 
     def test_table_count(self):
@@ -322,9 +394,7 @@ class TestAllTablesComplete:
         from sqlalchemy import text
 
         async with model_engine.connect() as conn:
-            result = await conn.execute(
-                text("SELECT name FROM sqlite_master WHERE type='table'")
-            )
+            result = await conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))
             tables = {row[0] for row in result.fetchall()}
         assert self.EXPECTED_TABLES.issubset(tables)
 

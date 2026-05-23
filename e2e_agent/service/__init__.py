@@ -1,1 +1,53 @@
 """Web service backend for e2e_agent (spec §9)."""
+
+from e2e_agent.service.app import create_app
+from e2e_agent.service.config import ServiceConfig
+from e2e_agent.service.database import Base, create_engine_from_url, create_session_factory
+from e2e_agent.service.enums import (
+    ArtifactKind,
+    JobMode,
+    JobStatus,
+    PATStatus,
+    RunnerMode,
+    RunStatus,
+    UserStatus,
+)
+from e2e_agent.service.models import (
+    PAT,
+    ArtifactMeta,
+    AuditLog,
+    CostEvent,
+    EventRow,
+    Flow,
+    Job,
+    KnowledgeEntryRow,
+    Project,
+    Run,
+    User,
+)
+
+__all__ = [
+    "ArtifactKind",
+    "ArtifactMeta",
+    "AuditLog",
+    "Base",
+    "CostEvent",
+    "EventRow",
+    "Flow",
+    "Job",
+    "JobMode",
+    "JobStatus",
+    "KnowledgeEntryRow",
+    "PAT",
+    "PATStatus",
+    "Project",
+    "Run",
+    "RunStatus",
+    "RunnerMode",
+    "ServiceConfig",
+    "User",
+    "UserStatus",
+    "create_app",
+    "create_engine_from_url",
+    "create_session_factory",
+]
