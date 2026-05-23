@@ -151,6 +151,22 @@ async def cmd_kb_stats(*, project_root: Path, as_json: bool) -> int:
         close()
 
 
+async def cmd_kb_export(*, project_root: Path, output: str | None) -> int:
+    """Export store as JSON to stdout or a file."""
+    store, close = open_store(project_root)
+    try:
+        data = store.export()
+        text = json.dumps(data, indent=2, default=str)
+        if output is not None:
+            Path(output).write_text(text, encoding="utf-8")
+            print(f"Exported {len(data['entries'])} entries to {output}", file=sys.stderr)
+        else:
+            print(text)
+        return SUCCESS
+    finally:
+        close()
+
+
 async def dispatch_kb(*, project_root: Path, args: Any) -> int:
     """Dispatch to the appropriate kb sub-subcommand."""
     match args.kb_command:

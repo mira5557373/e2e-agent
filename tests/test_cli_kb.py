@@ -8,7 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from e2e_agent.cli.kb_cmd import cmd_kb_list, cmd_kb_stats, format_entry_row, open_store
+from e2e_agent.cli.kb_cmd import (
+    cmd_kb_export,
+    cmd_kb_list,
+    cmd_kb_stats,
+    format_entry_row,
+    open_store,
+)
 from e2e_agent.cli.main import build_parser
 from e2e_agent.enums import EntryKind
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
@@ -201,3 +207,44 @@ class TestCmdKbStats:
         assert code == 0
         out = capsys.readouterr().out
         assert "0" in out
+
+
+class TestCmdKbExport:
+    @pytest.fixture
+    def populated_store(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        db = tmp_path / ".e2e-agent" / "knowledge.sqlite"
+        backend = SqliteStore(db)
+        store = KnowledgeStore(backend=backend)
+        store.put(EntryKind.SELECTOR_MAP, "sel-1", sha="aaa", payload={"s": "x"})
+        store.close()
+        backend.close()
+        return tmp_path
+
+    async def test_export_stdout(self, populated_store: Path, capsys):
+        code = await cmd_kb_export(project_root=populated_store, output=None)
+        assert code == 0
+        out = capsys.readouterr().out
+        data = json.loads(out)
+        assert data["schema_version"] == 1
+        assert len(data["entries"]) == 1
+        assert data["entries"][0]["kind"] == "selector_map"
+
+    async def test_export_to_file(self, populated_store: Path, capsys):
+        outfile = populated_store / "dump.json"
+        code = await cmd_kb_export(project_root=populated_store, output=str(outfile))
+        assert code == 0
+        assert outfile.exists()
+        data = json.loads(outfile.read_text(encoding="utf-8"))
+        assert data["schema_version"] == 1
+        assert len(data["entries"]) == 1
+        err = capsys.readouterr().err
+        assert str(outfile) in err or "dump.json" in err  # confirmation message on stderr
+
+    async def test_export_empty(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        code = await cmd_kb_export(project_root=tmp_path, output=None)
+        assert code == 0
+        out = capsys.readouterr().out
+        data = json.loads(out)
+        assert data["entries"] == []
