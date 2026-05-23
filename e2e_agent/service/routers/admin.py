@@ -13,13 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from e2e_agent.service.auth.audit import log_action
 from e2e_agent.service.auth.deps import require_admin
-from e2e_agent.service.deps import get_db, get_redis
+from e2e_agent.service.config import ServiceConfig
+from e2e_agent.service.deps import get_config, get_db, get_redis
 from e2e_agent.service.enums import JobStatus
 from e2e_agent.service.models import AuditLog, Job, User
+from e2e_agent.service.routers.quotas import get_quota_usage
 from e2e_agent.service.routers.schemas import (
     AuditLogEntryResponse,
     AuditLogListResponse,
     JobResponse,
+    QuotaUsageResponse,
     job_response_from_model,
 )
 
@@ -27,6 +30,7 @@ admin_router = APIRouter(prefix="/admin", tags=["admin"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 AdminDep = Annotated[User, Depends(require_admin)]
 RedisDep = Annotated[object, Depends(get_redis)]
+ConfigDep = Annotated[ServiceConfig, Depends(get_config)]
 
 
 @admin_router.get("/audit")
@@ -78,6 +82,29 @@ async def admin_list_audit(
             for e in entries
         ],
         total=total,
+    )
+
+
+@admin_router.get("/users/{user_id}/quotas")
+async def admin_get_user_quotas(
+    user_id: uuid.UUID,
+    admin: AdminDep,
+    db: DbDep,
+    config: ConfigDep,
+) -> QuotaUsageResponse:
+    target_user = await db.get(User, user_id)
+    if target_user is None:
+        raise HTTPException(status_code=404, detail="user not found")
+    usage = await get_quota_usage(db, user_id)
+    return QuotaUsageResponse(
+        concurrent_jobs=usage["concurrent_jobs"],
+        concurrent_limit=config.max_concurrent_jobs_per_user,
+        monthly_jobs=usage["monthly_jobs"],
+        monthly_limit=config.monthly_job_limit,
+        daily_walltime_s=usage["daily_walltime_s"],
+        daily_walltime_limit_s=config.daily_walltime_limit_s,
+        artifact_storage_bytes=usage["artifact_storage_bytes"],
+        artifact_storage_limit_bytes=config.artifact_storage_limit_bytes,
     )
 
 

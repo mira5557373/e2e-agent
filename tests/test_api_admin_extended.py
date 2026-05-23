@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 from e2e_agent.service.models import AuditLog
 from tests.conftest import auth_headers
 
@@ -77,3 +79,35 @@ class TestAdminListAudit:
         assert resp.status_code == 200
         data = resp.json()
         assert data["entries"][0]["actor_id"] is None
+
+
+class TestAdminGetUserQuotas:
+    async def test_returns_user_quotas(self, api_app, api_client, api_admin, api_user):
+        admin, admin_token = api_admin
+        user, _ = api_user
+        resp = await api_client.get(
+            f"/admin/users/{user.id}/quotas",
+            headers=auth_headers(admin_token),
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["concurrent_jobs"] == 0
+        assert data["concurrent_limit"] == 2
+        assert data["monthly_limit"] == 50
+
+    async def test_returns_404_for_nonexistent_user(self, api_app, api_client, api_admin):
+        _, token = api_admin
+        fake_id = uuid.uuid4()
+        resp = await api_client.get(
+            f"/admin/users/{fake_id}/quotas",
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 404
+
+    async def test_rejects_non_admin(self, api_app, api_client, api_user):
+        user, token = api_user
+        resp = await api_client.get(
+            f"/admin/users/{user.id}/quotas",
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 403
