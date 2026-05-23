@@ -152,3 +152,31 @@ class TestImportEntries:
         }
         with pytest.raises(KnowledgeStoreError, match="missing required field"):
             knowledge_store.import_entries(data)
+
+
+class TestExportImportRoundTrip:
+    def test_round_trip_preserves_entries(self, knowledge_store: KnowledgeStore):
+        knowledge_store.put(EntryKind.SELECTOR_MAP, "sel-1", sha="s1", payload={"a": 1})
+        knowledge_store.put(EntryKind.COVERAGE_MAP, "cov-1", sha="s2", payload={"b": 2})
+        knowledge_store.put(EntryKind.FLAKY_NOTES, "flk-1", sha="s3", payload={"c": 3})
+
+        exported = knowledge_store.export()
+        assert len(exported["entries"]) == 3
+
+        # Delete all, then re-import
+        knowledge_store.delete(EntryKind.SELECTOR_MAP, "sel-1")
+        knowledge_store.delete(EntryKind.COVERAGE_MAP, "cov-1")
+        knowledge_store.delete(EntryKind.FLAKY_NOTES, "flk-1")
+        assert knowledge_store.list_entries() == []
+
+        count = knowledge_store.import_entries(exported)
+        assert count == 3
+
+        restored = knowledge_store.get(EntryKind.SELECTOR_MAP, "sel-1")
+        assert restored is not None
+        assert restored.sha == "s1"
+        assert restored.payload == {"a": 1}
+
+        restored_cov = knowledge_store.get(EntryKind.COVERAGE_MAP, "cov-1")
+        assert restored_cov is not None
+        assert restored_cov.payload == {"b": 2}
