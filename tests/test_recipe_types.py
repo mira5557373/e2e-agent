@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import pytest
+
+from e2e_agent.exceptions import E2eAgentError, RecipeError
 from e2e_agent.recipes.types import (
     DepConstraint,
     MatchResult,
@@ -105,3 +108,16 @@ class TestMatchResult:
         )
         assert mr.matched is False
         assert mr.unmatched == ["dependency: next-auth"]
+
+
+class TestRecipeError:
+    def test_is_e2e_agent_error(self):
+        assert issubclass(RecipeError, E2eAgentError)
+
+    def test_message(self):
+        err = RecipeError("bad recipe")
+        assert str(err) == "bad recipe"
+
+    def test_raise_catch(self):
+        with pytest.raises(RecipeError, match="missing field"):
+            raise RecipeError("missing field: name")

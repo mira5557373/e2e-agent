@@ -31,3 +31,7 @@ class IndexerError(E2eAgentError):
 
 class CoordinatorError(E2eAgentError):
     """Raised when the Coordinator encounters an unrecoverable failure."""
+
+
+class RecipeError(E2eAgentError):
+    """Raised when loading or matching a recipe fails."""
