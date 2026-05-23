@@ -40,7 +40,7 @@ def test_invalid_selector_strategy_rejected() -> None:
                 "version": 1,
                 "project_root": ".",
                 "test_dir": "tests",
-                "base_url": "x",
+                "base_url": "http://x",
                 "viewports": [],
                 "selector_strategy": "INVALID",
                 "visual_regression": False,
@@ -61,7 +61,7 @@ def test_unknown_field_rejected() -> None:
                 "version": 1,
                 "project_root": ".",
                 "test_dir": "tests",
-                "base_url": "x",
+                "base_url": "http://x",
                 "viewports": [],
                 "selector_strategy": "role_text_then_testid",
                 "visual_regression": False,
@@ -138,3 +138,61 @@ def test_load_config_top_level_list_rejected(tmp_path: Path) -> None:
     p.write_text("- one\n- two\n")
     with pytest.raises(ConfigError, match="mapping at the root"):
         load_config(p)
+
+
+class TestBaseUrlValidation:
+    def test_rejects_ftp_scheme(self):
+        d = default_config_dict()
+        d["base_url"] = "ftp://example.com"
+        with pytest.raises(ConfigError, match="base_url"):
+            ProjectConfig.model_validate(d)
+
+    def test_rejects_missing_host(self):
+        d = default_config_dict()
+        d["base_url"] = "http://"
+        with pytest.raises(ConfigError, match="base_url"):
+            ProjectConfig.model_validate(d)
+
+    def test_rejects_bare_string(self):
+        d = default_config_dict()
+        d["base_url"] = "not-a-url"
+        with pytest.raises(ConfigError, match="base_url"):
+            ProjectConfig.model_validate(d)
+
+    def test_accepts_http_localhost(self):
+        d = default_config_dict()
+        d["base_url"] = "http://localhost:3000"
+        cfg = ProjectConfig.model_validate(d)
+        assert cfg.base_url == "http://localhost:3000"
+
+    def test_accepts_https_with_port(self):
+        d = default_config_dict()
+        d["base_url"] = "https://app.example.com:8080"
+        cfg = ProjectConfig.model_validate(d)
+        assert cfg.base_url == "https://app.example.com:8080"
+
+    def test_rejects_invalid_base_url_from_yaml(self, tmp_path):
+        p = tmp_path / "bad_url.yaml"
+        p.write_text(
+            """
+version: 1
+project_root: .
+test_dir: tests
+base_url: ftp://example.com
+viewports:
+  - { name: desktop, width: 1280, height: 800 }
+selector_strategy: role_text_then_testid
+visual_regression: false
+a11y: false
+budgets: {}
+auth_roles: []
+credentials_env: .env.e2e
+network_policy:
+  base_url: http://localhost:3000
+  allow_domains: []
+  deny_domains: []
+runner: {}
+""".strip()
+        )
+        with pytest.raises(ConfigError, match="base_url"):
+            load_config(p)

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from e2e_agent.enums import SelectorStrategy
 from e2e_agent.exceptions import ConfigError
@@ -81,6 +81,18 @@ class ProjectConfig(_Strict):
     credentials_env: str
     network_policy: NetworkPolicyModel
     runner: RunnerConfigModel = Field(default_factory=RunnerConfigModel)
+
+    @field_validator("base_url")
+    @classmethod
+    def _validate_base_url(cls, v: str) -> str:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(v)
+        if parsed.scheme not in ("http", "https"):
+            raise ValueError(f"base_url must use http or https scheme, got {parsed.scheme!r}")
+        if not parsed.netloc:
+            raise ValueError("base_url must include a host")
+        return v
 
     @classmethod
     def model_validate(cls, data, **kw):  # type: ignore[override]
