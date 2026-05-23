@@ -1,0 +1,64 @@
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
+}
+
+export interface Project {
+  id: string;
+  git_url: string;
+  base_url: string;
+  runner_mode: string;
+  created_at: string;
+}
+
+export interface ProjectListResponse {
+  projects: Project[];
+  total: number;
+}
+
+export interface Job {
+  id: string;
+  project_id: string;
+  mode: string;
+  status: string;
+  prompt: string | null;
+  scope: string[] | Record<string, unknown> | null;
+  force_rerun: boolean;
+  sandbox_id: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface JobListResponse {
+  jobs: Job[];
+  total: number;
+}
+
+export interface JobEvent {
+  event_id: string;
+  seq: number;
+  type: string;
+  parent_event_id: string | null;
+  payload: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface EventListResponse {
+  events: JobEvent[];
+}
+
+export interface QuotaUsage {
+  concurrent_jobs: number;
+  concurrent_limit: number;
+  monthly_jobs: number;
+  monthly_limit: number;
+  daily_walltime_s: number;
+  daily_walltime_limit_s: number;
+  artifact_storage_bytes: number;
+  artifact_storage_limit_bytes: number;
+}
