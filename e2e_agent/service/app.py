@@ -50,6 +50,10 @@ def create_app(config: ServiceConfig) -> FastAPI:
     app.add_middleware(RateLimitMiddleware)
     register_error_handlers(app)
     app.include_router(health_router)
+
+    from e2e_agent.service.routers.projects import project_router
+
+    app.include_router(project_router)
     return app
 
 
