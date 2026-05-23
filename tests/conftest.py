@@ -1,5 +1,12 @@
 """Shared pytest fixtures."""
 
+import dramatiq
+from dramatiq.brokers.stub import StubBroker as _StubBroker
+
+_dramatiq_broker = _StubBroker()
+_dramatiq_broker.emit_after("process_boot")
+dramatiq.set_broker(_dramatiq_broker)
+
 import json
 from collections.abc import Callable, Generator
 from pathlib import Path
