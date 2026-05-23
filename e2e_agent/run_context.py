@@ -9,7 +9,7 @@ from typing import Literal
 from e2e_agent.checkpoint import CheckpointWriter
 from e2e_agent.config import ProjectConfig
 from e2e_agent.coordinator.budgets import BudgetLedger
-from e2e_agent.events import BudgetExhausted, BudgetWarning, EventBus
+from e2e_agent.events import BudgetExhausted, BudgetWarning, ConfirmationRequired, EventBus
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy
 from e2e_agent.types import JobSpec, RunReport
@@ -92,3 +92,23 @@ class RunContext:
                     wall_limit_s=self.budgets.wall_limit_s,
                 )
             )
+        else:  # continue_with_topup
+            self.bus.emit(
+                ConfirmationRequired(
+                    event_id="",
+                    seq=0,
+                    parent_event_id=None,
+                    job_id="",
+                    flow_id=None,
+                    subagent="coordinator",
+                    timestamp=0.0,
+                    level="warn",
+                    prompt="Soft budget cap reached. Continue?",
+                    options=["stop", "continue"],
+                    default="stop",
+                    timeout_ms=30_000,
+                )
+            )
+            # P1: no interactive handler. P2+ will await a ConfirmationResponse
+            # from the CLI skill or web service. Until then, fall back to cancel.
+            self.cancelled = True

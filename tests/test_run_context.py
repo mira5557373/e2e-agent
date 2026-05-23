@@ -328,3 +328,54 @@ class TestConfirmOverrunContinueUnbounded:
         warnings = [e for e in captured if isinstance(e, BudgetWarning)]
         assert len(warnings) == 1
         assert warnings[0].tokens_limit == 500_000
+
+
+class TestConfirmOverrunContinueWithTopup:
+    @pytest.mark.asyncio
+    async def test_emits_confirmation_required(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        captured = []
+        bus.subscribe(lambda e: captured.append(e))
+
+        ctx = _make_ctx(
+            tmp_project,
+            bus,
+            knowledge_store,
+            path_policy,
+            network_policy,
+            on_soft_overrun="continue_with_topup",
+        )
+        await ctx.confirm_overrun_or_stop()
+
+        confirmations = [e for e in captured if isinstance(e, ConfirmationRequired)]
+        assert len(confirmations) == 1
+        assert "budget" in confirmations[0].prompt.lower() or "continue" in confirmations[0].prompt.lower()
+        assert "stop" in confirmations[0].options
+        assert "continue" in confirmations[0].options
+
+    @pytest.mark.asyncio
+    async def test_cancels_when_no_interactive_handler(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        """P1: no interactive handler, so continue_with_topup falls back to cancel."""
+        ctx = _make_ctx(
+            tmp_project,
+            bus,
+            knowledge_store,
+            path_policy,
+            network_policy,
+            on_soft_overrun="continue_with_topup",
+        )
+        await ctx.confirm_overrun_or_stop()
+        assert ctx.cancelled is True
