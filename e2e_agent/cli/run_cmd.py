@@ -167,9 +167,10 @@ def acquire_lock(project_root: Path, job_id: str) -> bool:
     if lock_path.exists():
         try:
             data = _json.loads(lock_path.read_text(encoding="utf-8"))
-            if _pid_alive(data.get("pid", 0)):
+            pid = data.get("pid", 0) if isinstance(data, dict) else 0
+            if isinstance(pid, int) and pid > 0 and _pid_alive(pid):
                 return False
-        except (ValueError, OSError):
+        except (ValueError, OSError, TypeError):
             pass
         lock_path.unlink(missing_ok=True)
     lock_path.write_text(

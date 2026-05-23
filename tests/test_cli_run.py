@@ -300,6 +300,26 @@ class TestLockFile:
         release_lock(tmp_path)
         assert not (tmp_path / ".e2e-agent" / "lock").exists()
 
+    def test_acquire_cleans_non_dict_json_lock(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        (tmp_path / ".e2e-agent" / "lock").write_text("123")
+        acquired = acquire_lock(tmp_path, "job_123")
+        assert acquired is True
+
+    def test_acquire_cleans_lock_with_string_pid(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        (tmp_path / ".e2e-agent" / "lock").write_text(
+            _json.dumps({"job_id": "old", "pid": "not_int"})
+        )
+        acquired = acquire_lock(tmp_path, "job_123")
+        assert acquired is True
+
+    def test_acquire_cleans_lock_with_zero_pid(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        (tmp_path / ".e2e-agent" / "lock").write_text(_json.dumps({"job_id": "old"}))
+        acquired = acquire_lock(tmp_path, "job_123")
+        assert acquired is True
+
     def test_release_noop_if_no_lock(self, tmp_path: Path):
         (tmp_path / ".e2e-agent").mkdir()
         release_lock(tmp_path)

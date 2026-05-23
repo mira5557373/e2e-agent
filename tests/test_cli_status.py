@@ -28,6 +28,11 @@ class TestReadLock:
         (tmp_path / ".e2e-agent" / "lock").write_text("not json")
         assert read_lock(tmp_path) is None
 
+    def test_returns_none_on_non_dict_json(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        (tmp_path / ".e2e-agent" / "lock").write_text("123")
+        assert read_lock(tmp_path) is None
+
     def test_returns_none_when_no_e2e_dir(self, tmp_path: Path):
         assert read_lock(tmp_path) is None
 

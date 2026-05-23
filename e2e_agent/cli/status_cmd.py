@@ -15,7 +15,8 @@ def read_lock(project_root: Path) -> dict[str, Any] | None:
     if not lock_path.exists():
         return None
     try:
-        return json.loads(lock_path.read_text(encoding="utf-8"))
+        data = json.loads(lock_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
     except (json.JSONDecodeError, OSError):
         return None
 

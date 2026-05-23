@@ -102,10 +102,8 @@ def format_checks(checks: list[DoctorCheck]) -> str:
 
 
 async def cmd_doctor(*, project_root: Path) -> int:
-    checks: list[DoctorCheck] = []
-    checks.append(await check_node())
-    checks.append(await check_npx())
-    checks.append(await check_playwright())
+    async_results = await asyncio.gather(check_node(), check_npx(), check_playwright())
+    checks: list[DoctorCheck] = list(async_results)
     checks.append(check_config(project_root))
     checks.append(check_api_key())
 
