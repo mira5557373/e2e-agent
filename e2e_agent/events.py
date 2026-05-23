@@ -235,6 +235,16 @@ class BudgetExhausted(Event):
     reason: str = ""
 
 
+@dataclass
+class ConfirmationRequired(Event):
+    """Emitted when soft budget cap reached and interactive confirmation needed (spec §4.2)."""
+
+    prompt: str = ""
+    options: list[str] = field(default_factory=lambda: ["stop", "continue"])
+    default: str = "stop"
+    timeout_ms: int = 30_000
+
+
 logger = logging.getLogger(__name__)
 
 
