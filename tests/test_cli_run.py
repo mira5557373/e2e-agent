@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import yaml
 
-from e2e_agent.cli.run_cmd import build_coordinator_config, build_job_spec, load_project_config
+from e2e_agent.cli.exit_codes import (
+    BUDGET_EXHAUSTED,
+    CONFIG_ERROR,
+    INTERNAL_ERROR,
+    PARTIAL,
+    SUCCESS,
+)
+from e2e_agent.cli.run_cmd import (
+    build_coordinator_config,
+    build_job_spec,
+    cmd_run,
+    load_project_config,
+    map_exit_code,
+)
 from e2e_agent.config import default_config_dict
+from e2e_agent.coordinator.types import JobResult
+from e2e_agent.types import BudgetUsage
 
 
 @pytest.fixture
@@ -68,3 +84,174 @@ class TestBuildCoordinatorConfig:
         assert coord_cfg.base_url == "http://localhost:3000"
         assert coord_cfg.test_dir == "tests"
         assert coord_cfg.concurrency == 1
+
+
+class TestMapExitCode:
+    def test_success(self):
+        result = JobResult(
+            job_id="j1",
+            status="success",
+            results=[],
+            budget=BudgetUsage(
+                tokens={},
+                usd={},
+                wall_seconds=10.0,
+                iterations=1,
+            ),
+            flows_discovered=1,
+            flows_completed=1,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=10000,
+        )
+        assert map_exit_code(result) == SUCCESS
+
+    def test_partial(self):
+        result = JobResult(
+            job_id="j2",
+            status="partial",
+            results=[],
+            budget=BudgetUsage(
+                tokens={},
+                usd={},
+                wall_seconds=10.0,
+                iterations=1,
+            ),
+            flows_discovered=5,
+            flows_completed=3,
+            flows_abandoned=2,
+            flows_cancelled=0,
+            duration_ms=10000,
+        )
+        assert map_exit_code(result) == PARTIAL
+
+    def test_failed_all_cancelled(self):
+        result = JobResult(
+            job_id="j3",
+            status="failed",
+            results=[],
+            budget=BudgetUsage(
+                tokens={},
+                usd={},
+                wall_seconds=10.0,
+                iterations=1,
+            ),
+            flows_discovered=5,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=5,
+            duration_ms=10000,
+        )
+        assert map_exit_code(result) == BUDGET_EXHAUSTED
+
+    def test_failed_all_abandoned(self):
+        result = JobResult(
+            job_id="j4",
+            status="failed",
+            results=[],
+            budget=BudgetUsage(
+                tokens={},
+                usd={},
+                wall_seconds=10.0,
+                iterations=1,
+            ),
+            flows_discovered=3,
+            flows_completed=0,
+            flows_abandoned=3,
+            flows_cancelled=0,
+            duration_ms=10000,
+        )
+        assert map_exit_code(result) == INTERNAL_ERROR
+
+    def test_failed_no_flows(self):
+        result = JobResult(
+            job_id="j5",
+            status="failed",
+            results=[],
+            budget=BudgetUsage(
+                tokens={},
+                usd={},
+                wall_seconds=1.0,
+                iterations=0,
+            ),
+            flows_discovered=0,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=1000,
+        )
+        assert map_exit_code(result) == INTERNAL_ERROR
+
+
+class TestCmdRun:
+    async def test_config_error_returns_40(self, tmp_path: Path, capsys):
+        code = await cmd_run(
+            project_root=tmp_path,
+            prompt=None,
+            scope=[],
+            dry_run=False,
+            json_events=False,
+        )
+        assert code == CONFIG_ERROR
+
+    async def test_successful_run(self, configured_project: Path, capsys):
+        mock_result = JobResult(
+            job_id="j1",
+            status="success",
+            results=[],
+            budget=BudgetUsage(tokens={}, usd={}, wall_seconds=5.0, iterations=1),
+            flows_discovered=2,
+            flows_completed=2,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=5000,
+        )
+        mock_session = AsyncMock()
+        mock_session.run_job.return_value = mock_result
+
+        with patch(
+            "e2e_agent.cli.run_cmd.CoordinatorSession",
+            return_value=mock_session,
+        ):
+            code = await cmd_run(
+                project_root=configured_project,
+                prompt="test login",
+                scope=[],
+                dry_run=False,
+                json_events=False,
+            )
+        assert code == SUCCESS
+
+    async def test_json_events_outputs_json_lines(self, configured_project: Path, capsys):
+        import json
+
+        mock_result = JobResult(
+            job_id="j1",
+            status="success",
+            results=[],
+            budget=BudgetUsage(tokens={}, usd={}, wall_seconds=5.0, iterations=1),
+            flows_discovered=1,
+            flows_completed=1,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=5000,
+        )
+        mock_session = AsyncMock()
+        mock_session.run_job.return_value = mock_result
+
+        with patch(
+            "e2e_agent.cli.run_cmd.CoordinatorSession",
+            return_value=mock_session,
+        ):
+            code = await cmd_run(
+                project_root=configured_project,
+                prompt=None,
+                scope=[],
+                dry_run=False,
+                json_events=True,
+            )
+        assert code == SUCCESS
+        captured = capsys.readouterr()
+        for line in captured.out.strip().splitlines():
+            parsed = json.loads(line)
+            assert "type" in parsed

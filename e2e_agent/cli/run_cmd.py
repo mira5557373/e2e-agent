@@ -2,12 +2,31 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from ulid import ULID
 
+from e2e_agent.cli.exit_codes import (
+    BUDGET_EXHAUSTED,
+    CONFIG_ERROR,
+    INTERNAL_ERROR,
+    PARTIAL,
+    SUCCESS,
+)
+from e2e_agent.cli.output import (
+    format_event_human,
+    format_event_json,
+    format_job_summary,
+    is_surface_event,
+)
 from e2e_agent.config import ProjectConfig, load_config
-from e2e_agent.coordinator.types import CoordinatorConfig
+from e2e_agent.coordinator.session import CoordinatorSession
+from e2e_agent.coordinator.types import CoordinatorConfig, JobResult
+from e2e_agent.events import Event, EventBus
+from e2e_agent.exceptions import ConfigError
+from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
+from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.types import AuthRole, BudgetConfig, JobSpec, Viewport
 
 
@@ -78,3 +97,73 @@ def build_coordinator_config(
         auth_roles=auth_roles,
         concurrency=1,
     )
+
+
+def map_exit_code(result: JobResult) -> int:
+    """Map a JobResult status to a CLI exit code."""
+    match result.status:
+        case "success":
+            return SUCCESS
+        case "partial":
+            return PARTIAL
+        case "failed":
+            if result.flows_cancelled > 0:
+                return BUDGET_EXHAUSTED
+            return INTERNAL_ERROR
+        case _:
+            return INTERNAL_ERROR
+
+
+def _make_event_handler(json_events: bool):
+    """Create an event handler that formats events for CLI output."""
+
+    def handler(event: Event) -> None:
+        if json_events:
+            print(format_event_json(event), flush=True)
+        elif is_surface_event(event):
+            print(format_event_human(event), flush=True)
+
+    return handler
+
+
+async def cmd_run(
+    *,
+    project_root: Path,
+    prompt: str | None,
+    scope: list[str],
+    dry_run: bool,
+    json_events: bool,
+) -> int:
+    """Execute the run command: load config, run coordinator, return exit code."""
+    try:
+        cfg = load_project_config(project_root)
+    except ConfigError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return CONFIG_ERROR
+
+    coord_cfg = build_coordinator_config(cfg, project_root)
+    job = build_job_spec(
+        prompt=prompt,
+        scope=scope,
+        mode="explore" if dry_run else "run",
+    )
+
+    db_path = project_root / ".e2e-agent" / "knowledge.sqlite"
+    backend = SqliteStore(db_path)
+    store = KnowledgeStore(backend=backend)
+    bus = EventBus(job_id=job.job_id)
+    bus.subscribe(_make_event_handler(json_events))
+
+    try:
+        session = CoordinatorSession(config=coord_cfg, bus=bus, store=store)
+        result = await session.run_job(job)
+
+        if not json_events:
+            print(format_job_summary(result))
+
+        return map_exit_code(result)
+    except Exception as exc:
+        print(f"Internal error: {exc}", file=sys.stderr)
+        return INTERNAL_ERROR
+    finally:
+        store.close()
