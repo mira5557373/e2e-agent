@@ -27,7 +27,24 @@ async def get_current_user(
     db: DbDep,
     config: ConfigDep,
 ) -> User:
-    """Decode bearer JWT and return the corresponding User row."""
+    """Decode bearer JWT and return the corresponding User row.
+
+    In single-tenant mode, validates against the configured token instead.
+    """
+    if config.single_tenant and config.single_tenant_token:
+        from e2e_agent.service.auth.single_tenant import (
+            SINGLE_TENANT_EMAIL,
+            validate_single_tenant_token,
+        )
+
+        if not validate_single_tenant_token(credentials.credentials, config.single_tenant_token):
+            raise HTTPException(status_code=401, detail="invalid single-tenant token")
+        result = await db.execute(select(User).where(User.email == SINGLE_TENANT_EMAIL))
+        user = result.scalar_one_or_none()
+        if user is None:
+            raise HTTPException(status_code=401, detail="single-tenant user not bootstrapped")
+        return user
+
     try:
         payload = decode_token(credentials.credentials, config.secret_key)
     except Exception:

@@ -26,6 +26,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.redis = AsyncRedis.from_url(config.redis_url)
+
+    if config.single_tenant:
+        from e2e_agent.service.auth.single_tenant import ensure_single_tenant_user
+
+        async with app.state.session_factory() as session:
+            await ensure_single_tenant_user(session)
+
     yield
     await app.state.redis.aclose()
     await engine.dispose()
