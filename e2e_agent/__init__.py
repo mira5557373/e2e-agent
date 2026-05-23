@@ -24,9 +24,11 @@ from e2e_agent.exceptions import (
     KnowledgeStoreError,
     OptimisticLockError,
     PathPolicyViolation,
+    RecipeError,
     RedactionError,
 )
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
+from e2e_agent.recipes.types import Recipe, RecipeConcern
 from e2e_agent.types import (
     SCHEMA_VERSION,
     AuthRole,
@@ -74,6 +76,9 @@ __all__ = [
     "PathPolicy",
     "PathPolicyViolation",
     "ProjectConfig",
+    "Recipe",
+    "RecipeConcern",
+    "RecipeError",
     "RedactionError",
     "RedactionPolicy",
     "Redactor",

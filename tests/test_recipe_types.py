@@ -121,3 +121,61 @@ class TestRecipeError:
     def test_raise_catch(self):
         with pytest.raises(RecipeError, match="missing field"):
             raise RecipeError("missing field: name")
+
+
+class TestRecipePackageExports:
+    def test_recipes_package_imports(self):
+        from e2e_agent.recipes import (
+            DepConstraint,  # noqa: F401
+            MatchResult,  # noqa: F401
+            Recipe,
+            RecipeConcern,
+            RecipeMatch,  # noqa: F401
+            check_dep_match,  # noqa: F401
+            format_recipes_excerpt,  # noqa: F401
+            load_builtin_recipes,  # noqa: F401
+            load_recipe_file,  # noqa: F401
+            parse_dep_constraint,  # noqa: F401
+            parse_recipe_dict,  # noqa: F401
+            resolve_login_recipe,  # noqa: F401
+            score_recipe,  # noqa: F401
+            select_best_recipes,  # noqa: F401
+        )
+
+        assert Recipe is not None
+        assert RecipeConcern is not None
+
+    def test_recipes_all_complete(self):
+        import e2e_agent.recipes as pkg
+
+        expected = {
+            "DepConstraint",
+            "MatchResult",
+            "Recipe",
+            "RecipeConcern",
+            "RecipeMatch",
+            "check_dep_match",
+            "format_recipes_excerpt",
+            "load_builtin_recipes",
+            "load_recipe_file",
+            "parse_dep_constraint",
+            "parse_recipe_dict",
+            "resolve_login_recipe",
+            "score_recipe",
+            "select_best_recipes",
+        }
+        assert expected <= set(pkg.__all__)
+
+    def test_root_package_exports(self):
+        from e2e_agent import Recipe, RecipeConcern, RecipeError
+
+        assert Recipe is not None
+        assert RecipeConcern is not None
+        assert RecipeError is not None
+
+    def test_root_all_includes_recipe_types(self):
+        import e2e_agent
+
+        assert "Recipe" in e2e_agent.__all__
+        assert "RecipeConcern" in e2e_agent.__all__
+        assert "RecipeError" in e2e_agent.__all__
