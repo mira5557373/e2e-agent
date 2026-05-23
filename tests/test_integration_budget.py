@@ -137,4 +137,7 @@ class TestSoftBudgetCap:
         )
 
         assert result.duration_ms > 0
-        assert result.status in ("success", "partial", "failed")
+        assert result.flows_discovered >= 1
+        exhausted = [e for e in captured if isinstance(e, BudgetExhausted)]
+        if result.flows_discovered > 1:
+            assert len(exhausted) >= 1

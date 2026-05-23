@@ -274,8 +274,6 @@ class TestCLIOutputOverRealEvents:
     async def test_all_surface_events_format_json(
         self, integration_bus, integration_store, integration_project
     ):
-        import json
-
         captured: list[Event] = []
         integration_bus.subscribe(captured.append)
 
