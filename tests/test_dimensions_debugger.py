@@ -167,3 +167,43 @@ async def test_audit_both_dimensions():
     assert result.audit_results is not None
     assert result.audit_results.a11y is not None
     assert result.audit_results.visual is not None
+
+
+async def test_audit_uses_last_iteration_only():
+    """Audit should parse only the final successful run, not earlier failed iterations."""
+    bus = _bus()
+    call_count = 0
+
+    axe_stale = '{"violations":[{"id":"stale","impact":"critical","description":"d","nodes":[]}],"passes":[],"incomplete":[],"inapplicable":[]}'
+    axe_fresh = '{"violations":[],"passes":[{"id":"a"}],"incomplete":[],"inapplicable":[]}'
+
+    async def runner(path: str, content: str) -> RunResult:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return RunResult(
+                exit_code=1,
+                stdout=axe_stale,
+                stderr="Error: locator not found",
+                duration_ms=100,
+                status="failed",
+            )
+        return RunResult(
+            exit_code=0,
+            stdout=axe_fresh,
+            stderr="",
+            duration_ms=100,
+            status="passed",
+        )
+
+    session = DebuggerSession(
+        config=DebuggerConfig(a11y=True, max_iterations=3, flake_runs=1),
+        bus=bus,
+        runner=runner,
+    )
+    result = await session.debug_flow("test.spec.ts", "content", "flow-1")
+    assert result.ok is True
+    assert result.audit_results is not None
+    assert result.audit_results.a11y is not None
+    assert result.audit_results.a11y.violations == []
+    assert result.audit_results.a11y.passes == 1

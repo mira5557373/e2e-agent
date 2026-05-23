@@ -1,47 +1,37 @@
 {
-  "pass": 1,
-  "critical_gaps": 0,
-  "architectural_gaps": 2,
-  "important_gaps": 3,
-  "minor_gaps": 0,
-  "deferred_gaps": 9,
-  "total_gaps_found": 22,
-  "gaps_fixed_this_pass": 8,
+  "milestone": "p2-m2-dimensions",
+  "timestamp": "2026-05-23T00:00:00Z",
+  "base_commit": "6b8c7ba0412a7d6c39f289d0d59f8a320348d8a5",
+  "files_reviewed": 33,
   "tests_green": true,
+  "test_count": 1477,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "fixed_mechanical": [
-      "default_config_dict() now returns visual_regression=True, a11y=True, with all-3-dims budget defaults per spec §12 P2 and §4.6",
-      "extract_axe_json() added to a11y parser; debugger _run_audit uses it instead of empty dict",
-      "all_dims_budget_defaults() wired as reference helper, default_config_dict uses P2 values",
-      "LighthouseReport format_event_human test added to Task 15",
-      "e2e_agent.audit subpackage added to completeness tests in Task 17",
-      "skill/digest.py CHAT_VISIBLE_TYPES and format_for_chat updated for A11yReport, VisualRegression in Task 16"
-    ],
-    "fixed_minor": [
-      "audit/__init__.py __all__ completeness test added",
-      "extract_axe_json exported from audit package __init__.py"
-    ],
-    "architectural_remaining": [
-      "No visual assertion failure recognition in Debugger loop: toHaveScreenshot() diffs classified as ASSERTION_MISMATCH, Debugger wastes iterations trying to fix visual regressions. Needs dedicated classifier signal + short-circuit.",
-      "No --update-snapshots baseline creation workflow: first-run toHaveScreenshot() fails with no baseline, triggering Debugger fix loop. Runner executor needs baseline creation mode."
-    ],
-    "important_remaining": [
-      "Viewport-specific failure retry (spec §5.3): 'try alternate selectors at the failing viewport'. Needs per-viewport classifier context in Debugger.",
-      "A11y disableRules insertion (spec §5.3): 'for known false positives, a targeted disableRules may be inserted'. Needs configurable strictness system.",
-      "tools/__init__.py not updated to export register_audit_tools, AUDIT_TOOL_STUBS, P2_ACTIVE_GROUPS."
-    ],
-    "deferred": [
-      "Configurable a11y strictness for disableRules",
-      "Real Lighthouse implementation (off by default)",
-      "Visual baseline approve/reject workflow via PR",
-      "Real axe-core JSON extraction from structured Playwright output (current: best-effort regex)",
-      "Audit results persistence in KnowledgeStore (visual_baselines, a11y_reports entry kinds)",
-      "Budget auto-escalation based on dimension config vs static defaults",
-      "RunReport.audit_summary serialization for large JSON event protocol (>32KB handling)",
-      "Event version field for new audit event types",
-      "Skill report format_skill_report audit summary per RunReport"
-    ]
-  }
+  "critical_gaps": 0,
+  "important_gaps": 0,
+  "minor_gaps": 6,
+  "architectural_gaps": 6,
+  "fixed": [
+    {
+      "severity": "important",
+      "description": "_run_audit parsed combined stdout/stderr from ALL iteration history instead of only the last successful run. Earlier failed iterations could contaminate audit results with stale axe-core or visual comparison output.",
+      "file": "e2e_agent/debugger/session.py",
+      "fix": "Changed _run_audit to use only history[-1] (the final successful run) instead of concatenating all iterations."
+    }
+  ],
+  "remaining_minor": [
+    "A11yResult.timestamp field (float=0.0) is never populated by parse_axe_results",
+    "RunArtifacts.a11y_report_url and visual_diffs_url fields never populated (future use)",
+    "A11yReport.link and VisualRegression.link event fields never populated",
+    "_parse_violation silently drops nested target arrays (shadow DOM)",
+    "extract_axe_json returns only first valid JSON block",
+    "LighthouseReport in CLI SURFACE_TYPES but not skill CHAT_VISIBLE_TYPES (intentional)"
+  ],
+  "remaining_architectural": [
+    "types.py imports from audit.types creating permanent coupling (acceptable for P2)",
+    "Audit parsing is post-hoc from text output; structured JSON would be more robust",
+    "No lighthouse implementation (stub only, documented for future milestone)",
+    "No mechanism to configure audit thresholds (pass/fail on violation count)",
+    "Visual regression parser assumes Playwright-specific output format",
+    "Audit runs synchronously within debugger (parallelization deferred)"
+  ]
 }

@@ -324,10 +324,8 @@ class DebuggerSession:
         return self._run_audit(flow_id, history)
 
     def _run_audit(self, flow_id: str, history: list[IterationRecord]) -> AuditSummary:
-        combined = ""
-        for rec in history:
-            combined += rec.run_result.stdout + "\n"
-            combined += rec.run_result.stderr + "\n"
+        last = history[-1]
+        combined = last.run_result.stdout + "\n" + last.run_result.stderr + "\n"
 
         a11y_result: A11yResult | None = None
         visual_result: VisualResult | None = None
