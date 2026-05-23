@@ -13,6 +13,7 @@ from e2e_agent.cli.kb_cmd import (
     cmd_kb_export,
     cmd_kb_import,
     cmd_kb_list,
+    cmd_kb_prune,
     cmd_kb_stats,
     format_entry_row,
     open_store,
@@ -315,3 +316,59 @@ class TestCmdKbImport:
         assert code == 40
         err = capsys.readouterr().err
         assert "newer" in err.lower() or "schema" in err.lower()
+
+
+class TestCmdKbPrune:
+    @pytest.fixture
+    def store_with_stale(self, tmp_path: Path):
+        """Store with a stale flaky_notes entry (accessed 100 days ago)."""
+        (tmp_path / ".e2e-agent").mkdir()
+        db = tmp_path / ".e2e-agent" / "knowledge.sqlite"
+        backend = SqliteStore(db)
+        store = KnowledgeStore(backend=backend, flaky_ttl_days=90)
+        store.put(EntryKind.FLAKY_NOTES, "old-note", sha="old", payload={"note": "stale"})
+        # Manually backdate the last_accessed_at to 100 days ago
+        backend._conn.execute(
+            "UPDATE knowledge_entries SET last_accessed_at = ? WHERE key = ?",
+            (time.time() - 100 * 86400, "old-note"),
+        )
+        backend._conn.commit()
+        store.put(EntryKind.SELECTOR_MAP, "fresh", sha="new", payload={"s": "ok"})
+        store.close()
+        backend.close()
+        return tmp_path
+
+    async def test_prune_expires_stale(self, store_with_stale: Path, capsys):
+        code = await cmd_kb_prune(project_root=store_with_stale, dry_run=False)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "Expired: 1" in out
+
+        # Verify stale entry removed
+        store, close = open_store(store_with_stale)
+        try:
+            assert store.get(EntryKind.FLAKY_NOTES, "old-note") is None
+            assert store.get(EntryKind.SELECTOR_MAP, "fresh") is not None
+        finally:
+            close()
+
+    async def test_prune_dry_run(self, store_with_stale: Path, capsys):
+        code = await cmd_kb_prune(project_root=store_with_stale, dry_run=True)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "dry run" in out.lower() or "would" in out.lower()
+
+        # Verify nothing was actually deleted
+        store, close = open_store(store_with_stale)
+        try:
+            assert store.get(EntryKind.FLAKY_NOTES, "old-note") is not None
+        finally:
+            close()
+
+    async def test_prune_nothing_to_do(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        code = await cmd_kb_prune(project_root=tmp_path, dry_run=False)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "Evicted: 0" in out
+        assert "Expired: 0" in out

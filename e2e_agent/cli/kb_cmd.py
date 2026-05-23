@@ -197,6 +197,45 @@ async def cmd_kb_import(*, project_root: Path, file: str) -> int:
         close()
 
 
+_DEFAULT_FLAKY_TTL_DAYS = 90
+_DEFAULT_MAX_BYTES = 100 * 1024 * 1024
+
+
+def _count_expired_candidates(store: KnowledgeStore, flaky_ttl_days: int) -> int:
+    """Count flaky_notes entries that would be expired by TTL."""
+    cutoff = _time.time() - flaky_ttl_days * 86400
+    entries = store.list_entries(kind=EntryKind.FLAKY_NOTES)
+    return sum(1 for e in entries if e.last_accessed_at < cutoff)
+
+
+async def cmd_kb_prune(*, project_root: Path, dry_run: bool) -> int:
+    """Evict LRU entries beyond budget and expire stale flaky notes."""
+    store, close = open_store(project_root)
+    try:
+        if dry_run:
+            expired_candidates = _count_expired_candidates(store, _DEFAULT_FLAKY_TTL_DAYS)
+            total_size = sum(e.size_bytes for e in store.list_entries())
+            over_budget = max(0, total_size - _DEFAULT_MAX_BYTES)
+            print("Dry run — no changes made.")
+            print(f"  Stale flaky_notes that would be expired: {expired_candidates}")
+            if over_budget > 0:
+                print(f"  Over budget by {_format_size(over_budget)} — LRU eviction would run")
+            else:
+                print(
+                    f"  Size {_format_size(total_size)} within budget"
+                    f" ({_format_size(_DEFAULT_MAX_BYTES)})"
+                    " — no LRU eviction needed"
+                )
+            return SUCCESS
+
+        evicted = store.evict_lru()
+        expired = store.expire_stale()
+        print(f"Evicted: {evicted}  Expired: {expired}")
+        return SUCCESS
+    finally:
+        close()
+
+
 async def dispatch_kb(*, project_root: Path, args: Any) -> int:
     """Dispatch to the appropriate kb sub-subcommand."""
     match args.kb_command:
