@@ -1,0 +1,103 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { renderHook, act, waitFor } from "@testing-library/react";
+
+let capturedOnEvent: ((event: unknown) => void) | null = null;
+const mockDisconnect = vi.fn();
+const mockConnect = vi.fn(
+  (_jobId: string, _token: string, onEvent: (event: unknown) => void) => {
+    capturedOnEvent = onEvent;
+  },
+);
+
+vi.mock("../api/client", () => ({
+  api: {
+    getWsToken: vi.fn().mockResolvedValue({ token: "ws-tok" }),
+    getJobFile: vi.fn().mockResolvedValue({
+      path: "test.spec.ts",
+      content: "// content",
+      language: "typescript",
+    }),
+  },
+}));
+
+vi.mock("../api/ws", () => ({
+  JobWebSocket: vi.fn().mockImplementation(() => ({
+    connect: mockConnect,
+    disconnect: mockDisconnect,
+    connected: true,
+  })),
+}));
+
+const BASE_EVENT = {
+  event_id: "e1",
+  seq: 1,
+  parent_event_id: null,
+  job_id: "job-1",
+  flow_id: null,
+  subagent: null as const,
+  timestamp: 1700000000,
+  level: "info" as const,
+  schema_version: 1,
+  event_version: 1,
+};
+
+describe("useJobStream", () => {
+  beforeEach(async () => {
+    mockConnect.mockClear();
+    mockDisconnect.mockClear();
+    capturedOnEvent = null;
+    const { useEventStore } = await import("../stores/eventStore");
+    useEventStore.getState().clear();
+  });
+
+  it("connects JobWebSocket on mount with job ID", async () => {
+    const { useJobStream } = await import("../hooks/useJobStream");
+
+    renderHook(() => useJobStream("job-1"));
+
+    await waitFor(() => {
+      expect(mockConnect).toHaveBeenCalledWith(
+        "job-1",
+        "ws-tok",
+        expect.any(Function),
+      );
+    });
+  });
+
+  it("disconnects on unmount", async () => {
+    const { useJobStream } = await import("../hooks/useJobStream");
+
+    const { unmount } = renderHook(() => useJobStream("job-1"));
+
+    await waitFor(() => {
+      expect(mockConnect).toHaveBeenCalled();
+    });
+
+    unmount();
+
+    expect(mockDisconnect).toHaveBeenCalled();
+  });
+
+  it("adds events to store when messages arrive", async () => {
+    const { useJobStream } = await import("../hooks/useJobStream");
+    const { useEventStore } = await import("../stores/eventStore");
+
+    renderHook(() => useJobStream("job-1"));
+
+    await waitFor(() => {
+      expect(capturedOnEvent).not.toBeNull();
+    });
+
+    act(() => {
+      capturedOnEvent!({
+        ...BASE_EVENT,
+        type: "JobStarted",
+        mode: "run",
+      });
+    });
+
+    const events = useEventStore.getState().events;
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe("JobStarted");
+  });
+});
