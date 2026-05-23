@@ -80,7 +80,7 @@ def test_default_config_dict_roundtrips() -> None:
     d = default_config_dict()
     cfg = ProjectConfig.model_validate(d)
     assert cfg.selector_strategy.value == "role_text_then_testid"
-    assert cfg.budgets.tokens_per_job == 500_000
+    assert cfg.budgets.tokens_per_job == 800_000
 
 
 def test_load_config_from_yaml_file(tmp_path: Path) -> None:

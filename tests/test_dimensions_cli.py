@@ -49,3 +49,55 @@ def test_build_coordinator_config_both_on():
     coord = build_coordinator_config(cfg, Path("."))
     assert coord.visual_regression is True
     assert coord.a11y is True
+
+
+# --- Budget all-3-dims defaults ---
+
+
+def test_default_config_has_dims_on():
+    """Spec section 12 Phase 2: all 3 dimensions on by default."""
+    from e2e_agent.config import default_config_dict
+
+    d = default_config_dict()
+    assert d["visual_regression"] is True
+    assert d["a11y"] is True
+
+
+def test_default_config_budget_all_dims():
+    """Spec section 4.6: all-3-dims budget defaults."""
+    from e2e_agent.config import default_config_dict
+
+    d = default_config_dict()
+    assert d["budgets"]["tokens_per_job"] == 800_000
+    assert d["budgets"]["wall_time_min"] == 45
+    assert d["budgets"]["iterations_per_flow"] == 10
+
+
+def test_all_dims_budget_defaults_tokens():
+    from e2e_agent.config import all_dims_budget_defaults
+
+    defaults = all_dims_budget_defaults()
+    assert defaults["tokens_per_job"] == 800_000
+
+
+def test_all_dims_budget_defaults_wall_time():
+    from e2e_agent.config import all_dims_budget_defaults
+
+    defaults = all_dims_budget_defaults()
+    assert defaults["wall_time_min"] == 45
+
+
+def test_all_dims_budget_defaults_iterations():
+    from e2e_agent.config import all_dims_budget_defaults
+
+    defaults = all_dims_budget_defaults()
+    assert defaults["iterations_per_flow"] == 10
+
+
+def test_all_dims_budget_defaults_preserves_other_keys():
+    from e2e_agent.config import all_dims_budget_defaults
+
+    defaults = all_dims_budget_defaults()
+    assert defaults["flake_runs"] == 3
+    assert defaults["per_spec_exec_timeout_s"] == 300
+    assert defaults["concurrency"] == 3

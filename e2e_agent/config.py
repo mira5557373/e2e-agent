@@ -115,9 +115,10 @@ class ProjectConfig(_Strict):
 
 
 def default_config_dict() -> dict[str, Any]:
-    """Return a dict equivalent to a brand-new, viewport-only P1 default config.
+    """Return a dict for a brand-new P2 default config (all 3 dimensions on).
 
-    Used by `e2e-agent init` (later milestone) to scaffold .e2e-agent/config.yaml.
+    Used by `e2e-agent init` to scaffold .e2e-agent/config.yaml.
+    Budget defaults are the all-3-dims values per spec section 4.6.
     """
     return {
         "version": 1,
@@ -129,9 +130,13 @@ def default_config_dict() -> dict[str, Any]:
             {"name": "mobile", "width": 375, "height": 812, "is_mobile": True},
         ],
         "selector_strategy": "role_text_then_testid",
-        "visual_regression": False,
-        "a11y": False,
-        "budgets": {},
+        "visual_regression": True,
+        "a11y": True,
+        "budgets": {
+            "tokens_per_job": 800_000,
+            "wall_time_min": 45,
+            "iterations_per_flow": 10,
+        },
         "auth_roles": [],
         "credentials_env": ".env.e2e",
         "network_policy": {
@@ -140,6 +145,20 @@ def default_config_dict() -> dict[str, Any]:
             "deny_domains": [],
         },
         "runner": {},
+    }
+
+
+def all_dims_budget_defaults() -> dict[str, Any]:
+    """Return budget defaults for all-3-dimensions mode (spec section 4.6)."""
+    return {
+        "tokens_per_job": 800_000,
+        "usd_per_job_soft": None,
+        "wall_time_min": 45,
+        "iterations_per_flow": 10,
+        "concurrency": 3,
+        "flake_runs": 3,
+        "per_spec_exec_timeout_s": 300,
+        "pricing_overrides": {},
     }
 
 
