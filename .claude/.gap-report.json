@@ -1,39 +1,13 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 1,
-  "important_gaps": 0,
-  "minor_gaps": 0,
-  "deferred_gaps": 10,
-  "total_gaps_found": 20,
-  "gaps_fixed_this_pass": 9,
+  "architectural_gaps": 2,
+  "important_gaps": 6,
+  "minor_gaps": 5,
+  "deferred_gaps": 6,
+  "total_gaps_found": 23,
+  "gaps_fixed_this_pass": 7,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true,
-  "notes": {
-    "architectural_flagged": "workers/__init__.py cannot import actors.py without a Dramatiq broker configured. Mitigated by keeping actors out of __init__.py and documenting the import pattern. Splitting execute_job into a broker-free module would fully decouple but is over-engineering for v1.",
-    "deferred": [
-      "CostEvent recording — deferred to sandbox/coordinator integration",
-      "Relay N+1 per-event DB transactions — acceptable for v1 event volumes",
-      "Cancel watcher integration test during execute_job — tested independently",
-      "FK constraint enforcement in SQLite tests — known limitation",
-      "Race condition mark_running vs concurrent cancel — mitigated by QUEUED status guard",
-      "Reaper for crash detection — deferred to p3-m6-quotas-admin",
-      "dispatch_job asyncio.run() incompatible with running event loop — documented",
-      "DB failure cascading in execute_job — reaper handles stuck jobs",
-      "Production worker startup documentation — deployment docs concern",
-      "serialize_event public visibility — useful for future WebSocket handlers"
-    ],
-    "fixes_applied": [
-      "Task 10: replaced httpx lifespan test with direct _lifespan() context manager test",
-      "Added import-merging implementation note for append-style tasks",
-      "mark_running now guards against non-QUEUED status to prevent race condition",
-      "EventRelay.run() now has try/except around _publish/_persist with logging",
-      "Added 2 relay error handling tests (publish failure, persist failure)",
-      "workers/__init__.py no longer imports actors.py to avoid broker dependency",
-      "service/__init__.py not modified (no workers re-export)",
-      "Heartbeat interval type simplified to float",
-      "execute_job finally block suppresses relay_task exceptions"
-    ]
-  }
+  "converged": true
 }
