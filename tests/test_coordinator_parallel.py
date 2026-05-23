@@ -13,7 +13,7 @@ from e2e_agent.coordinator.parallel import dispatch_parallel
 from e2e_agent.coordinator.queue import FlowQueue
 from e2e_agent.debugger.session import DebuggerSession
 from e2e_agent.debugger.types import DebuggerConfig, RunResult
-from e2e_agent.events import EventBus, FlowCompleted, FlowStarted
+from e2e_agent.events import EventBus, FlowAbandoned, FlowCompleted, FlowStarted
 from e2e_agent.types import BudgetConfig, FlowSpec
 
 
@@ -488,6 +488,42 @@ class TestDispatchParallelErrorIsolation:
 
         assert len(results) >= 1, "Non-failing flows should still complete"
         assert abandoned >= 1, "The failing flow should be counted as abandoned"
+
+    @pytest.mark.asyncio
+    async def test_worker_error_emits_flow_abandoned(self, redactor):
+        """Unhandled exceptions in a worker should emit FlowAbandoned."""
+        bus = EventBus(job_id="err-event-test", redactor=redactor)
+        captured: list = []
+        bus.subscribe(captured.append)
+        ledger = BudgetLedger(BudgetConfig())
+
+        async def _always_fails(path: str, content: str) -> RunResult:
+            raise RuntimeError("boom")
+
+        queue = FlowQueue()
+        await queue.put(_make_flow("f-err"))
+        await queue.close()
+
+        results, abandoned, cancelled = await dispatch_parallel(
+            queue,
+            concurrency=1,
+            build_author=_author_factory(bus),
+            build_debugger=_debugger_factory(bus, runner=_always_fails),
+            bus=bus,
+            ledger=ledger,
+            store=None,
+            mode="run",
+            force_overwrite=False,
+            force_rerun=False,
+            on_soft_overrun="stop",
+            is_cancelled=lambda: False,
+            set_cancelled=lambda: None,
+        )
+
+        assert abandoned == 1
+        abandoned_events = [e for e in captured if isinstance(e, FlowAbandoned)]
+        assert len(abandoned_events) >= 1
+        assert any(e.reason == "internal_error" for e in abandoned_events)
 
 
 class TestDispatchParallelPriority:

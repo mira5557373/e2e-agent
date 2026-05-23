@@ -17,6 +17,7 @@ from e2e_agent.events import (
     BudgetExhausted,
     BudgetWarning,
     EventBus,
+    FlowAbandoned,
     FlowCancelled,
 )
 from e2e_agent.knowledge.store import KnowledgeStore
@@ -121,6 +122,7 @@ async def dispatch_parallel(
                     else:
                         _emit_budget_warning(bus, ledger)
         except Exception:
+            _emit_flow_abandoned(bus, flow, "internal_error")
             abandoned += 1
 
     async with asyncio.TaskGroup() as tg:
@@ -135,6 +137,22 @@ async def dispatch_parallel(
             tg.create_task(worker(flow))
 
     return results, abandoned, cancelled
+
+
+def _emit_flow_abandoned(bus: EventBus, flow: FlowSpec, reason: str) -> None:
+    bus.emit(
+        FlowAbandoned(
+            event_id="",
+            seq=0,
+            parent_event_id=None,
+            job_id="",
+            flow_id=flow.id,
+            subagent="coordinator",
+            timestamp=0.0,
+            level="error",
+            reason=reason,
+        )
+    )
 
 
 def _budget_exhaustion_reason(ledger: BudgetLedger) -> str:
