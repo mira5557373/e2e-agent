@@ -1,35 +1,48 @@
 {
-  "milestone": "p3-m6-quotas-admin",
-  "base_commit": "fdbaa6b107bcd19f73cbc0b28aa9fe81abfabd46",
-  "review_date": "2026-05-23",
+  "pass": 1,
   "critical_gaps": 0,
-  "important_gaps": 0,
+  "architectural_gaps": 1,
+  "important_gaps": 3,
+  "minor_gaps": 0,
+  "deferred_gaps": 7,
+  "total_gaps_found": 25,
+  "gaps_fixed_this_pass": 14,
   "tests_green": true,
   "lint_clean": true,
-  "test_count": 2451,
-  "files_reviewed": 26,
-  "fixes_applied": [
-    {
-      "severity": "style",
-      "file": "e2e_agent/service/workers/__init__.py",
-      "description": "__all__ misordering: create_crash_handler before configure_stub_broker"
-    },
-    {
-      "severity": "style",
-      "file": "e2e_agent/service/__init__.py",
-      "description": "__all__ misordering: PATVault before PATStatus"
-    },
-    {
-      "severity": "style",
-      "file": "e2e_agent/service/routers/__init__.py",
-      "description": "__all__ misordering: project_router before project_response_from_model"
-    }
-  ],
-  "architectural_notes": [
-    "sum_daily_walltime uses created_at not a dedicated started_at — walltime includes queue wait time",
-    "admin_kill_job duplicates mark_cancelled logic rather than reusing lifecycle.mark_cancelled (justified by different transaction boundaries)",
-    "admin_list_jobs status parameter accepts any string without JobStatus enum validation — invalid values silently return 0 results",
-    "get_quota_usage returns untyped dict; could be a TypedDict for downstream type safety",
-    "request_cancel is called before DB commit in admin_kill_job — standard distributed tradeoff, cancel signal may fire without persisted status change if commit fails"
-  ]
+  "converged": true,
+  "details": {
+    "fixed": [
+      "CSRF blocks auth endpoints: added /api/auth/* exemption in csrf.py dispatch",
+      "Auth test calls GET /projects from Task 2: changed to GET /api/me/quotas (already exists)",
+      "SPA routing breaks on refresh: replaced StaticFiles mount with SPA catch-all route",
+      "API/SPA path collision in Vite proxy: added /api prefix to all API routes, proxy only /api/*",
+      "All test URLs updated to /api prefix",
+      "Frontend API client uses /api prefix on all paths",
+      "Ownership check duplication: project read endpoints now use load_user_project from deps.py",
+      "Events poll from seq=0: JobDetailPage now tracks lastSeq ref for incremental loading",
+      "Missing scope input in job submit form: added scope text input with comma-separated parsing",
+      "Missing .gitignore for frontend: added frontend/.gitignore with node_modules/ and dist/",
+      "Missing service/__init__.py auth_router export: noted in Task 1 Step 6",
+      "package-lock.json: included in git add in Task 3 commit step",
+      "React Router v7 import consistency: verified all imports use 'react-router' package",
+      "ProjectDetailPage fetch mock fragility: accepted as test-pattern limitation, documented"
+    ],
+    "architectural": [
+      "/api prefix on all existing routers is a breaking change to all existing P3 tests (test_api_*.py). The plan documents this as a required find-and-replace pass. The existing test files in tests/test_api_projects.py, tests/test_api_jobs.py, etc. all use unprefixed URLs (/projects, /jobs/*) that must be updated to /api/projects, /api/jobs/*. This is a one-time mechanical change but affects ~15 existing test files."
+    ],
+    "important_remaining": [
+      "No last-job-status health badges in project list cards (spec 10.1.1 requires them; needs backend subquery to return last job status per project)",
+      "No cost preview before job submission (spec 10.1.1 mentions it; needs cost estimation endpoint on backend)",
+      "AuthContext test isolation: dynamic imports may cache modules across tests, causing loadStored() not to re-run (mitigate with vi.resetModules() in beforeEach)"
+    ],
+    "deferred": [
+      "No 'Run again' / 'Repair latest' quick-action buttons on project list (UX sugar, user can navigate to detail)",
+      "No PAT rotation or credentials upload on project detail (complex feature, requires multi-step UI)",
+      "No telemetry toggle on settings page (needs PATCH /me endpoint on backend)",
+      "No API keys management on settings page (needs API key CRUD endpoints)",
+      "localStorage token storage instead of HttpOnly cookies (known P3 simplification, upgrade in P4)",
+      "No ESLint/Prettier config for frontend (tsc handles type checking for now)",
+      "No WebSocket proxy in Vite dev config (P3 minimal uses polling, WS proxy added in P4)"
+    ]
+  }
 }
