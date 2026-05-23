@@ -236,6 +236,26 @@ async def cmd_kb_prune(*, project_root: Path, dry_run: bool) -> int:
         close()
 
 
+async def cmd_kb_delete(*, project_root: Path, kind: str, key: str) -> int:
+    """Delete a specific entry by kind and key."""
+    entry_kind = _validate_kind(kind)
+    if entry_kind is None:
+        valid = ", ".join(k.value for k in EntryKind)
+        print(f"Invalid kind: {kind!r}. Valid kinds: {valid}", file=sys.stderr)
+        return CONFIG_ERROR
+
+    store, close = open_store(project_root)
+    try:
+        deleted = store.delete(entry_kind, key)
+        if deleted:
+            print(f"Deleted {kind}/{key}.")
+        else:
+            print(f"No entry found for {kind}/{key}.")
+        return SUCCESS
+    finally:
+        close()
+
+
 async def dispatch_kb(*, project_root: Path, args: Any) -> int:
     """Dispatch to the appropriate kb sub-subcommand."""
     match args.kb_command:

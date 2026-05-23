@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from e2e_agent.cli.kb_cmd import (
+    cmd_kb_delete,
     cmd_kb_export,
     cmd_kb_import,
     cmd_kb_list,
@@ -372,3 +373,45 @@ class TestCmdKbPrune:
         out = capsys.readouterr().out
         assert "Evicted: 0" in out
         assert "Expired: 0" in out
+
+
+class TestCmdKbDelete:
+    @pytest.fixture
+    def populated_store(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        db = tmp_path / ".e2e-agent" / "knowledge.sqlite"
+        backend = SqliteStore(db)
+        store = KnowledgeStore(backend=backend)
+        store.put(EntryKind.SELECTOR_MAP, "del-me", sha="aaa", payload={"s": "x"})
+        store.put(EntryKind.SELECTOR_MAP, "keep-me", sha="bbb", payload={"s": "y"})
+        store.close()
+        backend.close()
+        return tmp_path
+
+    async def test_delete_existing(self, populated_store: Path, capsys):
+        code = await cmd_kb_delete(project_root=populated_store, kind="selector_map", key="del-me")
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "Deleted" in out
+
+        store, close = open_store(populated_store)
+        try:
+            assert store.get(EntryKind.SELECTOR_MAP, "del-me") is None
+            assert store.get(EntryKind.SELECTOR_MAP, "keep-me") is not None
+        finally:
+            close()
+
+    async def test_delete_nonexistent(self, populated_store: Path, capsys):
+        code = await cmd_kb_delete(
+            project_root=populated_store, kind="selector_map", key="no-such-key"
+        )
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "not found" in out.lower() or "No entry" in out
+
+    async def test_delete_invalid_kind(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        code = await cmd_kb_delete(project_root=tmp_path, kind="bogus", key="k")
+        assert code == 40  # CONFIG_ERROR
+        err = capsys.readouterr().err
+        assert "Invalid kind" in err
