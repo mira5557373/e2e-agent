@@ -1,8 +1,9 @@
 """Shared pytest fixtures."""
 
 import json
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -369,3 +370,48 @@ def integration_store(tmp_path: Path):
     store = KnowledgeStore(backend=backend)
     yield store
     backend.close()
+
+
+class MockCdpClient:
+    """Mock CDP session for testing (satisfies CdpClient protocol)."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self._handlers: dict[str, list[Callable[..., Any]]] = {}
+
+    async def send(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        self.calls.append((method, params or {}))
+        return {}
+
+    def on(self, event: str, handler: Callable[..., Any]) -> None:
+        self._handlers.setdefault(event, []).append(handler)
+
+    def off(self, event: str, handler: Callable[..., Any]) -> None:
+        if event in self._handlers:
+            self._handlers[event] = [h for h in self._handlers[event] if h != handler]
+
+    def simulate_frame(
+        self,
+        data_b64: str = "AAAA",
+        session_id: int = 1,
+        device_width: int = 1280,
+        device_height: int = 720,
+        timestamp: float = 0.0,
+    ) -> None:
+        """Test helper: fire a Page.screencastFrame CDP event."""
+        params: dict[str, Any] = {
+            "data": data_b64,
+            "metadata": {
+                "deviceWidth": device_width,
+                "deviceHeight": device_height,
+                "timestamp": timestamp,
+            },
+            "sessionId": session_id,
+        }
+        for handler in self._handlers.get("Page.screencastFrame", []):
+            handler(params)
+
+
+@pytest.fixture
+def mock_cdp() -> MockCdpClient:
+    return MockCdpClient()

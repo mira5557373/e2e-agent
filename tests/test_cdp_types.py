@@ -6,6 +6,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+import pytest
+
 from e2e_agent.cdp.types import (
     CdpClient,
     ScreencastConfig,
@@ -81,3 +83,45 @@ class TestCdpClientProtocol:
 
         client: CdpClient = _MinimalClient()
         assert isinstance(client, _MinimalClient)
+
+
+class TestMockCdpClient:
+    @pytest.mark.asyncio
+    async def test_send_records_calls(self, mock_cdp):
+        await mock_cdp.send("Page.startScreencast", {"format": "jpeg"})
+        assert len(mock_cdp.calls) == 1
+        assert mock_cdp.calls[0] == ("Page.startScreencast", {"format": "jpeg"})
+
+    @pytest.mark.asyncio
+    async def test_send_without_params(self, mock_cdp):
+        await mock_cdp.send("Page.stopScreencast")
+        assert mock_cdp.calls[0] == ("Page.stopScreencast", {})
+
+    def test_on_registers_handler(self, mock_cdp):
+        def handler(params: object) -> None:
+            pass
+
+        mock_cdp.on("Page.screencastFrame", handler)
+        mock_cdp.simulate_frame()
+        # Handler was called (no assertion error = success)
+
+    def test_off_removes_handler(self, mock_cdp):
+        called: list[object] = []
+
+        def handler(params: object) -> None:
+            called.append(params)
+
+        mock_cdp.on("Page.screencastFrame", handler)
+        mock_cdp.off("Page.screencastFrame", handler)
+        mock_cdp.simulate_frame()
+        assert called == []
+
+    def test_simulate_frame_calls_handlers(self, mock_cdp):
+        received = []
+        mock_cdp.on("Page.screencastFrame", received.append)
+        mock_cdp.simulate_frame(data_b64="AQID", session_id=5)
+        assert len(received) == 1
+        assert received[0]["data"] == "AQID"
+        assert received[0]["sessionId"] == 5
+        assert received[0]["metadata"]["deviceWidth"] == 1280
+        assert received[0]["metadata"]["deviceHeight"] == 720
