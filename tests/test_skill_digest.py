@@ -32,6 +32,7 @@ from e2e_agent.events import (
 )
 from e2e_agent.skill.digest import (
     CHAT_VISIBLE_TYPES,
+    digest_events,
     format_confirmation_prompt,
     format_for_chat,
     format_skill_report,
@@ -366,3 +367,31 @@ class TestFormatSkillReport:
         report = format_skill_report(result)
         assert "[FAIL] checkout" in report
         assert "selector_not_found" in report
+
+
+class TestDigestEvents:
+    """digest_events yields formatted lines for visible events only."""
+
+    def test_filters_and_formats(self, make_event):
+        events = [
+            make_event(JobStarted, mode="run"),
+            make_event(FlowDiscovered, title="Login", priority="p0", route="/login"),
+            make_event(DraftStarted, mode="new"),
+            make_event(FlowCompleted, status="green", iterations=3, duration_ms=5000),
+        ]
+        result = list(digest_events(events))
+        assert len(result) == 2
+        assert result[0] == "Discovered flow: Login [p0]"
+        assert result[1] == "Flow green: 3 iterations, 5000ms"
+
+    def test_empty_input(self):
+        assert list(digest_events([])) == []
+
+    def test_all_non_visible(self, make_event):
+        events = [make_event(JobStarted, mode="run"), make_event(DraftStarted, mode="new")]
+        assert list(digest_events(events)) == []
+
+    def test_is_lazy_iterator(self, make_event):
+        events = [make_event(FlowDiscovered, title="X", priority="p1", route="/x")]
+        result = digest_events(events)
+        assert hasattr(result, "__next__")

@@ -7,6 +7,7 @@ filter and chat-optimized formatting.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING
 
 from e2e_agent.events import (
@@ -119,3 +120,11 @@ def format_skill_report(result: JobResult) -> str:
     parts.append(f"**Duration:** {_format_duration(result.duration_ms)}")
     lines.append(" | ".join(parts))
     return "\n".join(lines)
+
+
+def digest_events(events: Iterable[Event]) -> Iterator[str]:
+    """Yield formatted chat lines for visible events in sequence."""
+    for event in events:
+        line = format_for_chat(event)
+        if line is not None:
+            yield line
