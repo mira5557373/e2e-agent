@@ -1,0 +1,92 @@
+"""Tests for job lifecycle status transitions."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from e2e_agent.service.database import Base, create_session_factory
+from e2e_agent.service.enums import JobStatus
+from e2e_agent.service.models import Job, Project, User
+from e2e_agent.service.workers.lifecycle import (
+    mark_cancelled,
+    mark_completed,
+    mark_failed,
+    mark_running,
+)
+
+USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+PROJECT_ID = uuid.UUID("00000000-0000-0000-0000-000000000002")
+JOB_ID = uuid.UUID("00000000-0000-0000-0000-000000000003")
+
+
+@pytest.fixture
+async def lc_engine():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+async def lc_session(lc_engine):
+    factory = create_session_factory(lc_engine)
+    async with factory() as session:
+        user = User(id=USER_ID, email="u@e.com", password_hash="h")
+        project = Project(
+            id=PROJECT_ID,
+            user_id=USER_ID,
+            git_url="https://github.com/t/r",
+            base_url="https://example.com",
+        )
+        job = Job(id=JOB_ID, project_id=PROJECT_ID, mode="run", status=JobStatus.QUEUED)
+        session.add_all([user, project, job])
+        await session.commit()
+        yield session
+
+
+class TestMarkRunning:
+    async def test_updates_status(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await lc_session.refresh(await lc_session.get(Job, JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.RUNNING
+
+    async def test_noop_for_missing_job(self, lc_session):
+        await mark_running(lc_session, str(uuid.uuid4()))  # Should not raise
+
+    async def test_does_not_override_cancelled(self, lc_session):
+        await mark_cancelled(lc_session, str(JOB_ID))
+        await mark_running(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.CANCELLED
+
+
+class TestMarkCompleted:
+    async def test_updates_status_and_timestamp(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_completed(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.COMPLETED
+        assert job.completed_at is not None
+
+
+class TestMarkFailed:
+    async def test_updates_status_and_timestamp(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_failed(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.FAILED
+        assert job.completed_at is not None
+
+
+class TestMarkCancelled:
+    async def test_updates_status_and_timestamp(self, lc_session):
+        await mark_running(lc_session, str(JOB_ID))
+        await mark_cancelled(lc_session, str(JOB_ID))
+        job = await lc_session.get(Job, JOB_ID)
+        assert job.status == JobStatus.CANCELLED
+        assert job.completed_at is not None

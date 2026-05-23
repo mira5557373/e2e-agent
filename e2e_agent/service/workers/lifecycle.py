@@ -1,0 +1,42 @@
+"""Job lifecycle database operations (spec §9.2, §9.5)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from e2e_agent.service.enums import JobStatus
+from e2e_agent.service.models import Job
+
+
+async def mark_running(session: AsyncSession, job_id: str) -> None:
+    job = await session.get(Job, uuid.UUID(job_id))
+    if job is not None and job.status == JobStatus.QUEUED:
+        job.status = JobStatus.RUNNING
+        await session.commit()
+
+
+async def mark_completed(session: AsyncSession, job_id: str) -> None:
+    job = await session.get(Job, uuid.UUID(job_id))
+    if job is not None:
+        job.status = JobStatus.COMPLETED
+        job.completed_at = datetime.now(UTC)
+        await session.commit()
+
+
+async def mark_failed(session: AsyncSession, job_id: str) -> None:
+    job = await session.get(Job, uuid.UUID(job_id))
+    if job is not None:
+        job.status = JobStatus.FAILED
+        job.completed_at = datetime.now(UTC)
+        await session.commit()
+
+
+async def mark_cancelled(session: AsyncSession, job_id: str) -> None:
+    job = await session.get(Job, uuid.UUID(job_id))
+    if job is not None:
+        job.status = JobStatus.CANCELLED
+        job.completed_at = datetime.now(UTC)
+        await session.commit()
