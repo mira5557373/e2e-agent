@@ -104,6 +104,53 @@ async def cmd_kb_list(*, project_root: Path, kind: str | None, as_json: bool) ->
         close()
 
 
+async def cmd_kb_stats(*, project_root: Path, as_json: bool) -> int:
+    """Show store statistics: entry counts per kind, total size."""
+    store, close = open_store(project_root)
+    try:
+        entries = store.list_entries()
+        total_size = sum(e.size_bytes for e in entries)
+        by_kind: dict[str, int] = {}
+        oldest = None
+        newest = None
+        for e in entries:
+            k = e.kind.value if isinstance(e.kind, EntryKind) else str(e.kind)
+            by_kind[k] = by_kind.get(k, 0) + 1
+            if oldest is None or e.created_at < oldest:
+                oldest = e.created_at
+            if newest is None or e.updated_at > newest:
+                newest = e.updated_at
+
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "total_entries": len(entries),
+                        "entries_by_kind": by_kind,
+                        "total_size_bytes": total_size,
+                        "oldest_created_at": oldest,
+                        "newest_updated_at": newest,
+                    },
+                    default=str,
+                )
+            )
+            return SUCCESS
+
+        print(f"  Total entries: {len(entries)}")
+        print(f"  Total size:    {_format_size(total_size)}")
+        if by_kind:
+            print(f"\n  {'KIND':<20} COUNT")
+            print(f"  {'-' * 20} {'-' * 5}")
+            for k, v in sorted(by_kind.items()):
+                print(f"  {k:<20} {v}")
+        if oldest is not None:
+            print(f"\n  Oldest entry: {_format_age(oldest)}")
+            print(f"  Newest entry: {_format_age(newest)}")
+        return SUCCESS
+    finally:
+        close()
+
+
 async def dispatch_kb(*, project_root: Path, args: Any) -> int:
     """Dispatch to the appropriate kb sub-subcommand."""
     match args.kb_command:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from e2e_agent.cli.kb_cmd import cmd_kb_list, format_entry_row, open_store
+from e2e_agent.cli.kb_cmd import cmd_kb_list, cmd_kb_stats, format_entry_row, open_store
 from e2e_agent.cli.main import build_parser
 from e2e_agent.enums import EntryKind
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
@@ -161,3 +161,43 @@ class TestCmdKbList:
         assert code == 40  # CONFIG_ERROR
         err = capsys.readouterr().err
         assert "Invalid kind" in err
+
+
+class TestCmdKbStats:
+    @pytest.fixture
+    def populated_store(self, tmp_path: Path):
+        (tmp_path / ".e2e-agent").mkdir()
+        db = tmp_path / ".e2e-agent" / "knowledge.sqlite"
+        backend = SqliteStore(db)
+        store = KnowledgeStore(backend=backend)
+        store.put(EntryKind.SELECTOR_MAP, "s1", sha="a", payload={"x": 1})
+        store.put(EntryKind.SELECTOR_MAP, "s2", sha="b", payload={"x": 2})
+        store.put(EntryKind.COVERAGE_MAP, "c1", sha="c", payload={"y": 1})
+        store.close()
+        backend.close()
+        return tmp_path
+
+    async def test_stats_human(self, populated_store: Path, capsys):
+        code = await cmd_kb_stats(project_root=populated_store, as_json=False)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "3" in out  # total entries
+        assert "selector_map" in out
+        assert "coverage_map" in out
+
+    async def test_stats_json(self, populated_store: Path, capsys):
+        code = await cmd_kb_stats(project_root=populated_store, as_json=True)
+        assert code == 0
+        out = capsys.readouterr().out
+        data = json.loads(out)
+        assert data["total_entries"] == 3
+        assert data["entries_by_kind"]["selector_map"] == 2
+        assert data["entries_by_kind"]["coverage_map"] == 1
+        assert "total_size_bytes" in data
+
+    async def test_stats_empty_store(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        code = await cmd_kb_stats(project_root=tmp_path, as_json=False)
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "0" in out
