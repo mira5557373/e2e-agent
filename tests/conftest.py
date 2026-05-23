@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from e2e_agent.coordinator.types import CoordinatorConfig
 from e2e_agent.debugger.types import DebuggerConfig
 from e2e_agent.events import EventBus
 from e2e_agent.explorer.types import ExplorerConfig
@@ -211,3 +212,12 @@ def explorer_index() -> ProjectIndex:
 @pytest.fixture
 def debugger_config() -> DebuggerConfig:
     return DebuggerConfig()
+
+
+@pytest.fixture
+def coordinator_config(tmp_project: Path) -> CoordinatorConfig:
+    return CoordinatorConfig(
+        project_root=str(tmp_project),
+        test_dir="tests",
+        base_url="http://localhost:3000",
+    )

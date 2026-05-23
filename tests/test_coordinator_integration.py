@@ -315,3 +315,21 @@ class TestExploreMode:
         assert result.flows_discovered >= 1
         assert result.flows_completed == 0
         assert len(result.results) == 0
+
+
+def test_package_exports():
+    from e2e_agent.coordinator import (
+        BudgetLedger,
+        CoordinatorConfig,
+        CoordinatorSession,
+        JobResult,
+        build_run_report,
+        coverage_skip,
+        flow_key,
+        run_one_flow,
+        update_coverage,
+    )
+    assert CoordinatorSession is not None
+    assert BudgetLedger is not None
+    assert CoordinatorConfig is not None
+    assert JobResult is not None
