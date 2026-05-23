@@ -29,7 +29,7 @@ from e2e_agent.events import (
     TestRunCompleted,
     TestRunStarted,
 )
-from e2e_agent.skill.digest import CHAT_VISIBLE_TYPES, is_chat_visible
+from e2e_agent.skill.digest import CHAT_VISIBLE_TYPES, format_for_chat, is_chat_visible
 
 
 class TestChatVisibility:
@@ -88,3 +88,27 @@ class TestChatVisibility:
     )
     def test_non_visible_events(self, make_event, cls):
         assert is_chat_visible(make_event(cls)) is False
+
+
+class TestFormatForChatFlowEvents:
+    """format_for_chat returns one-line strings for flow lifecycle events."""
+
+    def test_flow_discovered(self, make_event):
+        e = make_event(FlowDiscovered, title="Login flow", priority="p0", route="/login")
+        assert format_for_chat(e) == "Discovered flow: Login flow [p0]"
+
+    def test_flow_completed_green(self, make_event):
+        e = make_event(FlowCompleted, status="green", iterations=3, duration_ms=5000)
+        assert format_for_chat(e) == "Flow green: 3 iterations, 5000ms"
+
+    def test_flow_completed_flaky(self, make_event):
+        e = make_event(FlowCompleted, status="flaky", iterations=5, duration_ms=12000)
+        assert format_for_chat(e) == "Flow flaky: 5 iterations, 12000ms"
+
+    def test_flow_abandoned(self, make_event):
+        e = make_event(FlowAbandoned, reason="selector_not_found after 8 iterations")
+        assert format_for_chat(e) == "Flow abandoned: selector_not_found after 8 iterations"
+
+    def test_non_visible_returns_none(self, make_event):
+        e = make_event(JobStarted, mode="run")
+        assert format_for_chat(e) is None

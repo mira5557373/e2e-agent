@@ -34,3 +34,16 @@ CHAT_VISIBLE_TYPES: tuple[type[Event], ...] = (
 def is_chat_visible(event: Event) -> bool:
     """Return True if the event should be surfaced in skill chat per §8.7."""
     return isinstance(event, CHAT_VISIBLE_TYPES)
+
+
+def format_for_chat(event: Event) -> str | None:
+    """Format a visible event as a single chat line. Returns None for non-visible events."""
+    match event:
+        case FlowDiscovered(title=title, priority=pri):
+            return f"Discovered flow: {title} [{pri}]"
+        case FlowCompleted(status=st, iterations=it, duration_ms=ms):
+            return f"Flow {st}: {it} iterations, {ms}ms"
+        case FlowAbandoned(reason=reason):
+            return f"Flow abandoned: {reason}"
+        case _:
+            return None
