@@ -36,3 +36,18 @@ class TestPEP561:
     def test_py_typed_exists(self):
         pkg_dir = Path(e2e_agent.__file__).parent
         assert (pkg_dir / "py.typed").exists()
+
+
+class TestVersionConsistency:
+    def test_version_matches_pyproject(self):
+        pyproject = Path(__file__).parent.parent / "pyproject.toml"
+        with pyproject.open("rb") as f:
+            data = tomllib.load(f)
+        assert e2e_agent.__version__ == data["project"]["version"]
+
+
+class TestCircularImports:
+    def test_no_circular_imports(self):
+        pkg_dir = Path(e2e_agent.__file__).parent
+        for info in pkgutil.walk_packages([str(pkg_dir)], prefix="e2e_agent."):
+            importlib.import_module(info.name)
