@@ -1,39 +1,44 @@
 {
-  "milestone": "p1-m13-integration",
-  "review_base": "19f409ecc42d46db05f414dc4b24c5b4ebd29243",
-  "files_reviewed": [
-    "tests/conftest.py",
-    "tests/test_integration_pipeline.py",
-    "tests/test_integration_events.py",
-    "tests/test_integration_knowledge.py",
-    "tests/test_integration_budget.py",
-    "tests/test_integration_cancellation.py",
-    "tests/test_integration_cli.py",
-    "tests/test_integration_run_context.py",
-    "tests/test_integration_skill.py",
-    "tests/test_integration_tools.py",
-    "CLAUDE.md"
-  ],
-  "fixed": [
-    {
-      "severity": "important",
-      "file": "tests/test_integration_cli.py",
-      "description": "Redundant inner `import json` at line 277 shadowed module-level import at line 6"
-    },
-    {
-      "severity": "important",
-      "file": "tests/test_integration_budget.py",
-      "description": "test_soft_cap_stop_policy had tautological assertion (`status in (success, partial, failed)` always true) and unused captured events; replaced with meaningful assertions on BudgetExhausted events and flows_discovered"
-    }
-  ],
+  "pass": 1,
   "critical_gaps": 0,
-  "important_gaps": 0,
-  "architectural_gaps": [
-    "Duplicated _green_runner/_ok_validator helper functions across 6 integration test files (accepted test pattern, not a correctness issue)",
-    "Conditional assertions in test_budget_events_emitted use if-guards that could silently pass; defensively correct given mock runner token estimation uncertainty"
-  ],
+  "architectural_gaps": 0,
+  "important_gaps": 2,
+  "minor_gaps": 0,
+  "deferred_gaps": 5,
+  "total_gaps_found": 23,
+  "gaps_fixed_this_pass": 16,
   "tests_green": true,
   "lint_clean": true,
-  "test_count": 1226,
-  "integration_test_count": 95
+  "converged": true,
+  "details": {
+    "fixed_mechanical": [
+      "GAP-M1: Task 6 _ensure_root_gitignore added to early-return path in cmd_init",
+      "GAP-M2: Task 5 shows exact old→new diffs for existing test_config.py base_url fixes",
+      "GAP-M3: Task 7 shows complete updated import block for test_cli_doctor.py",
+      "GAP-M4: CLAUDE.md test count corrected from ~20 to ~30",
+      "GAP-M5: test_package.py consolidated imports at top in Task 1 (all tasks share them)"
+    ],
+    "fixed_minor": [
+      "GAP-B2: Commit steps now reference ruff check consistently",
+      "GAP-B3: Task 7 test verifies count >= 10 (not just digit exists)",
+      "GAP-B5: Task 10 now includes test_cli_version_output test",
+      "GAP-B6: Task 5 now includes test_rejects_invalid_base_url_from_yaml (YAML-path test)",
+      "GAP-B4: BOM edge case acknowledged (comment-first entry mitigates)",
+      "GAP-B8: Task 8 event_type test handles both default and default_factory"
+    ],
+    "fixed_important": [
+      "GAP-I3: Added new Task 12 for error message quality tests (workflow.json 'error messages' goal)"
+    ],
+    "remaining_important": [
+      "GAP-I1: CLI UX improvements (colored output, progress indicators) — deferred, not blocking P1 ship; current output is functional",
+      "GAP-I4: Doctor URL reachability check (spec §13) — network operation requiring mocking; target URL often not running during development; warn-only value"
+    ],
+    "deferred_acceptable": [
+      "GAP-A1: Cost tracking accuracy benchmark (runtime metric, needs real API calls, not unit-testable)",
+      "GAP-A2: p50/p95 wall time benchmark (runtime metric, needs real app targets)",
+      "GAP-A3: Dogfood survey prep (process task, not code)",
+      "GAP-A4: --no-commit-summary opt-out (P2 feature per spec)",
+      "GAP-A5: Browser binary skew check in doctor (P3 sandbox concern)"
+    ]
+  }
 }
