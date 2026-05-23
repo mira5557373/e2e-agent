@@ -52,6 +52,7 @@ class CoordinatorSession:
         self._runner = runner
         self._validator = validator
         self._cancelled = False
+        self._last_explore_error = ""
 
     def cancel(self) -> None:
         """Request graceful cancellation of the current or next run_job."""
@@ -76,7 +77,7 @@ class CoordinatorSession:
         if flows is None:
             self._emit_job_failed(
                 "exploration_failed",
-                getattr(self, "_last_explore_error", "explorer raised"),
+                self._last_explore_error or "explorer raised",
             )
             return self._failed_result(job.job_id, ledger, start)
 

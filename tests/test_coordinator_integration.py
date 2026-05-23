@@ -329,7 +329,13 @@ def test_package_exports():
         run_one_flow,
         update_coverage,
     )
+
     assert CoordinatorSession is not None
     assert BudgetLedger is not None
     assert CoordinatorConfig is not None
     assert JobResult is not None
+    assert build_run_report is not None
+    assert coverage_skip is not None
+    assert flow_key is not None
+    assert run_one_flow is not None
+    assert update_coverage is not None

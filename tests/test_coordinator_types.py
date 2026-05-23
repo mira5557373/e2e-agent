@@ -2,7 +2,7 @@
 
 from e2e_agent.coordinator.types import CoordinatorConfig, JobResult
 from e2e_agent.enums import SelectorStrategy
-from e2e_agent.types import BudgetConfig, BudgetUsage, RunReport
+from e2e_agent.types import BudgetConfig, BudgetUsage
 
 
 def test_coordinator_config_defaults():

@@ -37,8 +37,13 @@ async def run_one_flow(
         force_overwrite=force_overwrite,
     )
 
-    # Retry once on compile errors
-    if not author_result.ok and author_result.error == "compile_error" and max_compile_retries > 0:
+    retries = 0
+    while (
+        not author_result.ok
+        and author_result.error == "compile_error"
+        and retries < max_compile_retries
+    ):
+        retries += 1
         author_result = await author.author_flow(
             flow,
             mode=author_mode,
