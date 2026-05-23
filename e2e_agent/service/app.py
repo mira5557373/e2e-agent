@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from redis.asyncio import Redis as AsyncRedis
 from starlette.middleware.cors import CORSMiddleware
 
 from e2e_agent.service.config import ServiceConfig
@@ -22,7 +23,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine_from_url(config.database_url, echo=config.debug)
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
+    app.state.redis = AsyncRedis.from_url(config.redis_url)
     yield
+    await app.state.redis.aclose()
     await engine.dispose()
 
 

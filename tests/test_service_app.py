@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-from e2e_agent.service.app import _create_app_from_env, create_app
+from e2e_agent.service.app import _create_app_from_env, _lifespan, create_app
 from e2e_agent.service.config import ServiceConfig
 
 
@@ -62,3 +62,19 @@ class TestCreateAppFromEnv:
         monkeypatch.delenv("SECRET_KEY", raising=False)
         with pytest.raises(KeyError):
             _create_app_from_env()
+
+
+class TestLifespanRedis:
+    async def test_redis_created_during_lifespan(self):
+        config = _test_config()
+        app = create_app(config)
+        async with _lifespan(app):
+            assert hasattr(app.state, "redis")
+            assert app.state.redis is not None
+
+    async def test_redis_closed_after_lifespan(self):
+        config = _test_config()
+        app = create_app(config)
+        async with _lifespan(app):
+            redis = app.state.redis
+        assert len(redis.connection_pool._in_use_connections) == 0
