@@ -1,6 +1,15 @@
 """Tests for RunContext, ConfirmationRequired, and related components."""
 
+from pathlib import Path
+
+from e2e_agent.checkpoint import NullCheckpointWriter
+from e2e_agent.config import ProjectConfig, default_config_dict
+from e2e_agent.coordinator.budgets import BudgetLedger
 from e2e_agent.events import ConfirmationRequired, EventBus
+from e2e_agent.knowledge.store import KnowledgeStore
+from e2e_agent.policies import NetworkPolicy, PathPolicy
+from e2e_agent.run_context import RunContext
+from e2e_agent.types import BudgetConfig, JobSpec
 
 
 class TestConfirmationRequired:
@@ -62,3 +71,92 @@ class TestConfirmationRequired:
         assert isinstance(captured[0], ConfirmationRequired)
         assert captured[0].prompt == "Continue?"
         assert captured[0].job_id == "job_test"
+
+
+def _make_job(job_id: str = "test-job-001") -> JobSpec:
+    return JobSpec(
+        job_id=job_id,
+        mode="run",
+        prompt=None,
+        scope=[],
+        target_paths=[],
+    )
+
+
+def _make_config(project_root: Path) -> ProjectConfig:
+    data = default_config_dict()
+    data["project_root"] = str(project_root)
+    return ProjectConfig.model_validate(data)
+
+
+def _make_ctx(
+    tmp_project: Path,
+    bus: EventBus,
+    knowledge_store: KnowledgeStore,
+    path_policy: PathPolicy,
+    network_policy: NetworkPolicy,
+    *,
+    on_soft_overrun: str = "stop",
+    force_rerun: bool = False,
+) -> RunContext:
+    config = _make_config(tmp_project)
+    job = _make_job()
+    return RunContext(
+        job_id=job.job_id,
+        job=job,
+        config=config,
+        store=knowledge_store,
+        bus=bus,
+        budgets=BudgetLedger(BudgetConfig()),
+        concurrency=1,
+        force_rerun=force_rerun,
+        checkpoint=NullCheckpointWriter(),
+        path_policy=path_policy,
+        network_policy=network_policy,
+        on_soft_overrun=on_soft_overrun,
+    )
+
+
+class TestRunContextConstruction:
+    def test_required_fields(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        assert ctx.job_id == "test-job-001"
+        assert ctx.job.mode == "run"
+        assert isinstance(ctx.config, ProjectConfig)
+        assert isinstance(ctx.budgets, BudgetLedger)
+        assert ctx.concurrency == 1
+        assert ctx.force_rerun is False
+        assert isinstance(ctx.checkpoint, NullCheckpointWriter)
+        assert ctx.on_soft_overrun == "stop"
+
+    def test_default_mutable_state(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        assert ctx.cancelled is False
+        assert ctx.results == []
+
+    def test_results_list_is_independent(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx1 = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx2 = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx1.results.append(None)  # type: ignore[arg-type]
+        assert ctx2.results == []
