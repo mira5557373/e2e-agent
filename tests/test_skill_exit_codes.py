@@ -45,3 +45,34 @@ class TestExitMessage:
     def test_unknown_code_includes_number(self):
         msg = exit_message(999)
         assert "999" in msg
+
+
+class TestPackageExports:
+    """All public names are importable from e2e_agent.skill."""
+
+    def test_all_exports(self):
+        from e2e_agent.skill import (
+            CHAT_VISIBLE_TYPES,
+            CLI_MIN_VERSION,
+            SKILL_MD_TEMPLATE,
+            check_cli_version,
+            digest_events,
+            exit_message,
+            format_confirmation_prompt,
+            format_for_chat,
+            format_skill_report,
+            is_chat_visible,
+            parse_version,
+        )
+
+        assert callable(exit_message)
+        assert callable(is_chat_visible)
+        assert callable(format_for_chat)
+        assert callable(format_confirmation_prompt)
+        assert callable(format_skill_report)
+        assert callable(digest_events)
+        assert callable(check_cli_version)
+        assert callable(parse_version)
+        assert isinstance(CHAT_VISIBLE_TYPES, tuple)
+        assert isinstance(CLI_MIN_VERSION, str)
+        assert isinstance(SKILL_MD_TEMPLATE, str)
