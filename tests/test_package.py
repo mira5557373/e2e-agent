@@ -30,3 +30,9 @@ class TestRootPackageAPI:
     def test_root_all_sorted(self):
         non_dunder = [n for n in e2e_agent.__all__ if not n.startswith("_")]
         assert non_dunder == sorted(non_dunder)
+
+
+class TestPEP561:
+    def test_py_typed_exists(self):
+        pkg_dir = Path(e2e_agent.__file__).parent
+        assert (pkg_dir / "py.typed").exists()
