@@ -99,6 +99,21 @@ class TestDrain:
         assert destroyed == 0
 
 
+class TestActiveSandboxes:
+    async def test_returns_snapshot(self, pool):
+        info = await pool.acquire("job-1")
+        active = pool.active_sandboxes
+        assert info.sandbox_id in active
+        assert active[info.sandbox_id].job_id == "job-1"
+
+    async def test_snapshot_is_copy(self, pool):
+        await pool.acquire("job-1")
+        snapshot = pool.active_sandboxes
+        await pool.acquire("job-2")
+        assert len(snapshot) == 1
+        assert pool.active_count == 2
+
+
 class TestCounts:
     async def test_initial_counts(self, pool):
         assert pool.warm_count == 0

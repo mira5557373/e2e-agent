@@ -82,6 +82,11 @@ class WarmPool:
         """Number of sandboxes currently assigned to jobs."""
         return len(self._active)
 
+    @property
+    def active_sandboxes(self) -> dict[str, SandboxInfo]:
+        """Read-only snapshot of sandboxes currently assigned to jobs."""
+        return dict(self._active)
+
     def desired_size(self, peak_concurrent: int) -> int:
         """Calculate desired pool size based on peak concurrency."""
         return min(

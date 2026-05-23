@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections.abc import Awaitable, Callable
 
 from redis.asyncio import Redis as AsyncRedis
@@ -54,8 +55,10 @@ class SandboxReaper:
 
     async def check_once(self) -> list[str]:
         crashed: list[str] = []
-        for sandbox_id, info in list(self._pool._active.items()):
+        for sandbox_id, info in list(self._pool.active_sandboxes.items()):
             if info.job_id is None:
+                continue
+            if info.allocated_at and (time.time() - info.allocated_at) < self._crash_threshold_s:
                 continue
             key = f"{HEARTBEAT_PREFIX}{info.job_id}"
             val = await self._redis.get(key)
@@ -70,7 +73,7 @@ class SandboxReaper:
                             parent_event_id=None,
                             job_id="",
                             flow_id=None,
-                            subagent="reaper",
+                            subagent="coordinator",
                             timestamp=0.0,
                             level="error",
                             sandbox_id=sandbox_id,
