@@ -150,6 +150,16 @@ class CostSummaryResponse(BaseModel):
     event_count: int
 
 
+class ProjectListResponse(BaseModel):
+    projects: list[ProjectResponse]
+    total: int
+
+
+class JobListResponse(BaseModel):
+    jobs: list[JobResponse]
+    total: int
+
+
 class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -16,6 +16,7 @@ from e2e_agent.service.auth.vault import PATVault
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.deps import get_config, get_db
 from e2e_agent.service.models import PAT, Job, Project
+from e2e_agent.service.routers.deps import load_user_project
 from e2e_agent.service.routers.quotas import (
     check_artifact_storage,
     check_concurrent_jobs,
@@ -24,8 +25,10 @@ from e2e_agent.service.routers.quotas import (
 )
 from e2e_agent.service.routers.schemas import (
     JobCreateRequest,
+    JobListResponse,
     JobResponse,
     ProjectCreateRequest,
+    ProjectListResponse,
     ProjectResponse,
     job_response_from_model,
     project_response_from_model,
@@ -125,3 +128,45 @@ async def create_job(
 
     dispatch_job.send(str(job.id))
     return job_response_from_model(job)
+
+
+@project_router.get("/projects")
+async def list_projects(
+    user: ActiveUserDep,
+    db: DbDep,
+) -> ProjectListResponse:
+    result = await db.execute(
+        select(Project).where(Project.user_id == user.id).order_by(Project.created_at.desc())
+    )
+    projects = result.scalars().all()
+    return ProjectListResponse(
+        projects=[project_response_from_model(p) for p in projects],
+        total=len(projects),
+    )
+
+
+@project_router.get("/projects/{project_id}")
+async def get_project(
+    project_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+) -> ProjectResponse:
+    project = await load_user_project(project_id, user, db)
+    return project_response_from_model(project)
+
+
+@project_router.get("/projects/{project_id}/jobs")
+async def list_project_jobs(
+    project_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+) -> JobListResponse:
+    project = await load_user_project(project_id, user, db)
+    result = await db.execute(
+        select(Job).where(Job.project_id == project.id).order_by(Job.created_at.desc())
+    )
+    jobs = result.scalars().all()
+    return JobListResponse(
+        jobs=[job_response_from_model(j) for j in jobs],
+        total=len(jobs),
+    )
