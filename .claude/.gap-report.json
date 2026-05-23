@@ -1,1 +1,1 @@
-{"pass": 1, "critical_gaps": 0, "architectural_gaps": 0, "important_gaps": 7, "minor_gaps": 5, "deferred_gaps": 2, "total_gaps_found": 18, "gaps_fixed_this_pass": 4, "tests_green": true, "lint_clean": true, "converged": true}
+{"pass": 2, "critical_gaps": 0, "architectural_gaps": 0, "important_gaps": 0, "minor_gaps": 8, "deferred_gaps": 2, "total_gaps_found": 24, "gaps_fixed_this_pass": 6, "tests_green": true, "lint_clean": true, "converged": true}

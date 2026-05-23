@@ -181,6 +181,9 @@ class TestFullPipelineGreenPath:
             assert report.status == "green"
             assert report.final_path is not None
             assert report.iterations >= 0
+            assert report.test_id is not None and len(report.test_id) > 0
+            assert report.duration_ms >= 0
+            assert report.flow_id is not None
 
     @pytest.mark.asyncio
     async def test_job_started_and_completed_events(
@@ -291,7 +294,13 @@ git commit -m "test: add full pipeline green path integration tests (p1-m13)"
 
 - [ ] **Step 1: Write the failing-flow tests**
 
-Append to `tests/test_integration_pipeline.py`:
+Add these imports to the top of `tests/test_integration_pipeline.py` (merge into the existing import block):
+
+```python
+from e2e_agent.events import FlowDiscovered
+```
+
+Then append the following code to the end of the file:
 
 ```python
 async def _failing_runner(path: str, content: str) -> RunResult:
@@ -443,6 +452,7 @@ from e2e_agent.events import (
     DraftCompleted,
     DraftStarted,
     Event,
+    FlakeCheckCompleted,
     FlowCompleted,
     FlowDiscovered,
     FlowStarted,
@@ -589,6 +599,7 @@ class TestEventTypeCompleteness:
             DraftStarted,
             DraftCompleted,
             TestRunCompleted,
+            FlakeCheckCompleted,
             FlowCompleted,
             JobCompleted,
         }
@@ -673,12 +684,53 @@ class TestEventTypeCompleteness:
         assert "explorer" in subagents_seen
         assert "author" in subagents_seen
         assert "debugger" in subagents_seen
+
+
+class TestEventOrderingUnderErrors:
+    """Event ordering invariants hold even when the pipeline encounters errors."""
+
+    @pytest.mark.asyncio
+    async def test_seq_monotonic_with_failing_runner(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured: list[Event] = []
+        integration_bus.subscribe(captured.append)
+
+        async def failing_runner(path: str, content: str) -> RunResult:
+            return RunResult(
+                exit_code=1, stdout="", stderr="Error: timeout", duration_ms=1000, status="failed"
+            )
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=1),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=failing_runner,
+            validator=_ok_validator,
+        )
+        await session.run_job(
+            JobSpec(job_id="int-err-seq-001", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        assert len(captured) > 0
+        seqs = [e.seq for e in captured]
+        for i in range(1, len(seqs)):
+            assert seqs[i] > seqs[i - 1], (
+                f"seq not monotonic under errors at {i}: {seqs[i - 1]} >= {seqs[i]}"
+            )
+        assert isinstance(captured[0], JobStarted)
+        assert isinstance(captured[-1], JobCompleted)
 ```
 
 - [ ] **Step 2: Run the tests**
 
 Run: `pytest tests/test_integration_events.py -v`
-Expected: 7 passed
+Expected: 8 passed
 
 - [ ] **Step 3: Commit**
 
@@ -1951,7 +2003,7 @@ git commit -m "test: add CLI output formatting integration tests (p1-m13)"
 Add these imports to the top of `tests/test_integration_pipeline.py` (merge into the existing import block):
 
 ```python
-from e2e_agent.events import FlowAbandoned, JobFailed
+from e2e_agent.events import FlowAbandoned, JobCompleted, JobFailed
 from e2e_agent.exceptions import IndexerError
 from e2e_agent.indexer.types import ProjectIndex
 ```
@@ -2033,11 +2085,11 @@ class TestAuthorFailurePropagation:
             assert "compile_error" in a.reason
 
 
-class TestExplorerFailurePropagation:
-    """Explorer failure produces a failed job."""
+class TestEmptyProjectPropagation:
+    """Empty project (no routes) produces success with zero flows."""
 
     @pytest.mark.asyncio
-    async def test_explorer_exception_produces_job_failed(
+    async def test_empty_index_produces_success_with_zero_flows(
         self, integration_bus, integration_store, tmp_project
     ):
         captured = []
@@ -2064,6 +2116,9 @@ class TestExplorerFailurePropagation:
         assert result.status == "success"
         assert result.flows_discovered == 0
         assert result.flows_completed == 0
+        completed = [e for e in captured if isinstance(e, JobCompleted)]
+        assert len(completed) == 1
+        assert completed[0].status == "success"
 ```
 
 - [ ] **Step 2: Run the tests**
