@@ -1,27 +1,46 @@
 {
-  "milestone": "p2-m5-recipes",
-  "timestamp": "2026-05-23",
-  "scope": "e2e_agent/recipes/ + tests/test_recipe_*.py + exceptions.py + __init__.py",
-  "files_reviewed": 18,
-  "tests_total": 1691,
-  "tests_passed": 1691,
-  "lint_clean": true,
+  "pass": 1,
   "critical_gaps": 0,
-  "important_gaps": 0,
-  "fixes_applied": [
-    "_clean_version now strips v prefix to prevent false-negative matches on v-prefixed versions",
-    "Removed stray file-path comments from matcher.py, loader.py, resolver.py",
-    "Added test_v_prefix_version test case"
-  ],
-  "minor_gaps": 3,
-  "minor_details": [
-    "score_recipe only reports first unmatched constraint (early-return optimization, functionally correct)",
-    "resolve_login_recipe re-parses builtins YAML on each call (fine for current use, no perf issue)",
-    "parse_recipe_dict lacks runtime type validation for optional fields (by-design per dataclass convention)"
-  ],
-  "architectural_notes": [
-    "npm:pkg@version alias in _clean_version returns None (edge case, unlikely in package.json deps)",
-    "Multi-constraint recipes (next-auth has 4) outscore simpler recipes (auth0 has 1) — correct per AND-logic scoring but could surprise when both libraries are installed"
-  ],
-  "converged": true
+  "architectural_gaps": 1,
+  "important_gaps": 3,
+  "minor_gaps": 5,
+  "deferred_gaps": 2,
+  "total_gaps_found": 21,
+  "gaps_fixed_this_pass": 10,
+  "tests_green": true,
+  "lint_clean": true,
+  "converged": true,
+  "details": {
+    "fixed": [
+      "open_store double-close bug (store.close() already closes backend)",
+      "Type annotation: callable -> Callable[[], None]",
+      "Removed misleading __init__.py modify from Task 1 header",
+      "Removed unused KnowledgeEntry import from kb_cmd.py",
+      "import_entries now validates missing required fields (key, sha, payload)",
+      "Added test_import_rejects_missing_required_fields test",
+      "dispatch_kb incremental construction risk: now built once in Task 10",
+      "Removed incremental dispatch_kb updates from Tasks 5-9",
+      "Private attribute access: replaced store._flaky_ttl_days/_max_bytes with module-level constants",
+      "Updated expected test count in Task 1 (7 -> 8)"
+    ],
+    "architectural_remaining": [
+      "import_entries is not atomic: partial entries committed on mid-import failure (SqliteStore.put commits per entry). Would need backend transaction support to fix."
+    ],
+    "important_remaining": [
+      "args.json attribute name inconsistent with codebase pattern args.json_events (cosmetic but divergent)",
+      "Prune test accesses private backend._conn for backdating (acceptable for test, but fragile)",
+      "Duplicate populated_store fixture definitions across test classes (DRY violation, could share via conftest)"
+    ],
+    "minor_remaining": [
+      "_format_age doesn't handle future timestamps (negative delta)",
+      "format_entry_row key column width (30 chars) may misalign long keys",
+      "No --format option for export (compact vs pretty-printed)",
+      "No --force flag on kb delete for confirmation",
+      "Task 2 framing says test 'already passes' which is unusual for TDD"
+    ],
+    "deferred": [
+      "No --project-root CLI option (consistent with existing CLI, defer to polish)",
+      "No kb show KIND KEY single-entry inspection command (users can pipe kb list --json | jq)"
+    ]
+  }
 }
