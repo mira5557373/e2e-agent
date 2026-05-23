@@ -114,9 +114,25 @@ e2e_agent/
 - Error propagation: IndexerError → JobFailed, validation failure → FlowAbandoned
 - All 10+ P1 packages verified for public API export completeness
 
+### P1.M14 — Polish
+~30 tests. Final P1 hardening.
+- Root `__init__.py` with curated `__all__` (40 public symbols)
+- PEP 561 `py.typed` marker for downstream type checkers
+- Version consistency: `__version__` matches pyproject.toml
+- Circular import detection test across all submodules
+- Indexer `__init__.py` expanded with extraction function exports
+- ProjectConfig `base_url` field_validator (http/https + host)
+- Init `.gitignore` safety: ensures project root includes `.env.e2e` (both paths)
+- Doctor P1 tool registry check (verifies all P1 tool stubs register, count >= 10)
+- Event protocol completeness: all 25 event types verified for base field inheritance
+- Schema version consistency: all versioned types use `SCHEMA_VERSION`
+- pyproject.toml metadata consistency, CLI help text, and --version verification
+- All 11 subpackages verified for `__all__` completeness
+- Error message quality: config errors include field names, paths, and remediation context
+
 ## What's next
 
-P1.M4 through P1.M14, then P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
+P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
 
 ## When implementing new milestones
 
