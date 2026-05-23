@@ -27,6 +27,7 @@ from e2e_agent.coordinator.session import CoordinatorSession
 from e2e_agent.coordinator.types import CoordinatorConfig, JobResult
 from e2e_agent.events import Event, EventBus
 from e2e_agent.exceptions import ConfigError
+from e2e_agent.indexer.types import ProjectIndex
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.types import AuthRole, BudgetConfig, JobSpec, Viewport
@@ -114,6 +115,30 @@ def map_exit_code(result: JobResult) -> int:
             return INTERNAL_ERROR
         case _:
             return INTERNAL_ERROR
+
+
+def format_dry_run_index(index: ProjectIndex) -> str:
+    """Format a ProjectIndex for human-readable dry-run output."""
+    lines = [
+        f"Framework: {index.framework.name}"
+        + (f" {index.framework.version}" if index.framework.version else "")
+        + (f" ({index.framework.router})" if index.framework.router else ""),
+        "",
+    ]
+    if index.routes:
+        lines.append(f"Routes ({len(index.routes)}):")
+        for r in index.routes:
+            lines.append(f"  {r.path}  ({r.file_path})")
+    if index.endpoints:
+        lines.append(f"Endpoints ({len(index.endpoints)}):")
+        for e in index.endpoints:
+            methods = ", ".join(e.methods) if e.methods else "ALL"
+            lines.append(f"  {e.path}  [{methods}]  ({e.file_path})")
+    if index.components:
+        lines.append(f"Components ({len(index.components)}):")
+        for c in index.components:
+            lines.append(f"  {c.name}  ({c.file_path})")
+    return "\n".join(lines)
 
 
 def _make_event_handler(json_events: bool):

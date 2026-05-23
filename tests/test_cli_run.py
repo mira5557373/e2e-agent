@@ -22,12 +22,20 @@ from e2e_agent.cli.run_cmd import (
     build_coordinator_config,
     build_job_spec,
     cmd_run,
+    format_dry_run_index,
     load_project_config,
     map_exit_code,
     release_lock,
 )
 from e2e_agent.config import default_config_dict
 from e2e_agent.coordinator.types import JobResult
+from e2e_agent.indexer.types import (
+    ComponentInfo,
+    EndpointInfo,
+    FrameworkFingerprint,
+    ProjectIndex,
+    RouteInfo,
+)
 from e2e_agent.types import BudgetUsage
 
 
@@ -335,3 +343,59 @@ class TestLockFile:
         assert code == INTERNAL_ERROR
         captured = capsys.readouterr()
         assert "already running" in captured.err.lower()
+
+
+class TestDryRun:
+    def test_format_dry_run_index(self):
+        index = ProjectIndex(
+            framework=FrameworkFingerprint(name="nextjs", version="14.2.3", router="app"),
+            routes=[
+                RouteInfo(path="/", file_path="app/page.tsx"),
+                RouteInfo(path="/about", file_path="app/about/page.tsx"),
+            ],
+            components=[ComponentInfo(name="Header", file_path="components/Header.tsx")],
+            endpoints=[
+                EndpointInfo(
+                    path="/api/users",
+                    file_path="app/api/users/route.ts",
+                    methods=["GET", "POST"],
+                )
+            ],
+        )
+        text = format_dry_run_index(index)
+        assert "nextjs" in text
+        assert "/" in text
+        assert "/about" in text
+        assert "Header" in text
+        assert "/api/users" in text
+
+    async def test_dry_run_uses_explore_mode(self, configured_project: Path, capsys):
+        mock_result = JobResult(
+            job_id="j1",
+            status="success",
+            results=[],
+            budget=BudgetUsage(tokens={}, usd={}, wall_seconds=1.0, iterations=0),
+            flows_discovered=3,
+            flows_completed=0,
+            flows_abandoned=0,
+            flows_cancelled=0,
+            duration_ms=1000,
+        )
+        mock_session = AsyncMock()
+        mock_session.run_job.return_value = mock_result
+
+        with patch(
+            "e2e_agent.cli.run_cmd.CoordinatorSession",
+            return_value=mock_session,
+        ):
+            code = await cmd_run(
+                project_root=configured_project,
+                prompt="test login",
+                scope=[],
+                dry_run=True,
+                json_events=False,
+            )
+        assert code == SUCCESS
+        mock_session.run_job.assert_called_once()
+        job_arg = mock_session.run_job.call_args[0][0]
+        assert job_arg.mode == "explore"
