@@ -7,20 +7,78 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from e2e_agent.service.auth.audit import log_action
 from e2e_agent.service.auth.deps import require_admin
 from e2e_agent.service.deps import get_db, get_redis
 from e2e_agent.service.enums import JobStatus
-from e2e_agent.service.models import Job, User
-from e2e_agent.service.routers.schemas import JobResponse, job_response_from_model
+from e2e_agent.service.models import AuditLog, Job, User
+from e2e_agent.service.routers.schemas import (
+    AuditLogEntryResponse,
+    AuditLogListResponse,
+    JobResponse,
+    job_response_from_model,
+)
 
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 AdminDep = Annotated[User, Depends(require_admin)]
 RedisDep = Annotated[object, Depends(get_redis)]
+
+
+@admin_router.get("/audit")
+async def admin_list_audit(
+    admin: AdminDep,
+    db: DbDep,
+    action: str | None = None,
+    actor_id: uuid.UUID | None = None,
+    target_id: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> AuditLogListResponse:
+    stmt = select(AuditLog)
+    count_stmt = select(func.count(AuditLog.id))
+
+    if action is not None:
+        stmt = stmt.where(AuditLog.action == action)
+        count_stmt = count_stmt.where(AuditLog.action == action)
+    if actor_id is not None:
+        stmt = stmt.where(AuditLog.actor_id == actor_id)
+        count_stmt = count_stmt.where(AuditLog.actor_id == actor_id)
+    if target_id is not None:
+        stmt = stmt.where(AuditLog.target_id == target_id)
+        count_stmt = count_stmt.where(AuditLog.target_id == target_id)
+    if since is not None:
+        stmt = stmt.where(AuditLog.created_at >= since)
+        count_stmt = count_stmt.where(AuditLog.created_at >= since)
+    if until is not None:
+        stmt = stmt.where(AuditLog.created_at <= until)
+        count_stmt = count_stmt.where(AuditLog.created_at <= until)
+
+    total = (await db.execute(count_stmt)).scalar_one()
+    stmt = stmt.order_by(AuditLog.created_at.desc()).offset(offset).limit(limit)
+    result = await db.execute(stmt)
+    entries = result.scalars().all()
+
+    return AuditLogListResponse(
+        entries=[
+            AuditLogEntryResponse(
+                id=str(e.id),
+                actor_id=str(e.actor_id) if e.actor_id else None,
+                action=e.action,
+                target_id=e.target_id,
+                payload=e.payload_json,
+                created_at=e.created_at.isoformat(),
+            )
+            for e in entries
+        ],
+        total=total,
+    )
 
 
 @admin_router.get("/jobs/{job_id}")
