@@ -14,6 +14,7 @@ from e2e_agent.service.workers.cancel import (
     request_cancel,
     watch_cancel,
 )
+from e2e_agent.service.workers.crash_handler import create_crash_handler
 from e2e_agent.service.workers.heartbeat import HEARTBEAT_PREFIX, Heartbeat
 from e2e_agent.service.workers.lifecycle import (
     check_user_concurrency,
@@ -21,6 +22,7 @@ from e2e_agent.service.workers.lifecycle import (
     mark_cancelled,
     mark_completed,
     mark_failed,
+    mark_job_crashed,
     mark_running,
 )
 from e2e_agent.service.workers.relay import EVENTS_CHANNEL_PREFIX, EventRelay, serialize_event
@@ -37,12 +39,14 @@ __all__ = [
     "check_user_concurrency",
     "clear_cancel",
     "configure_broker",
+    "create_crash_handler",
     "configure_stub_broker",
     "is_cancelled",
     "load_job_with_project",
     "mark_cancelled",
     "mark_completed",
     "mark_failed",
+    "mark_job_crashed",
     "mark_running",
     "request_cancel",
     "serialize_event",

@@ -271,3 +271,74 @@ class TestAdminGetJobCost:
         data = resp.json()
         assert data["total_tokens"] == 0
         assert data["event_count"] == 0
+
+
+class TestRouterExports:
+    def test_me_router_exported(self):
+        from e2e_agent.service.routers import me_router
+
+        assert me_router is not None
+
+    def test_new_schemas_exported(self):
+        from e2e_agent.service.routers import (
+            AdminJobListResponse,
+            AuditLogEntryResponse,
+            AuditLogListResponse,
+            CostSummaryResponse,
+            QuotaUsageResponse,
+        )
+
+        assert QuotaUsageResponse is not None
+        assert AuditLogEntryResponse is not None
+        assert AuditLogListResponse is not None
+        assert AdminJobListResponse is not None
+        assert CostSummaryResponse is not None
+
+    def test_new_quota_functions_exported(self):
+        from e2e_agent.service.routers import (
+            ARTIFACT_STORAGE_LIMIT,
+            check_artifact_storage,
+            count_concurrent_jobs,
+            count_monthly_jobs,
+            get_quota_usage,
+            sum_artifact_storage,
+            sum_daily_walltime,
+        )
+
+        assert ARTIFACT_STORAGE_LIMIT == 21_474_836_480
+        assert callable(check_artifact_storage)
+        assert callable(count_concurrent_jobs)
+        assert callable(count_monthly_jobs)
+        assert callable(sum_daily_walltime)
+        assert callable(sum_artifact_storage)
+        assert callable(get_quota_usage)
+
+    def test_me_router_in_service_exports(self):
+        from e2e_agent.service import me_router
+
+        assert me_router is not None
+
+    def test_crash_handler_importable(self):
+        from e2e_agent.service.workers.crash_handler import create_crash_handler
+
+        assert callable(create_crash_handler)
+
+
+class TestRouterWiring:
+    async def test_me_quotas_in_openapi(self, api_app):
+        openapi = api_app.openapi()
+        assert "/me/quotas" in openapi["paths"]
+
+    async def test_admin_audit_in_openapi(self, api_app):
+        openapi = api_app.openapi()
+        assert "/admin/audit" in openapi["paths"]
+
+    async def test_admin_jobs_in_openapi(self, api_app):
+        openapi = api_app.openapi()
+        paths = openapi["paths"]
+        assert "/admin/jobs" in paths
+        assert "/admin/jobs/{job_id}/cost" in paths
+
+    async def test_admin_user_quotas_in_openapi(self, api_app):
+        openapi = api_app.openapi()
+        assert "/admin/users/{user_id}/quotas" in openapi["paths"]

@@ -90,6 +90,7 @@ class TestPackageExports:
             "create_app",
             "admin_router",
             "jobs_router",
+            "me_router",
             "project_router",
             "stream_router",
         }
