@@ -3,17 +3,25 @@
   "timestamp": "2026-05-23",
   "scope": "e2e_agent/recipes/ + tests/test_recipe_*.py + exceptions.py + __init__.py",
   "files_reviewed": 18,
-  "tests_total": 109,
-  "tests_passed": 109,
+  "tests_total": 1691,
+  "tests_passed": 1691,
   "lint_clean": true,
   "critical_gaps": 0,
   "important_gaps": 0,
-  "minor_gaps": 4,
+  "fixes_applied": [
+    "_clean_version now strips v prefix to prevent false-negative matches on v-prefixed versions",
+    "Removed stray file-path comments from matcher.py, loader.py, resolver.py",
+    "Added test_v_prefix_version test case"
+  ],
+  "minor_gaps": 3,
   "minor_details": [
-    "Stray file-path comments on line 1 of matcher.py, loader.py, resolver.py (redundant with path)",
-    "score_recipe has 3-line docstring (plan-specified, borderline vs convention)",
+    "score_recipe only reports first unmatched constraint (early-return optimization, functionally correct)",
     "resolve_login_recipe re-parses builtins YAML on each call (fine for current use, no perf issue)",
-    "parse_recipe_dict lacks runtime type validation for optional fields (by-design per project convention)"
+    "parse_recipe_dict lacks runtime type validation for optional fields (by-design per dataclass convention)"
+  ],
+  "architectural_notes": [
+    "npm:pkg@version alias in _clean_version returns None (edge case, unlikely in package.json deps)",
+    "Multi-constraint recipes (next-auth has 4) outscore simpler recipes (auth0 has 1) — correct per AND-logic scoring but could surprise when both libraries are installed"
   ],
   "converged": true
 }
