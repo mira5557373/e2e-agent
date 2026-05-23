@@ -1,0 +1,118 @@
+# tests/test_recipe_loader.py
+"""Tests for recipe YAML loading and built-in scanning."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from e2e_agent.exceptions import RecipeError
+from e2e_agent.recipes.loader import load_recipe_file, parse_recipe_dict
+from e2e_agent.recipes.types import RecipeConcern
+
+
+def _write_yaml(path: Path, data: dict) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.dump(data), encoding="utf-8")
+    return path
+
+
+class TestLoadRecipeFile:
+    def test_valid_recipe(self, tmp_path: Path):
+        data = {
+            "name": "test-auth",
+            "concern": "auth",
+            "version": 1,
+            "match": {"dependencies": ["next-auth@>=4"], "framework": "nextjs"},
+            "login_template": "// login code",
+            "prompt_context": "Uses NextAuth.",
+        }
+        path = _write_yaml(tmp_path / "test.yaml", data)
+        recipe = load_recipe_file(path)
+        assert recipe.name == "test-auth"
+        assert recipe.concern == RecipeConcern.AUTH
+        assert len(recipe.match.dependencies) == 1
+        assert recipe.match.dependencies[0].name == "next-auth"
+        assert recipe.match.dependencies[0].op == ">="
+        assert recipe.match.framework == "nextjs"
+        assert recipe.login_template == "// login code"
+        assert recipe.prompt_context == "Uses NextAuth."
+
+    def test_minimal_recipe(self, tmp_path: Path):
+        data = {"name": "minimal", "concern": "auth"}
+        path = _write_yaml(tmp_path / "minimal.yaml", data)
+        recipe = load_recipe_file(path)
+        assert recipe.name == "minimal"
+        assert recipe.match.dependencies == []
+        assert recipe.login_template is None
+
+    def test_with_config_files(self, tmp_path: Path):
+        data = {
+            "name": "test",
+            "concern": "auth",
+            "match": {"config_files": ["next.config.js"]},
+        }
+        path = _write_yaml(tmp_path / "test.yaml", data)
+        recipe = load_recipe_file(path)
+        assert recipe.match.config_files == ["next.config.js"]
+
+    def test_missing_name_raises(self, tmp_path: Path):
+        data = {"concern": "auth"}
+        path = _write_yaml(tmp_path / "bad.yaml", data)
+        with pytest.raises(RecipeError, match="name"):
+            load_recipe_file(path)
+
+    def test_missing_concern_raises(self, tmp_path: Path):
+        data = {"name": "test"}
+        path = _write_yaml(tmp_path / "bad.yaml", data)
+        with pytest.raises(RecipeError, match="concern"):
+            load_recipe_file(path)
+
+    def test_invalid_concern_raises(self, tmp_path: Path):
+        data = {"name": "test", "concern": "invalid_concern"}
+        path = _write_yaml(tmp_path / "bad.yaml", data)
+        with pytest.raises(RecipeError, match="concern"):
+            load_recipe_file(path)
+
+    def test_missing_file_raises(self, tmp_path: Path):
+        with pytest.raises(RecipeError, match="cannot read"):
+            load_recipe_file(tmp_path / "nonexistent.yaml")
+
+    def test_malformed_yaml_raises(self, tmp_path: Path):
+        path = tmp_path / "bad.yaml"
+        path.write_text(": : :\n  - [\n", encoding="utf-8")
+        with pytest.raises(RecipeError, match="malformed YAML"):
+            load_recipe_file(path)
+
+    def test_non_mapping_raises(self, tmp_path: Path):
+        path = tmp_path / "bad.yaml"
+        path.write_text("- just\n- a\n- list\n", encoding="utf-8")
+        with pytest.raises(RecipeError, match="YAML mapping"):
+            load_recipe_file(path)
+
+    def test_non_string_dep_raises(self, tmp_path: Path):
+        data = {
+            "name": "test",
+            "concern": "auth",
+            "match": {"dependencies": [{"name": "next"}]},
+        }
+        path = _write_yaml(tmp_path / "bad.yaml", data)
+        with pytest.raises(RecipeError, match="must be a string"):
+            load_recipe_file(path)
+
+
+class TestParseRecipeDict:
+    def test_roundtrip(self):
+        data = {
+            "name": "test",
+            "concern": "payment",
+            "match": {"dependencies": ["stripe"]},
+            "prompt_context": "Uses Stripe.",
+        }
+        recipe = parse_recipe_dict(data, source="test")
+        assert recipe.name == "test"
+        assert recipe.concern == RecipeConcern.PAYMENT
+        assert recipe.match.dependencies[0].name == "stripe"
+        assert recipe.match.dependencies[0].op == "any"
