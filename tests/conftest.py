@@ -313,3 +313,59 @@ def run_context(
         path_policy=path_policy,
         network_policy=network_policy,
     )
+
+
+@pytest.fixture
+def integration_project(tmp_path: Path) -> Path:
+    """A Next.js App Router project suitable for full pipeline integration tests."""
+    (tmp_path / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "integration-test-app",
+                "dependencies": {"next": "14.2.3", "react": "^18.2.0", "react-dom": "^18.2.0"},
+                "devDependencies": {"@playwright/test": "1.40.0", "typescript": "^5.3.0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "next.config.mjs").write_text("export default {}", encoding="utf-8")
+    (tmp_path / "tsconfig.json").write_text("{}", encoding="utf-8")
+
+    app = tmp_path / "app"
+    (app / "page.tsx").parent.mkdir(parents=True, exist_ok=True)
+    (app / "page.tsx").write_text("export default function Home() { return <div>Home</div> }")
+    (app / "layout.tsx").write_text(
+        "export default function Layout({children}) { return children }"
+    )
+    (app / "login" / "page.tsx").parent.mkdir(parents=True)
+    (app / "login" / "page.tsx").write_text(
+        "export default function Login() { return <div>Login</div> }"
+    )
+    (app / "signup" / "page.tsx").parent.mkdir(parents=True)
+    (app / "signup" / "page.tsx").write_text(
+        "export default function Signup() { return <div>Signup</div> }"
+    )
+    (app / "dashboard" / "page.tsx").parent.mkdir(parents=True)
+    (app / "dashboard" / "page.tsx").write_text(
+        "export default function Dashboard() { return <div>Dashboard</div> }"
+    )
+
+    (tmp_path / "tests").mkdir(exist_ok=True)
+    (tmp_path / ".e2e-agent").mkdir(exist_ok=True)
+    return tmp_path
+
+
+@pytest.fixture
+def integration_bus(redactor):
+    """EventBus for integration tests with a stable job_id."""
+    return EventBus(job_id="integration-job-001", redactor=redactor)
+
+
+@pytest.fixture
+def integration_store(tmp_path: Path):
+    """Fresh KnowledgeStore for integration tests."""
+    db = tmp_path / "integration-knowledge.sqlite"
+    backend = SqliteStore(db)
+    store = KnowledgeStore(backend=backend)
+    yield store
+    backend.close()
