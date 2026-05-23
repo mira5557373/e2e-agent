@@ -460,3 +460,142 @@ class TestBuildResultEmpty:
         ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
         result = ctx.build_result()
         assert 0 <= result.duration_ms < 5000
+
+
+class TestBuildResultMixed:
+    def test_all_green(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_discovered(3)
+        ctx.results.append(_make_report("flow-1", "green"))
+        ctx.results.append(_make_report("flow-2", "green"))
+        ctx.results.append(_make_report("flow-3", "flaky"))
+
+        result = ctx.build_result()
+        assert result.status == "success"
+        assert result.flows_completed == 3
+        assert result.flows_discovered == 3
+        assert result.flows_abandoned == 0
+
+    def test_some_abandoned(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_discovered(3)
+        ctx.results.append(_make_report("flow-1", "green"))
+        ctx.record_abandoned()
+
+        result = ctx.build_result()
+        assert result.status == "partial"
+        assert result.flows_completed == 1
+        assert result.flows_abandoned == 1
+
+    def test_all_cancelled_no_results(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_discovered(2)
+        ctx.record_cancelled()
+        ctx.record_cancelled()
+
+        result = ctx.build_result()
+        assert result.status == "failed"
+        assert result.flows_completed == 0
+        assert result.flows_cancelled == 2
+
+    def test_some_cancelled_some_complete(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_discovered(3)
+        ctx.results.append(_make_report("flow-1", "green"))
+        ctx.record_cancelled()
+
+        result = ctx.build_result()
+        assert result.status == "partial"
+        assert result.flows_completed == 1
+        assert result.flows_cancelled == 1
+
+    def test_all_abandoned_no_results(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.record_discovered(2)
+        ctx.record_abandoned()
+        ctx.record_abandoned()
+
+        result = ctx.build_result()
+        assert result.status == "failed"
+        assert result.flows_abandoned == 2
+        assert result.flows_completed == 0
+
+    def test_results_are_copied(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        ctx = _make_ctx(tmp_project, bus, knowledge_store, path_policy, network_policy)
+        ctx.results.append(_make_report("flow-1"))
+        result = ctx.build_result()
+
+        ctx.results.append(_make_report("flow-2"))
+        assert len(result.results) == 1
+
+
+class TestConfirmOverrunIdempotency:
+    @pytest.mark.asyncio
+    async def test_continue_unbounded_multiple_calls(
+        self,
+        tmp_project: Path,
+        bus: EventBus,
+        knowledge_store: KnowledgeStore,
+        path_policy: PathPolicy,
+        network_policy: NetworkPolicy,
+    ):
+        """Coordinator may call at each flow boundary; verify multiple warnings emitted."""
+        captured = []
+        bus.subscribe(lambda e: captured.append(e))
+
+        ctx = _make_ctx(
+            tmp_project,
+            bus,
+            knowledge_store,
+            path_policy,
+            network_policy,
+            on_soft_overrun="continue_unbounded",
+        )
+        await ctx.confirm_overrun_or_stop()
+        await ctx.confirm_overrun_or_stop()
+
+        warnings = [e for e in captured if isinstance(e, BudgetWarning)]
+        assert len(warnings) == 2
+        assert ctx.cancelled is False
