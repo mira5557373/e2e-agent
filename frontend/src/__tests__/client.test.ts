@@ -86,3 +86,86 @@ describe("ApiClient", () => {
     );
   });
 });
+
+describe("editor API methods", () => {
+  let originalFetch: typeof globalThis.fetch;
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("getWsToken posts to ws-token endpoint", async () => {
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    client.setToken("test-token");
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ token: "ws-jwt-token" }),
+    } as Response);
+
+    const result = await client.getWsToken("job-1");
+    expect(result.token).toBe("ws-jwt-token");
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/jobs/job-1/ws-token",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("getJobFile fetches file content", async () => {
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    client.setToken("test-token");
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          path: "tests/login.spec.ts",
+          content: "test('login', async () => {});",
+          language: "typescript",
+        }),
+    } as Response);
+
+    const result = await client.getJobFile("job-1", "tests/login.spec.ts");
+    expect(result.path).toBe("tests/login.spec.ts");
+    expect(result.content).toBe("test('login', async () => {});");
+    expect(result.language).toBe("typescript");
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/jobs/job-1/files/tests/login.spec.ts",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: "Bearer test-token",
+        }),
+      }),
+    );
+    const callOptions = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
+      .calls[0][1];
+    expect(callOptions.method).toBeUndefined();
+  });
+
+  it("submitHints posts hints array", async () => {
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    client.setToken("test-token");
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ status: "accepted" }),
+    } as Response);
+
+    const result = await client.submitHints("job-1", ["use data-testid"]);
+    expect(result.status).toBe("accepted");
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/jobs/job-1/hints",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ hints: ["use data-testid"] }),
+      }),
+    );
+  });
+});

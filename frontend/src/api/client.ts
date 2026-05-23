@@ -1,11 +1,14 @@
 import type {
   AuthResponse,
   EventListResponse,
+  FileContentResponse,
+  HintsResponse,
   Job,
   JobListResponse,
   Project,
   ProjectListResponse,
   QuotaUsage,
+  WsTokenResponse,
 } from "./types";
 
 export class ApiError extends Error {
@@ -106,6 +109,21 @@ export class ApiClient {
 
   getQuotas(): Promise<QuotaUsage> {
     return this.request("/api/me/quotas");
+  }
+
+  getWsToken(jobId: string): Promise<WsTokenResponse> {
+    return this.request(`/api/jobs/${jobId}/ws-token`, { method: "POST" });
+  }
+
+  getJobFile(jobId: string, filePath: string): Promise<FileContentResponse> {
+    return this.request(`/api/jobs/${jobId}/files/${filePath}`);
+  }
+
+  submitHints(jobId: string, hints: string[]): Promise<HintsResponse> {
+    return this.request(`/api/jobs/${jobId}/hints`, {
+      method: "POST",
+      body: JSON.stringify({ hints }),
+    });
   }
 }
 

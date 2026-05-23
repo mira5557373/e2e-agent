@@ -62,3 +62,17 @@ export interface QuotaUsage {
   artifact_storage_bytes: number;
   artifact_storage_limit_bytes: number;
 }
+
+export interface WsTokenResponse {
+  token: string;
+}
+
+export interface FileContentResponse {
+  path: string;
+  content: string;
+  language: string;
+}
+
+export interface HintsResponse {
+  status: string;
+}
