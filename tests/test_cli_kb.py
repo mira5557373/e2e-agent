@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
 
 from e2e_agent.cli.kb_cmd import (
     cmd_kb_export,
+    cmd_kb_import,
     cmd_kb_list,
     cmd_kb_stats,
     format_entry_row,
@@ -248,3 +250,68 @@ class TestCmdKbExport:
         out = capsys.readouterr().out
         data = json.loads(out)
         assert data["entries"] == []
+
+
+class TestCmdKbImport:
+    async def test_import_file(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        dump = {
+            "schema_version": 1,
+            "exported_at": time.time(),
+            "entries": [
+                {
+                    "kind": "selector_map",
+                    "key": "imp-1",
+                    "sha": "xyz",
+                    "payload": {"val": 42},
+                    "version_counter": 1,
+                    "schema_version": 1,
+                    "created_at": 1700000000.0,
+                    "updated_at": 1700000000.0,
+                    "last_accessed_at": 1700000000.0,
+                    "size_bytes": 10,
+                },
+            ],
+        }
+        infile = tmp_path / "import.json"
+        infile.write_text(json.dumps(dump), encoding="utf-8")
+
+        code = await cmd_kb_import(project_root=tmp_path, file=str(infile))
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "1" in out  # imported count
+
+        # Verify entry exists
+        store, close = open_store(tmp_path)
+        try:
+            entry = store.get(EntryKind.SELECTOR_MAP, "imp-1")
+            assert entry is not None
+            assert entry.payload == {"val": 42}
+        finally:
+            close()
+
+    async def test_import_missing_file(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        code = await cmd_kb_import(project_root=tmp_path, file=str(tmp_path / "nope.json"))
+        assert code == 40  # CONFIG_ERROR
+        err = capsys.readouterr().err
+        assert "not found" in err.lower() or "No such file" in err
+
+    async def test_import_invalid_json(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        bad_file = tmp_path / "bad.json"
+        bad_file.write_text("not json!", encoding="utf-8")
+        code = await cmd_kb_import(project_root=tmp_path, file=str(bad_file))
+        assert code == 40  # CONFIG_ERROR
+        err = capsys.readouterr().err
+        assert "JSON" in err or "json" in err
+
+    async def test_import_bad_schema_version(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        dump = {"schema_version": 999, "exported_at": 0, "entries": []}
+        infile = tmp_path / "future.json"
+        infile.write_text(json.dumps(dump), encoding="utf-8")
+        code = await cmd_kb_import(project_root=tmp_path, file=str(infile))
+        assert code == 40
+        err = capsys.readouterr().err
+        assert "newer" in err.lower() or "schema" in err.lower()

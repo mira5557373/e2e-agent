@@ -12,6 +12,7 @@ from typing import Any
 
 from e2e_agent.cli.exit_codes import CONFIG_ERROR, SUCCESS
 from e2e_agent.enums import EntryKind
+from e2e_agent.exceptions import KnowledgeStoreError
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
 
@@ -163,6 +164,35 @@ async def cmd_kb_export(*, project_root: Path, output: str | None) -> int:
         else:
             print(text)
         return SUCCESS
+    finally:
+        close()
+
+
+async def cmd_kb_import(*, project_root: Path, file: str) -> int:
+    """Import entries from a JSON export file."""
+    file_path = Path(file)
+    if not file_path.exists():
+        print(f"File not found: {file}", file=sys.stderr)
+        return CONFIG_ERROR
+    try:
+        raw = file_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"Could not read {file}: {exc}", file=sys.stderr)
+        return CONFIG_ERROR
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        print(f"Invalid JSON in {file}: {exc}", file=sys.stderr)
+        return CONFIG_ERROR
+
+    store, close = open_store(project_root)
+    try:
+        count = store.import_entries(data)
+        print(f"Imported {count} entries.")
+        return SUCCESS
+    except KnowledgeStoreError as exc:
+        print(f"Import failed: {exc}", file=sys.stderr)
+        return CONFIG_ERROR
     finally:
         close()
 
