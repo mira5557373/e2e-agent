@@ -275,12 +275,15 @@ Expected: FAIL — `fixture 'mock_cdp' not found`
 
 - [ ] **Step 3: Add MockCdpClient and mock_cdp fixture to conftest.py**
 
-Merge `Callable` into the existing `from collections.abc import ...` import at the top of `tests/conftest.py`, and `Any` into the existing `from typing import ...` import. Then add the class and fixture at the end of the file:
+Merge `Callable` into the existing `from collections.abc import Generator` import (line 3) at the top of `tests/conftest.py`, and add a new `from typing import Any` import after it (conftest.py has no existing `typing` import). Then add the class and fixture at the end of the file:
 
 ```python
-# (merge these with existing imports at top of conftest.py)
-# from collections.abc import ..., Callable
-# from typing import ..., Any
+# At top of conftest.py, change:
+#   from collections.abc import Generator
+# to:
+#   from collections.abc import Callable, Generator
+# and add after it:
+#   from typing import Any
 
 
 class MockCdpClient:
@@ -636,7 +639,7 @@ class FrameBuffer:
         artifact_dir: Path | None = None,
     ) -> None:
         self._min_interval = 1.0 / max_fps if max_fps > 0 else 0.0
-        self._last_accepted: float = 0.0
+        self._last_accepted: float = float("-inf")
         self._max_inline = max_inline_bytes
         self._artifact_dir = artifact_dir
         self._accepted = 0
@@ -1276,6 +1279,9 @@ class TestScreencastSessionErrors:
         r3 = await session.start()
         assert r3.ok is True
         assert session.active is True
+        # Verify handler was re-registered after restart
+        handlers = mock_cdp._handlers.get("Page.screencastFrame", [])
+        assert len(handlers) == 1
 ```
 
 - [ ] **Step 2: Run tests to verify they pass**
