@@ -141,7 +141,7 @@ def format_dry_run_index(index: ProjectIndex) -> str:
     return "\n".join(lines)
 
 
-def _make_event_handler(json_events: bool):
+def make_event_handler(json_events: bool):
     """Create an event handler that formats events for CLI output."""
 
     def handler(event: Event) -> None:
@@ -217,7 +217,7 @@ async def cmd_run(
     backend = SqliteStore(db_path)
     store = KnowledgeStore(backend=backend)
     bus = EventBus(job_id=job.job_id)
-    bus.subscribe(_make_event_handler(json_events))
+    bus.subscribe(make_event_handler(json_events))
 
     try:
         session = CoordinatorSession(config=coord_cfg, bus=bus, store=store)

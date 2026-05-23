@@ -10,10 +10,10 @@ from ulid import ULID
 from e2e_agent.cli.exit_codes import CONFIG_ERROR, INTERNAL_ERROR
 from e2e_agent.cli.output import format_job_summary
 from e2e_agent.cli.run_cmd import (
-    _make_event_handler,
     acquire_lock,
     build_coordinator_config,
     load_project_config,
+    make_event_handler,
     map_exit_code,
     release_lock,
 )
@@ -60,7 +60,7 @@ async def cmd_repair(
     backend = SqliteStore(db_path)
     store = KnowledgeStore(backend=backend)
     bus = EventBus(job_id=job.job_id)
-    bus.subscribe(_make_event_handler(json_events))
+    bus.subscribe(make_event_handler(json_events))
 
     try:
         session = CoordinatorSession(config=coord_cfg, bus=bus, store=store)

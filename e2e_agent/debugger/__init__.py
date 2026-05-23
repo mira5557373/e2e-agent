@@ -15,12 +15,14 @@ from e2e_agent.debugger.types import (
     RunResult,
 )
 from e2e_agent.debugger.vision import (
+    VISION_CONFIDENCE_THRESHOLD,
     StubVisionClassifier,
     VisionClassifier,
     should_escalate_to_vision,
 )
 
 __all__ = [
+    "VISION_CONFIDENCE_THRESHOLD",
     "DebuggerConfig",
     "DebuggerResult",
     "DebuggerSession",

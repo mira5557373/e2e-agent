@@ -59,6 +59,17 @@ def test_load_repair_targets_empty():
     assert targets == []
 
 
+def test_load_repair_targets_outside_project_root(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    spec = outside / "evil.spec.ts"
+    spec.write_text("test content", encoding="utf-8")
+    project = tmp_path / "project"
+    project.mkdir()
+    targets = load_repair_targets([str(spec)], str(project))
+    assert len(targets) == 0
+
+
 def test_read_spec_content(tmp_path):
     spec = tmp_path / "test.spec.ts"
     spec.write_text("import { test } from '@playwright/test';", encoding="utf-8")

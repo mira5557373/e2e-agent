@@ -22,8 +22,6 @@ def test_all_failure_kinds_have_signals():
 
 def test_all_failure_kinds_have_suggested_fix():
     for kind in FailureKind:
-        if kind in (FailureKind.UNKNOWN, FailureKind.INFINITE_LOOP):
-            continue
         assert kind in SUGGESTED_FIX, f"no suggested_fix for {kind.value}"
 
 

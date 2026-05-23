@@ -104,6 +104,8 @@ SUGGESTED_FIX: dict[FailureKind, str] = {
     FailureKind.COMPILE_ERROR: "none",
     FailureKind.BROWSER_CRASH: "none",
     FailureKind.APP_ERROR: "escalate_human",
+    FailureKind.INFINITE_LOOP: "escalate_human",
+    FailureKind.UNKNOWN: "escalate_human",
 }
 
 

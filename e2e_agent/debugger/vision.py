@@ -1,8 +1,8 @@
-"""Vision escalation protocol for low-confidence failure classification (spec section 4.4).
+"""Vision escalation for low-confidence failure classification (spec section 4.4).
 
 When the regex-based classifier returns low confidence (<0.5) or kind=UNKNOWN,
 the Debugger escalates to a single vision classify call. This module defines the
-protocol and a stub implementation. The real implementation will call Claude Sonnet 4.6
+ABC and a stub implementation. The real implementation will call Claude Sonnet 4.6
 with a screenshot + candidate labels.
 """
 
@@ -24,7 +24,7 @@ def should_escalate_to_vision(top: ClassifiedFailure) -> bool:
 
 
 class VisionClassifier(ABC):
-    """Protocol for vision-based failure classification."""
+    """Abstract base for vision-based failure classification."""
 
     @abstractmethod
     async def classify(
