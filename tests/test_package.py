@@ -51,3 +51,16 @@ class TestCircularImports:
         pkg_dir = Path(e2e_agent.__file__).parent
         for info in pkgutil.walk_packages([str(pkg_dir)], prefix="e2e_agent."):
             importlib.import_module(info.name)
+
+
+class TestIndexerExports:
+    def test_indexer_exports_extraction_functions(self):
+        from e2e_agent.indexer import __all__ as idx_all
+
+        expected = {
+            "extract_routes",
+            "extract_endpoints",
+            "extract_components",
+            "build_generic_index",
+        }
+        assert expected.issubset(set(idx_all))
