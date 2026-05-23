@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from e2e_agent.service.auth.audit import log_action
 from e2e_agent.service.auth.deps import ActiveUserDep
 from e2e_agent.service.auth.vault import PATVault
 from e2e_agent.service.config import ServiceConfig
@@ -85,12 +86,28 @@ async def create_job(
         raise HTTPException(status_code=404, detail="project not found")
 
     if not await check_concurrent_jobs(db, user.id, config.max_concurrent_jobs_per_user):
+        await log_action(
+            db, actor_id=user.id, action="quota_concurrent_blocked", target_id=str(project_id)
+        )
+        await db.commit()
         raise HTTPException(status_code=429, detail="concurrent job limit reached")
     if not await check_monthly_jobs(db, user.id, config.monthly_job_limit):
+        await log_action(
+            db, actor_id=user.id, action="quota_monthly_blocked", target_id=str(project_id)
+        )
+        await db.commit()
         raise HTTPException(status_code=429, detail="monthly job limit reached")
     if not await check_daily_walltime(db, user.id, config.daily_walltime_limit_s):
+        await log_action(
+            db, actor_id=user.id, action="quota_walltime_blocked", target_id=str(project_id)
+        )
+        await db.commit()
         raise HTTPException(status_code=429, detail="daily walltime limit reached")
     if not await check_artifact_storage(db, user.id, config.artifact_storage_limit_bytes):
+        await log_action(
+            db, actor_id=user.id, action="quota_storage_blocked", target_id=str(project_id)
+        )
+        await db.commit()
         raise HTTPException(status_code=429, detail="artifact storage limit reached")
 
     job = Job(

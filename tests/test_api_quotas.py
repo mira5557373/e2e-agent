@@ -388,3 +388,74 @@ class TestArtifactStorageEnforcedOnJobCreate:
         )
         assert resp.status_code == 429
         assert "artifact storage" in resp.json()["detail"]
+
+
+class TestQuotaViolationAudit:
+    async def test_audit_entry_on_concurrent_limit(self, api_app, api_user, api_client):
+        from sqlalchemy import select
+
+        from e2e_agent.service.models import AuditLog
+        from tests.conftest import auth_headers
+
+        user, token = api_user
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://github.com/u/audit-test",
+                base_url="https://au.test",
+            )
+            session.add(project)
+            await session.flush()
+            for _ in range(2):
+                session.add(Job(project_id=project.id, mode="run", status="running"))
+            await session.commit()
+            project_id = str(project.id)
+
+        resp = await api_client.post(
+            f"/projects/{project_id}/jobs",
+            json={"mode": "run"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 429
+
+        async with api_app.state.session_factory() as session:
+            result = await session.execute(
+                select(AuditLog).where(AuditLog.action == "quota_concurrent_blocked")
+            )
+            entry = result.scalar_one()
+            assert entry.actor_id == user.id
+            assert entry.target_id == project_id
+
+    async def test_audit_entry_on_monthly_limit(self, api_app, api_user, api_client):
+        from sqlalchemy import select
+
+        from e2e_agent.service.models import AuditLog
+        from tests.conftest import auth_headers
+
+        user, token = api_user
+        api_app.state.config.monthly_job_limit = 1
+        async with api_app.state.session_factory() as session:
+            project = Project(
+                user_id=user.id,
+                git_url="https://github.com/u/audit-m",
+                base_url="https://aum.test",
+            )
+            session.add(project)
+            await session.flush()
+            session.add(Job(project_id=project.id, mode="run"))
+            await session.commit()
+            project_id = str(project.id)
+
+        resp = await api_client.post(
+            f"/projects/{project_id}/jobs",
+            json={"mode": "run"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 429
+
+        async with api_app.state.session_factory() as session:
+            result = await session.execute(
+                select(AuditLog).where(AuditLog.action == "quota_monthly_blocked")
+            )
+            entry = result.scalar_one()
+            assert entry.actor_id == user.id
