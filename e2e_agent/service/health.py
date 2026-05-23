@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from e2e_agent.service.deps import get_db
 
 health_router = APIRouter(tags=["health"])
+
+DbDep = Annotated[AsyncSession, Depends(get_db)]
 
 
 @health_router.get("/health")
@@ -13,5 +21,6 @@ async def health() -> dict[str, str]:
 
 
 @health_router.get("/ready")
-async def ready() -> dict[str, str]:
+async def ready(db: DbDep) -> dict[str, str]:
+    await db.execute(text("SELECT 1"))
     return {"status": "ready"}
