@@ -1,0 +1,27 @@
+name: auth0
+concern: auth
+version: 1
+match:
+  dependencies:
+    - "@auth0/nextjs-auth0"
+login_template: |
+  import { test as setup } from '@playwright/test';
+
+  setup('authenticate', async ({ page }) => {
+    await page.goto('/api/auth/login');
+    await page.waitForURL(/.*auth0.com.*/);
+    await page.getByLabel('Email address').fill(process.env.E2E_EMAIL!);
+    await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: /continue/i }).click();
+    await page.waitForURL(/^(?!.*auth0\.com)/);
+    await page.context().storageState({ path: '.auth/user.json' });
+  });
+prompt_context: |
+  This project uses Auth0 for authentication via @auth0/nextjs-auth0.
+  - Login trigger: /api/auth/login redirects to Auth0 Universal Login
+  - Callback: /api/auth/callback processes the OAuth redirect
+  - Logout: /api/auth/logout clears the session
+  - User info: /api/auth/me returns the current user profile
+  - Protected API routes use withApiAuthRequired()
+  - Protected pages use withPageAuthRequired()
+  - Session stored in appSession cookie (encrypted)

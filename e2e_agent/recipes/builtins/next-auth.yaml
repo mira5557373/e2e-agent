@@ -1,0 +1,27 @@
+name: next-auth
+concern: auth
+version: 1
+match:
+  dependencies:
+    - "next-auth@>=4"
+    - "next-auth@<5"
+    - "next"
+  framework: nextjs
+login_template: |
+  import { test as setup } from '@playwright/test';
+
+  setup('authenticate', async ({ page }) => {
+    await page.goto('/api/auth/signin');
+    await page.getByLabel('Email').fill(process.env.E2E_EMAIL!);
+    await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await page.waitForURL('/dashboard');
+    await page.context().storageState({ path: '.auth/user.json' });
+  });
+prompt_context: |
+  This project uses NextAuth v4 for authentication.
+  - Sign-in page: /api/auth/signin (credentials provider)
+  - Session management: JWT or database sessions via NextAuth
+  - Protected routes redirect to /api/auth/signin when unauthenticated
+  - Use Playwright storageState() for authenticated test flows after initial login
+  - Session token stored in next-auth.session-token cookie

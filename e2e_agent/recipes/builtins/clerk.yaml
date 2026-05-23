@@ -1,0 +1,27 @@
+name: clerk
+concern: auth
+version: 1
+match:
+  dependencies:
+    - "@clerk/nextjs"
+login_template: |
+  import { test as setup } from '@playwright/test';
+
+  setup('authenticate', async ({ page }) => {
+    await page.goto('/sign-in');
+    await page.getByLabel('Email address').fill(process.env.E2E_EMAIL!);
+    await page.getByRole('button', { name: /continue/i }).click();
+    await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: /continue/i }).click();
+    await page.waitForURL('/dashboard');
+    await page.context().storageState({ path: '.auth/user.json' });
+  });
+prompt_context: |
+  This project uses Clerk for authentication via @clerk/nextjs.
+  - Sign-in page: /sign-in (Clerk-hosted UI components)
+  - Sign-up page: /sign-up
+  - Clerk uses a two-step login: email first, then password
+  - ClerkProvider wraps the app for session management
+  - Middleware (middleware.ts) protects routes via clerkMiddleware()
+  - Session token stored in __session cookie
+  - Use auth() in server components, useAuth() in client components

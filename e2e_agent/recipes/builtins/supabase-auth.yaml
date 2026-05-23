@@ -1,0 +1,25 @@
+name: supabase-auth
+concern: auth
+version: 1
+match:
+  dependencies:
+    - "@supabase/supabase-js"
+login_template: |
+  import { test as setup } from '@playwright/test';
+
+  setup('authenticate', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Email').fill(process.env.E2E_EMAIL!);
+    await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await page.waitForURL('/dashboard');
+    await page.context().storageState({ path: '.auth/user.json' });
+  });
+prompt_context: |
+  This project uses Supabase Auth for authentication via @supabase/supabase-js.
+  - Login page: typically /login or /auth/login (project-specific)
+  - Supabase Auth supports email/password, magic link, and OAuth providers
+  - Client-side: createBrowserClient() from @supabase/ssr
+  - Server-side: createServerClient() with cookie handling
+  - Session stored in sb-<project-ref>-auth-token cookies
+  - Auth state changes trigger onAuthStateChange() listeners

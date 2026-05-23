@@ -1,0 +1,27 @@
+name: nextauth-v5
+concern: auth
+version: 1
+match:
+  dependencies:
+    - "next-auth@>=5"
+    - "next"
+  framework: nextjs
+login_template: |
+  import { test as setup } from '@playwright/test';
+
+  setup('authenticate', async ({ page }) => {
+    await page.goto('/auth/signin');
+    await page.getByLabel('Email').fill(process.env.E2E_EMAIL!);
+    await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await page.waitForURL('/dashboard');
+    await page.context().storageState({ path: '.auth/user.json' });
+  });
+prompt_context: |
+  This project uses Auth.js (NextAuth v5) for authentication.
+  - Default sign-in route: /auth/signin (not /api/auth/*)
+  - Auth.js v5 uses /auth/* route prefix by default
+  - Session strategy: JWT by default, database optional
+  - Middleware (middleware.ts) protects routes via auth checks
+  - Use Playwright storageState() for authenticated test flows after initial login
+  - Session token stored in authjs.session-token cookie
