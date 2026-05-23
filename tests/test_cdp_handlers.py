@@ -8,7 +8,7 @@ import dataclasses
 import pytest
 
 from e2e_agent.cdp.handlers import register_cdp_screencast_tools
-from e2e_agent.enums import ErrorKind
+from e2e_agent.enums import ErrorKind, ToolGroup
 from e2e_agent.tools.context import ToolContext
 from e2e_agent.tools.registry import ToolRegistry, call_tool
 
@@ -95,3 +95,89 @@ class TestScreencastStartHandler:
         r2 = await call_tool(tool, cdp_context, page_id="page-1")
         assert r2.ok is False
         assert "already active" in r2.error
+
+
+class TestScreencastStopHandler:
+    @pytest.mark.asyncio
+    async def test_stop_returns_ok(self, cdp_registry, cdp_context, mock_cdp):
+        start_tool = cdp_registry.get("cdp.screencast_start")
+        await call_tool(start_tool, cdp_context, page_id="page-1")
+
+        mock_cdp.simulate_frame(data_b64="AA", session_id=1)
+        mock_cdp.simulate_frame(data_b64="BB", session_id=2)
+
+        stop_tool = cdp_registry.get("cdp.screencast_stop")
+        result = await call_tool(stop_tool, cdp_context, page_id="page-1")
+
+        assert result.ok is True
+        assert result.value.page_id == "page-1"
+        # Second frame is dropped by FPS throttle (both arrive in same instant)
+        assert result.value.frames_captured == 1
+        assert result.value.frames_dropped == 1
+
+    @pytest.mark.asyncio
+    async def test_stop_without_start_fails(self, cdp_registry, cdp_context):
+        tool = cdp_registry.get("cdp.screencast_stop")
+        result = await call_tool(tool, cdp_context, page_id="page-1")
+
+        assert result.ok is False
+        assert result.error_kind == ErrorKind.INVALID
+        assert "No active screencast" in result.error
+
+    @pytest.mark.asyncio
+    async def test_stop_flushes_acks(self, cdp_registry, cdp_context, mock_cdp):
+        start_tool = cdp_registry.get("cdp.screencast_start")
+        await call_tool(start_tool, cdp_context, page_id="page-1")
+        mock_cdp.simulate_frame(session_id=10)
+
+        stop_tool = cdp_registry.get("cdp.screencast_stop")
+        await call_tool(stop_tool, cdp_context, page_id="page-1")
+
+        ack_calls = [c for c in mock_cdp.calls if c[0] == "Page.screencastFrameAck"]
+        assert len(ack_calls) == 1
+        assert ack_calls[0][1] == {"sessionId": 10}
+
+    @pytest.mark.asyncio
+    async def test_stop_allows_restart(self, cdp_registry, cdp_context):
+        start_tool = cdp_registry.get("cdp.screencast_start")
+        stop_tool = cdp_registry.get("cdp.screencast_stop")
+
+        r1 = await call_tool(start_tool, cdp_context, page_id="page-1")
+        assert r1.ok is True
+        r2 = await call_tool(stop_tool, cdp_context, page_id="page-1")
+        assert r2.ok is True
+        r3 = await call_tool(start_tool, cdp_context, page_id="page-1")
+        assert r3.ok is True
+
+
+class TestCdpPerfStub:
+    @pytest.mark.asyncio
+    async def test_perf_returns_not_implemented(self, cdp_registry, cdp_context):
+        tool = cdp_registry.get("cdp.perf")
+        result = await call_tool(tool, cdp_context)
+
+        assert result.ok is False
+        assert "not yet implemented" in result.error
+
+
+class TestCdpToolRegistration:
+    def test_all_three_tools_registered(self, cdp_registry):
+        tools = cdp_registry.list_group(ToolGroup.CDP)
+        names = {t.name for t in tools}
+        assert names == {"screencast_start", "screencast_stop", "perf"}
+
+    def test_all_tools_are_cdp_group(self, cdp_registry):
+        for tool in cdp_registry.list_group(ToolGroup.CDP):
+            assert tool.group == ToolGroup.CDP
+
+    def test_screencast_tools_have_30s_timeout(self, cdp_registry):
+        for name in ("screencast_start", "screencast_stop", "perf"):
+            tool = cdp_registry.get(f"cdp.{name}")
+            assert tool.timeout_s == 30.0
+
+    def test_stop_and_perf_are_read_only(self, cdp_registry):
+        assert cdp_registry.get("cdp.screencast_stop").read_only is True
+        assert cdp_registry.get("cdp.perf").read_only is True
+
+    def test_start_is_not_read_only(self, cdp_registry):
+        assert cdp_registry.get("cdp.screencast_start").read_only is False
