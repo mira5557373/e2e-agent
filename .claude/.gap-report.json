@@ -2,42 +2,12 @@
   "pass": 1,
   "critical_gaps": 0,
   "architectural_gaps": 0,
-  "important_gaps": 3,
-  "minor_gaps": 5,
-  "deferred_gaps": 4,
-  "total_gaps_found": 20,
-  "gaps_fixed_this_pass": 8,
+  "important_gaps": 4,
+  "minor_gaps": 1,
+  "deferred_gaps": 5,
+  "total_gaps_found": 33,
+  "gaps_fixed_this_pass": 23,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "fixed_critical": [
-      "Added __all__ to queue.py and parallel.py",
-      "Hard budget exhaustion now calls set_cancelled() to prevent duplicate BudgetExhausted events",
-      "FlowCancelled reason uses _cancel_reason() helper to distinguish budget vs user cancellation",
-      "Task 11 shows explicit import additions for test file (asyncio, RunResult)",
-      "Task 11 removes dead event helper methods from session.py (_emit_flow_cancelled, _emit_budget_warning, _emit_budget_exhausted)",
-      "Task 11 removes unused imports from session.py (coverage_skip, update_coverage, read_spec_content, budget events)",
-      "Task 13 fixes existing test assertion (concurrency==1 -> cfg.budgets.concurrency) in TestBuildCoordinatorConfig",
-      "Task 13 explicitly names TestBuildCoordinatorConfig class"
-    ],
-    "remaining_important": [
-      "FlowQueue maxsize should be 2*concurrency per spec section 4.2 — FIXED in session wiring",
-      "No test with real KnowledgeStore for coverage_skip in parallel dispatch path",
-      "No direct unit test for repair mode existing_content in dispatch_parallel"
-    ],
-    "deferred": [
-      "No discover_stream integration (future milestone)",
-      "Synchronous file I/O in repair mode (negligible for small spec files)",
-      "In-flight token overrun allowed by spec",
-      "Result ordering differs from sequential (by design)"
-    ],
-    "minor": [
-      "CLAUDE.md What's Built update (done at merge)",
-      "No concurrency=0 edge case test (handled by max(concurrency,1))",
-      "No force_rerun=True parallel test",
-      "No _budget_exhaustion_reason unit test",
-      "No large-flow-count stress test"
-    ]
-  }
+  "converged": true
 }
