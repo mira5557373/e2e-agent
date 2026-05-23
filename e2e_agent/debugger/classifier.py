@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from e2e_agent.debugger.types import RunResult
 from e2e_agent.enums import FailureKind
+from e2e_agent.types import ClassifiedFailure
 
 
 @dataclass(frozen=True)
@@ -63,3 +64,45 @@ def extract_signals(run: RunResult) -> dict[FailureKind, float]:
         scores[kind] = 1.0 - confidence
 
     return scores
+
+
+SUGGESTED_FIX: dict[FailureKind, str] = {
+    FailureKind.SELECTOR_NOT_FOUND: "selector_swap",
+    FailureKind.SELECTOR_AMBIGUOUS: "selector_swap",
+    FailureKind.TIMING: "add_wait",
+    FailureKind.TIMEOUT: "none",
+    FailureKind.ASSERTION_MISMATCH: "none",
+    FailureKind.APP_ERROR: "escalate_human",
+}
+
+
+def classify(run: RunResult, *, top_n: int = 3) -> list[ClassifiedFailure]:
+    """Classify a test run failure. Returns top-N ClassifiedFailure sorted by confidence.
+
+    Returns empty list for passed runs. Returns [unknown] when no signals match.
+    """
+    if run.status == "passed":
+        return []
+
+    scores = extract_signals(run)
+
+    if not scores:
+        return [
+            ClassifiedFailure(
+                kind=FailureKind.UNKNOWN,
+                confidence=0.0,
+                rationale="no matching failure signals found",
+                suggested_fix="escalate_human",
+            )
+        ]
+
+    ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)[:top_n]
+    return [
+        ClassifiedFailure(
+            kind=kind,
+            confidence=round(conf, 4),
+            rationale=f"matched {kind.value} signals (confidence={conf:.2f})",
+            suggested_fix=SUGGESTED_FIX.get(kind, "escalate_human"),
+        )
+        for kind, conf in ranked
+    ]
