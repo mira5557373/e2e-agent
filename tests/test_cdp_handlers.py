@@ -8,9 +8,11 @@ import dataclasses
 import pytest
 
 from e2e_agent.cdp.handlers import register_cdp_screencast_tools
-from e2e_agent.enums import ErrorKind, ToolGroup
+from e2e_agent.enums import ErrorKind, SubagentRole, ToolGroup
 from e2e_agent.tools.context import ToolContext
+from e2e_agent.tools.permissions import P2_ACTIVE_GROUPS, tools_for_role
 from e2e_agent.tools.registry import ToolRegistry, call_tool
+from e2e_agent.tools.stubs import register_p1_tools
 
 
 class TestToolContextCdpClient:
@@ -181,3 +183,61 @@ class TestCdpToolRegistration:
 
     def test_start_is_not_read_only(self, cdp_registry):
         assert cdp_registry.get("cdp.screencast_start").read_only is False
+
+
+class TestCdpToolPermissions:
+    @pytest.fixture
+    def full_registry(self) -> ToolRegistry:
+        registry = ToolRegistry()
+        register_p1_tools(registry)
+        register_cdp_screencast_tools(registry)
+        return registry
+
+    def test_explorer_can_access_all_cdp_tools(self, full_registry):
+        explorer_tools = tools_for_role(
+            SubagentRole.EXPLORER, full_registry, active_groups=P2_ACTIVE_GROUPS
+        )
+        cdp_tools = [t for t in explorer_tools if t.group == ToolGroup.CDP]
+        names = {t.name for t in cdp_tools}
+        assert "screencast_start" in names
+        assert "screencast_stop" in names
+        assert "perf" in names
+
+    def test_debugger_can_access_all_cdp_tools(self, full_registry):
+        debugger_tools = tools_for_role(
+            SubagentRole.DEBUGGER, full_registry, active_groups=P2_ACTIVE_GROUPS
+        )
+        cdp_tools = [t for t in debugger_tools if t.group == ToolGroup.CDP]
+        names = {t.name for t in cdp_tools}
+        assert "screencast_start" in names
+        assert "screencast_stop" in names
+        assert "perf" in names
+
+    def test_author_cannot_access_cdp_tools(self, full_registry):
+        author_tools = tools_for_role(
+            SubagentRole.AUTHOR, full_registry, active_groups=P2_ACTIVE_GROUPS
+        )
+        cdp_tools = [t for t in author_tools if t.group == ToolGroup.CDP]
+        assert cdp_tools == []
+
+    def test_coordinator_cannot_access_cdp_tools(self, full_registry):
+        coord_tools = tools_for_role(
+            SubagentRole.COORDINATOR,
+            full_registry,
+            active_groups=P2_ACTIVE_GROUPS,
+        )
+        cdp_tools = [t for t in coord_tools if t.group == ToolGroup.CDP]
+        assert cdp_tools == []
+
+    def test_p1_and_p2_cdp_tools_coexist(self, full_registry):
+        """P1 CDP stubs (console, network, exceptions) coexist with P2 screencast tools."""
+        cdp_tools = full_registry.list_group(ToolGroup.CDP)
+        names = {t.name for t in cdp_tools}
+        assert names == {
+            "console",
+            "network",
+            "exceptions",
+            "screencast_start",
+            "screencast_stop",
+            "perf",
+        }
