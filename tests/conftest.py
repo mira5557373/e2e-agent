@@ -7,6 +7,7 @@ _dramatiq_broker = _StubBroker()
 _dramatiq_broker.emit_after("process_boot")
 dramatiq.set_broker(_dramatiq_broker)
 
+import asyncio as _asyncio
 import json
 from collections.abc import Callable, Generator
 from pathlib import Path
@@ -24,6 +25,18 @@ from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
 from e2e_agent.run_context import RunContext, build_run_context
+from e2e_agent.service.app import create_app as _create_app
+from e2e_agent.service.config import ServiceConfig as _ServiceConfig
+from e2e_agent.service.database import (
+    Base as _Base,
+)
+from e2e_agent.service.database import (
+    create_engine_from_url as _create_engine,
+)
+from e2e_agent.service.database import (
+    create_session_factory as _create_sf,
+)
+from e2e_agent.service.models import User as _User
 from e2e_agent.service.orchestrator.stub_backend import StubSandboxBackend
 from e2e_agent.service.orchestrator.types import PoolConfig, SandboxConfig
 from e2e_agent.tools.context import ToolContext
@@ -439,3 +452,161 @@ def pool_config():
 @pytest.fixture
 def stub_backend():
     return StubSandboxBackend()
+
+
+# --- API test fixtures (P3.M5) ---
+
+
+class _FakePipeline:
+    def __init__(self):
+        self._results: list = []
+
+    def zremrangebyscore(self, *a, **kw):
+        self._results.append(0)
+        return self
+
+    def zadd(self, *a, **kw):
+        self._results.append(1)
+        return self
+
+    def zcard(self, *a, **kw):
+        self._results.append(0)
+        return self
+
+    def expire(self, *a, **kw):
+        self._results.append(True)
+        return self
+
+    async def execute(self):
+        return list(self._results)
+
+
+class _FakePubSub:
+    def __init__(self, queue: _asyncio.Queue):
+        self._queue = queue
+
+    async def subscribe(self, *channels):
+        pass
+
+    async def unsubscribe(self, *channels):
+        pass
+
+    async def listen(self):
+        while True:
+            try:
+                msg = await _asyncio.wait_for(self._queue.get(), timeout=0.5)
+            except TimeoutError:
+                continue
+            yield msg
+
+    async def aclose(self):
+        pass
+
+
+class FakeRedis:
+    """Minimal fake Redis for API tests. Rate limiter sees 0 count (always allows)."""
+
+    def __init__(self):
+        self._data: dict[str, str] = {}
+        self._pubsub_queue: _asyncio.Queue = _asyncio.Queue()
+
+    async def get(self, key):
+        return self._data.get(key)
+
+    async def set(self, key, value, **kw):
+        self._data[key] = value
+
+    async def exists(self, key):
+        return 1 if key in self._data else 0
+
+    async def delete(self, *keys):
+        for k in keys:
+            self._data.pop(k, None)
+
+    async def publish(self, channel, message):
+        await self._pubsub_queue.put(
+            {
+                "type": "message",
+                "channel": channel.encode() if isinstance(channel, str) else channel,
+                "data": message.encode() if isinstance(message, str) else message,
+            }
+        )
+        return 1
+
+    def pipeline(self):
+        return _FakePipeline()
+
+    def pubsub(self):
+        return _FakePubSub(self._pubsub_queue)
+
+    async def aclose(self):
+        pass
+
+
+_API_SECRET = "test-secret-key-for-api-tests-only!"
+
+
+@pytest.fixture
+async def api_app():
+    """FastAPI test app with in-memory SQLite + FakeRedis."""
+    config = _ServiceConfig(
+        database_url="sqlite+aiosqlite:///:memory:",
+        secret_key=_API_SECRET,
+    )
+    app = _create_app(config)
+    engine = _create_engine(config.database_url, echo=False)
+    app.state.engine = engine
+    app.state.session_factory = _create_sf(engine)
+    app.state.redis = FakeRedis()
+    async with engine.begin() as conn:
+        await conn.run_sync(_Base.metadata.create_all)
+    yield app
+    await engine.dispose()
+
+
+@pytest.fixture
+async def api_client(api_app):
+    """httpx AsyncClient wired to the test app (no lifespan, no real Redis)."""
+    from httpx import ASGITransport, AsyncClient
+
+    async with AsyncClient(transport=ASGITransport(app=api_app), base_url="http://test") as ac:
+        yield ac
+
+
+@pytest.fixture
+async def api_user(api_app):
+    """Create a regular user; return ``(User, access_token)``."""
+    from e2e_agent.service.auth.passwords import hash_password
+    from e2e_agent.service.auth.tokens import create_access_token
+
+    async with api_app.state.session_factory() as session:
+        user = _User(email="test@example.com", password_hash=hash_password("testpass"))
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+    token = create_access_token(str(user.id), api_app.state.config.secret_key)
+    return user, token
+
+
+@pytest.fixture
+async def api_admin(api_app):
+    """Create an admin user; return ``(User, access_token)``."""
+    from e2e_agent.service.auth.passwords import hash_password
+    from e2e_agent.service.auth.tokens import create_access_token
+
+    async with api_app.state.session_factory() as session:
+        admin = _User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpass"),
+            is_admin=True,
+        )
+        session.add(admin)
+        await session.commit()
+        await session.refresh(admin)
+    token = create_access_token(str(admin.id), api_app.state.config.secret_key)
+    return admin, token
+
+
+def auth_headers(token: str) -> dict[str, str]:
+    """Return Authorization header dict for Bearer token."""
+    return {"Authorization": f"Bearer {token}"}
