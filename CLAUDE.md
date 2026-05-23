@@ -130,6 +130,19 @@ e2e_agent/
 - All 11 subpackages verified for `__all__` completeness
 - Error message quality: config errors include field names, paths, and remediation context
 
+### P2.M1 — Repair Mode
+103 tests. First-class repair mode for broken tests (spec §5.3, §4.4, §8.2).
+- Full 16-class failure classifier with signal patterns for all FailureKind values
+- VisionClassifier protocol + StubVisionClassifier for low-confidence escalation
+- Vision escalation wired into DebuggerSession (when confidence < 0.5 or kind == unknown)
+- Repair target loader: path/glob resolution, spec content reading, FlowSpec construction
+- RepairContext construction in dispatcher, passed through to Author
+- Expanded Author repair handlers: NETWORK_TIMEOUT, COMPILE_ERROR (with feedback)
+- Coordinator repair mode: skip Explorer, build flows from target_paths
+- CLI `e2e-agent repair PATH [--json-events]` subcommand
+- RepairStarted event with CLI surface formatting
+- End-to-end integration tests: green-on-first, fix-then-green, multi-target, cancellation
+
 ## What's next
 
 P2/P3/P4. Each milestone writes its plan to `docs/superpowers/plans/`, implements with TDD, and commits individually. Read the spec for section details.
