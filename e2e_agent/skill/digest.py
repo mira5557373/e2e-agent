@@ -58,3 +58,12 @@ def format_for_chat(event: Event) -> str | None:
             return f"Job {st}: {n} results (${usd:.2f})"
         case _:
             return None
+
+
+def format_confirmation_prompt(event: ConfirmationRequired) -> str:
+    """Format a ConfirmationRequired event as an interactive prompt for the user."""
+    lines = [event.prompt, ""]
+    for i, opt in enumerate(event.options, 1):
+        marker = " (default)" if opt == event.default else ""
+        lines.append(f"  {i}. {opt}{marker}")
+    return "\n".join(lines)

@@ -29,7 +29,12 @@ from e2e_agent.events import (
     TestRunCompleted,
     TestRunStarted,
 )
-from e2e_agent.skill.digest import CHAT_VISIBLE_TYPES, format_for_chat, is_chat_visible
+from e2e_agent.skill.digest import (
+    CHAT_VISIBLE_TYPES,
+    format_confirmation_prompt,
+    format_for_chat,
+    is_chat_visible,
+)
 
 
 class TestChatVisibility:
@@ -169,3 +174,32 @@ class TestFormatForChatBudgetEvents:
         """Every type in CHAT_VISIBLE_TYPES must return non-None from format_for_chat."""
         result = format_for_chat(make_event(cls))
         assert result is not None, f"format_for_chat returned None for {cls.__name__}"
+
+
+class TestFormatConfirmationPrompt:
+    """format_confirmation_prompt returns a detailed prompt with numbered options."""
+
+    def test_basic_prompt_with_options(self, make_event):
+        e = make_event(
+            ConfirmationRequired,
+            prompt="Soft budget cap reached. Continue?",
+            options=["stop", "continue"],
+            default="stop",
+        )
+        result = format_confirmation_prompt(e)
+        assert "Soft budget cap reached" in result
+        assert "1. stop (default)" in result
+        assert "2. continue" in result
+
+    def test_default_marker_on_correct_option(self, make_event):
+        e = make_event(ConfirmationRequired, prompt="Choose:", options=["a", "b", "c"], default="b")
+        result = format_confirmation_prompt(e)
+        assert "1. a\n" in result or "1. a" in result
+        assert "2. b (default)" in result
+        assert "3. c" in result
+        assert "(default)" not in result.split("1. a")[0]
+
+    def test_single_option(self, make_event):
+        e = make_event(ConfirmationRequired, prompt="Proceed?", options=["ok"], default="ok")
+        result = format_confirmation_prompt(e)
+        assert "1. ok (default)" in result
