@@ -14,7 +14,10 @@ from e2e_agent.cli.doctor_cmd import (
     check_node,
     check_npx,
     check_playwright,
+    cmd_doctor,
+    format_checks,
 )
+from e2e_agent.cli.exit_codes import SUCCESS
 
 
 class TestDoctorCheck:
@@ -118,3 +121,59 @@ class TestCheckApiKey:
         with patch.dict("os.environ", {"ANTHROPIC_API_KEY": ""}):
             result = check_api_key()
         assert result.status == "fail"
+
+
+class TestFormatChecks:
+    def test_all_pass(self):
+        checks = [
+            DoctorCheck("node", "pass", "v20.11.0"),
+            DoctorCheck("npx", "pass", "10.4.0"),
+        ]
+        output = format_checks(checks)
+        assert "[pass]" in output
+        assert "2/2" in output
+
+    def test_one_fail(self):
+        checks = [
+            DoctorCheck("node", "pass", "v20.11.0"),
+            DoctorCheck("npx", "fail", "not found"),
+        ]
+        output = format_checks(checks)
+        assert "[fail]" in output
+        assert "1/2" in output
+
+    def test_warn_counted(self):
+        checks = [
+            DoctorCheck("node", "pass", "v20.11.0"),
+            DoctorCheck("base_url", "warn", "connection refused"),
+        ]
+        output = format_checks(checks)
+        assert "[warn]" in output
+
+
+class TestCmdDoctor:
+    async def test_returns_zero_when_all_pass(self, tmp_path: Path, capsys):
+        (tmp_path / ".e2e-agent").mkdir()
+        from e2e_agent.config import default_config_dict
+
+        cfg_path = tmp_path / ".e2e-agent" / "config.yaml"
+        cfg_path.write_text(yaml.dump(default_config_dict()), encoding="utf-8")
+
+        mock_proc = AsyncMock()
+        mock_proc.communicate.return_value = (b"v20.11.0\n", b"")
+        mock_proc.returncode = 0
+
+        with (
+            patch("asyncio.create_subprocess_exec", return_value=mock_proc),
+            patch.dict("os.environ", {"ANTHROPIC_API_KEY": "sk-test"}),
+        ):
+            code = await cmd_doctor(project_root=tmp_path)
+        assert code == SUCCESS
+
+    async def test_returns_one_when_any_fail(self, tmp_path: Path, capsys):
+        with (
+            patch("asyncio.create_subprocess_exec", side_effect=FileNotFoundError),
+            patch.dict("os.environ", {}, clear=True),
+        ):
+            code = await cmd_doctor(project_root=tmp_path)
+        assert code == 1
