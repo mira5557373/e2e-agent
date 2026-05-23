@@ -261,6 +261,16 @@ async def dispatch_kb(*, project_root: Path, args: Any) -> int:
     match args.kb_command:
         case "list":
             return await cmd_kb_list(project_root=project_root, kind=args.kind, as_json=args.json)
+        case "stats":
+            return await cmd_kb_stats(project_root=project_root, as_json=args.json)
+        case "export":
+            return await cmd_kb_export(project_root=project_root, output=args.output)
+        case "import":
+            return await cmd_kb_import(project_root=project_root, file=args.file)
+        case "prune":
+            return await cmd_kb_prune(project_root=project_root, dry_run=args.dry_run)
+        case "delete":
+            return await cmd_kb_delete(project_root=project_root, kind=args.kind, key=args.key)
         case _:
             print(f"Unknown kb command: {args.kb_command}", file=sys.stderr)
             return CONFIG_ERROR

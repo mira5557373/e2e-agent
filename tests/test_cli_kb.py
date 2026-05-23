@@ -19,7 +19,7 @@ from e2e_agent.cli.kb_cmd import (
     format_entry_row,
     open_store,
 )
-from e2e_agent.cli.main import build_parser
+from e2e_agent.cli.main import async_main, build_parser
 from e2e_agent.enums import EntryKind
 from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
@@ -415,3 +415,51 @@ class TestCmdKbDelete:
         assert code == 40  # CONFIG_ERROR
         err = capsys.readouterr().err
         assert "Invalid kind" in err
+
+
+class TestKbAsyncMainDispatch:
+    async def test_kb_list_via_main(self, tmp_path: Path, capsys, monkeypatch):
+        (tmp_path / ".e2e-agent").mkdir()
+        monkeypatch.chdir(tmp_path)
+        code = await async_main(["kb", "list"])
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "No entries" in out
+
+    async def test_kb_stats_via_main(self, tmp_path: Path, capsys, monkeypatch):
+        (tmp_path / ".e2e-agent").mkdir()
+        monkeypatch.chdir(tmp_path)
+        code = await async_main(["kb", "stats"])
+        assert code == 0
+        out = capsys.readouterr().out
+        assert "0" in out
+
+    async def test_kb_export_via_main(self, tmp_path: Path, capsys, monkeypatch):
+        (tmp_path / ".e2e-agent").mkdir()
+        monkeypatch.chdir(tmp_path)
+        code = await async_main(["kb", "export"])
+        assert code == 0
+        out = capsys.readouterr().out
+        data = json.loads(out)
+        assert data["schema_version"] == 1
+
+    async def test_kb_prune_via_main(self, tmp_path: Path, capsys, monkeypatch):
+        (tmp_path / ".e2e-agent").mkdir()
+        monkeypatch.chdir(tmp_path)
+        code = await async_main(["kb", "prune"])
+        assert code == 0
+
+    async def test_kb_delete_via_main(self, tmp_path: Path, capsys, monkeypatch):
+        (tmp_path / ".e2e-agent").mkdir()
+        monkeypatch.chdir(tmp_path)
+        code = await async_main(["kb", "delete", "selector_map", "nonexistent"])
+        assert code == 0
+
+    async def test_kb_import_via_main(self, tmp_path: Path, capsys, monkeypatch):
+        (tmp_path / ".e2e-agent").mkdir()
+        dump = {"schema_version": 1, "exported_at": 0, "entries": []}
+        f = tmp_path / "empty.json"
+        f.write_text(json.dumps(dump), encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        code = await async_main(["kb", "import", str(f)])
+        assert code == 0
