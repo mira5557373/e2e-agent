@@ -8,7 +8,14 @@ from pathlib import Path
 import pytest
 import yaml
 
+from e2e_agent.author.types import ValidationResult
 from e2e_agent.cli.exit_codes import BUDGET_EXHAUSTED, INTERNAL_ERROR, PARTIAL, SUCCESS
+from e2e_agent.cli.output import (
+    format_event_human,
+    format_event_json,
+    format_job_summary,
+    is_surface_event,
+)
 from e2e_agent.cli.run_cmd import (
     acquire_lock,
     build_coordinator_config,
@@ -19,7 +26,10 @@ from e2e_agent.cli.run_cmd import (
     release_lock,
 )
 from e2e_agent.config import default_config_dict
-from e2e_agent.coordinator.types import JobResult
+from e2e_agent.coordinator.session import CoordinatorSession
+from e2e_agent.coordinator.types import CoordinatorConfig, JobResult
+from e2e_agent.debugger.types import RunResult
+from e2e_agent.events import Event
 from e2e_agent.exceptions import ConfigError
 from e2e_agent.indexer.types import (
     EndpointInfo,
@@ -27,7 +37,7 @@ from e2e_agent.indexer.types import (
     ProjectIndex,
     RouteInfo,
 )
-from e2e_agent.types import BudgetUsage
+from e2e_agent.types import BudgetConfig, BudgetUsage, JobSpec
 
 
 def _write_config(project_root: Path, overrides: dict | None = None) -> None:
@@ -217,3 +227,103 @@ class TestFormatDryRunIndex:
         text = format_dry_run_index(index)
         assert "14.0.0" in text
         assert "app" in text
+
+
+async def _green_runner(path: str, content: str) -> RunResult:
+    return RunResult(exit_code=0, stdout="1 passed", stderr="", duration_ms=500, status="passed")
+
+
+async def _ok_validator() -> ValidationResult:
+    return ValidationResult(typecheck_ok=True, lint_ok=True)
+
+
+class TestCLIOutputOverRealEvents:
+    """CLI output functions produce valid output for events from a real pipeline."""
+
+    @pytest.mark.asyncio
+    async def test_all_surface_events_format_human(
+        self, integration_bus, integration_store, integration_project
+    ):
+        captured: list[Event] = []
+        integration_bus.subscribe(captured.append)
+
+        _write_config(integration_project)
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=3),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        await session.run_job(
+            JobSpec(job_id="int-out-001", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        for event in captured:
+            if is_surface_event(event):
+                human = format_event_human(event)
+                assert isinstance(human, str)
+                assert len(human) > 0
+
+    @pytest.mark.asyncio
+    async def test_all_surface_events_format_json(
+        self, integration_bus, integration_store, integration_project
+    ):
+        import json
+
+        captured: list[Event] = []
+        integration_bus.subscribe(captured.append)
+
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=3),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        await session.run_job(
+            JobSpec(job_id="int-out-002", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        for event in captured:
+            if is_surface_event(event):
+                json_line = format_event_json(event)
+                parsed = json.loads(json_line)
+                assert "type" in parsed
+                assert parsed["type"] == type(event).__name__
+
+    @pytest.mark.asyncio
+    async def test_job_summary_renders(
+        self, integration_bus, integration_store, integration_project
+    ):
+        session = CoordinatorSession(
+            config=CoordinatorConfig(
+                project_root=str(integration_project),
+                test_dir="tests",
+                base_url="http://localhost:3000",
+                budgets=BudgetConfig(flake_runs=1, iterations_per_flow=3),
+            ),
+            bus=integration_bus,
+            store=integration_store,
+            runner=_green_runner,
+            validator=_ok_validator,
+        )
+        result = await session.run_job(
+            JobSpec(job_id="int-out-003", mode="run", prompt=None, scope=[], target_paths=[])
+        )
+
+        summary = format_job_summary(result)
+        assert "Status:" in summary
+        assert "success" in summary
+        assert "Flows:" in summary
+        assert "Duration:" in summary
