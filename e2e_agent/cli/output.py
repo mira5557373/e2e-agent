@@ -8,6 +8,7 @@ import time as _time
 from typing import TYPE_CHECKING
 
 from e2e_agent.events import (
+    A11yReport,
     BudgetExhausted,
     BudgetWarning,
     Event,
@@ -21,8 +22,10 @@ from e2e_agent.events import (
     JobCompleted,
     JobFailed,
     JobStarted,
+    LighthouseReport,
     RepairStarted,
     TestRunCompleted,
+    VisualRegression,
 )
 
 if TYPE_CHECKING:
@@ -43,6 +46,9 @@ SURFACE_TYPES: tuple[type[Event], ...] = (
     BudgetWarning,
     BudgetExhausted,
     RepairStarted,
+    A11yReport,
+    VisualRegression,
+    LighthouseReport,
 )
 
 __all__ = [
@@ -97,6 +103,12 @@ def format_event_human(event: Event) -> str:
             return f"[{ts}] Job complete: {st} ({n} results, ${usd:.2f})"
         case JobFailed(reason=reason, error=err):
             return f"[{ts}] Job failed: {reason} — {err}"
+        case A11yReport(violations=v, critical=c):
+            return f"[{ts}] A11y audit: {v} violations ({c} critical)"
+        case VisualRegression(new=n, changed=ch):
+            return f"[{ts}] Visual regression: {n} new baselines, {ch} changed"
+        case LighthouseReport(summary=s):
+            return f"[{ts}] Lighthouse: {s}"
         case _:
             return f"[{ts}] [{type(event).__name__}] {event.level}"
 

@@ -101,3 +101,158 @@ def test_all_dims_budget_defaults_preserves_other_keys():
     assert defaults["flake_runs"] == 3
     assert defaults["per_spec_exec_timeout_s"] == 300
     assert defaults["concurrency"] == 3
+
+
+# --- CLI output for audit events ---
+
+
+def test_a11y_report_is_surface_event():
+    from e2e_agent.cli.output import is_surface_event
+    from e2e_agent.events import A11yReport
+
+    e = A11yReport(
+        event_id="ev1",
+        seq=1,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+    )
+    assert is_surface_event(e) is True
+
+
+def test_visual_regression_is_surface_event():
+    from e2e_agent.cli.output import is_surface_event
+    from e2e_agent.events import VisualRegression
+
+    e = VisualRegression(
+        event_id="ev2",
+        seq=2,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+    )
+    assert is_surface_event(e) is True
+
+
+def test_lighthouse_report_is_surface_event():
+    from e2e_agent.cli.output import is_surface_event
+    from e2e_agent.events import LighthouseReport
+
+    e = LighthouseReport(
+        event_id="ev3",
+        seq=3,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+    )
+    assert is_surface_event(e) is True
+
+
+def test_format_a11y_report_clean():
+    from e2e_agent.cli.output import format_event_human
+    from e2e_agent.events import A11yReport
+
+    e = A11yReport(
+        event_id="ev1",
+        seq=1,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+        violations=0,
+        critical=0,
+    )
+    text = format_event_human(e)
+    assert "0 violations" in text
+
+
+def test_format_a11y_report_with_violations():
+    from e2e_agent.cli.output import format_event_human
+    from e2e_agent.events import A11yReport
+
+    e = A11yReport(
+        event_id="ev1",
+        seq=1,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+        violations=5,
+        critical=2,
+    )
+    text = format_event_human(e)
+    assert "5 violations" in text
+    assert "2 critical" in text
+
+
+def test_format_visual_regression_new_baselines():
+    from e2e_agent.cli.output import format_event_human
+    from e2e_agent.events import VisualRegression
+
+    e = VisualRegression(
+        event_id="ev2",
+        seq=2,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+        new=3,
+        changed=0,
+    )
+    text = format_event_human(e)
+    assert "3 new" in text
+
+
+def test_format_visual_regression_changed():
+    from e2e_agent.cli.output import format_event_human
+    from e2e_agent.events import VisualRegression
+
+    e = VisualRegression(
+        event_id="ev2",
+        seq=2,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+        new=0,
+        changed=2,
+    )
+    text = format_event_human(e)
+    assert "2 changed" in text
+
+
+def test_format_lighthouse_report():
+    from e2e_agent.cli.output import format_event_human
+    from e2e_agent.events import LighthouseReport
+
+    e = LighthouseReport(
+        event_id="ev3",
+        seq=3,
+        parent_event_id=None,
+        job_id="j1",
+        flow_id="f1",
+        subagent="debugger",
+        timestamp=1716480000.0,
+        level="info",
+        summary="perf=95, a11y=88",
+    )
+    text = format_event_human(e)
+    assert "Lighthouse" in text
+    assert "perf=95" in text
