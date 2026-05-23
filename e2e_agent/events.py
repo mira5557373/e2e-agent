@@ -182,6 +182,59 @@ class FilePatched(Event):
     description: str = ""
 
 
+@dataclass
+class FlowStarted(Event):
+    """Emitted when a flow begins processing through Author -> Debugger (spec section 7.2)."""
+
+    flow_title: str = ""
+    priority: str = ""
+    mode: str = "new"
+
+
+@dataclass
+class FlowCompleted(Event):
+    """Emitted when a flow finishes with a RunReport (spec section 7.2)."""
+
+    status: str = ""
+    iterations: int = 0
+    duration_ms: int = 0
+
+
+@dataclass
+class FlowAbandoned(Event):
+    """Emitted when a flow ends without a RunReport (spec section 7.2)."""
+
+    reason: str = ""
+
+
+@dataclass
+class FlowCancelled(Event):
+    """Emitted when a flow is cancelled before processing (spec section 7.2)."""
+
+    reason: str = ""
+
+
+@dataclass
+class BudgetWarning(Event):
+    """Emitted when the soft budget cap is reached (spec section 4.6)."""
+
+    tokens_used: int = 0
+    tokens_limit: int = 0
+    wall_seconds: float = 0.0
+    wall_limit_s: float = 0.0
+
+
+@dataclass
+class BudgetExhausted(Event):
+    """Emitted when the hard budget cap is reached (spec section 4.6)."""
+
+    tokens_used: int = 0
+    tokens_limit: int = 0
+    wall_seconds: float = 0.0
+    wall_limit_s: float = 0.0
+    reason: str = ""
+
+
 logger = logging.getLogger(__name__)
 
 

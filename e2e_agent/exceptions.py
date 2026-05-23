@@ -27,3 +27,7 @@ class OptimisticLockError(KnowledgeStoreError):
 
 class IndexerError(E2eAgentError):
     """Raised when the indexer encounters an unrecoverable failure."""
+
+
+class CoordinatorError(E2eAgentError):
+    """Raised when the Coordinator encounters an unrecoverable failure."""
