@@ -356,7 +356,7 @@ Expected: FAIL — `test_all_failure_kinds_have_signals` fails (missing signals 
 
 - [ ] **Step 3: Expand SIGNALS and SUGGESTED_FIX in classifier.py**
 
-Add the following signal patterns and suggested_fix entries to `e2e_agent/debugger/classifier.py`. Insert the new Signal entries into the SIGNALS tuple after the existing entries:
+Replace the entire `SIGNALS` tuple and `SUGGESTED_FIX` dict in `e2e_agent/debugger/classifier.py` with the following (includes all P1 entries plus new P2 entries):
 
 ```python
 SIGNALS: tuple[Signal, ...] = (
@@ -748,7 +748,7 @@ Add import at top:
 from e2e_agent.debugger.vision import VisionClassifier, should_escalate_to_vision
 ```
 
-Update `__init__` signature to accept optional `vision`:
+Update `__init__` signature to accept optional `vision` and add a per-flow vision cap flag (spec §4.4: "Capped at 1 vision call per failure"):
 
 ```python
     def __init__(
@@ -765,16 +765,29 @@ Update `__init__` signature to accept optional `vision`:
         self._runner = runner
         self._store = store
         self._vision = vision
+        self._vision_used: bool = False
 ```
 
-In the `debug_flow` method, after the `classify(run)` call and `top` assignment (around line 107-108), add vision escalation:
+At the start of the `debug_flow` method, reset the vision cap flag:
+
+```python
+        self._vision_used = False
+```
+
+Then after the `classify(run)` call and `top` assignment (around line 107-108), add vision escalation:
 
 ```python
             classifications = classify(run)
             top = classifications[0] if classifications else None
             record.classification = top
 
-            if top is not None and self._vision is not None and should_escalate_to_vision(top):
+            if (
+                top is not None
+                and self._vision is not None
+                and not self._vision_used
+                and should_escalate_to_vision(top)
+            ):
+                self._vision_used = True
                 screenshot_bytes = self._get_screenshot_bytes(run)
                 vision_result = await self._vision.classify(screenshot_bytes, classifications)
                 if vision_result.kind != FailureKind.UNKNOWN:
@@ -1310,10 +1323,12 @@ from e2e_agent.types import FlowSpec
 def load_repair_targets(target_paths: list[str], project_root: str) -> list[str]:
     """Resolve target_paths (files or globs) to existing spec file paths.
 
-    Returns deduplicated list of absolute paths to existing .spec.ts files.
+    Returns deduplicated list of absolute paths to existing files that reside
+    within project_root (defence-in-depth containment check).
     """
     resolved: list[str] = []
     seen: set[str] = set()
+    abs_root = os.path.abspath(project_root)
 
     for pattern in target_paths:
         if "*" in pattern or "?" in pattern:
@@ -1323,6 +1338,8 @@ def load_repair_targets(target_paths: list[str], project_root: str) -> list[str]
 
         for path in matches:
             abs_path = os.path.abspath(path)
+            if not abs_path.startswith(abs_root + os.sep) and abs_path != abs_root:
+                continue
             if abs_path not in seen and os.path.isfile(abs_path):
                 seen.add(abs_path)
                 resolved.append(abs_path)
@@ -1405,9 +1422,8 @@ from e2e_agent.author.types import AuthorConfig, AuthorResult, RepairContext
 from e2e_agent.coordinator.dispatch import run_one_flow
 from e2e_agent.debugger.session import DebuggerSession
 from e2e_agent.debugger.types import DebuggerConfig, RunResult
-from e2e_agent.enums import FailureKind, SelectorStrategy
 from e2e_agent.events import EventBus
-from e2e_agent.types import ClassifiedFailure, DraftSpec, FlowSpec
+from e2e_agent.types import DraftSpec, FlowSpec
 
 
 def _make_flow(flow_id: str = "repair-flow-1") -> FlowSpec:
@@ -1509,7 +1525,7 @@ async def test_repair_mode_passes_repair_ctx_to_author(bus):
 
 
 async def test_repair_mode_runs_initial_classification(bus):
-    """In repair mode, the spec should be run first to get a classification."""
+    """In repair mode, the spec should be run through the debugger."""
     run_calls: list[int] = [0]
 
     async def counting_runner(spec_path: str, spec_content: str) -> RunResult:
@@ -1518,11 +1534,26 @@ async def test_repair_mode_runs_initial_classification(bus):
             return _make_run("failed", stderr="Error: locator resolved to 0 elements")
         return _make_run("passed")
 
-    author = AuthorSession(
+    class StubAuthor(AuthorSession):
+        async def author_flow(self, flow, *, mode="new", repair_ctx=None, force_overwrite=False):
+            return AuthorResult(
+                ok=True,
+                draft=DraftSpec(
+                    path="tests/login.spec.ts",
+                    content=SAMPLE_SPEC_CONTENT,
+                    imports=[],
+                    fixtures_used=[],
+                    page_object_deps=[],
+                    selectors_used={},
+                    assertion_plan=[],
+                ),
+            )
+
+    author = StubAuthor(
         AuthorConfig(test_dir="tests", base_url="http://localhost:3000"),
         bus,
     )
-    debugger = DebuggerSession(DebuggerConfig(), bus, runner=counting_runner)
+    debugger = DebuggerSession(DebuggerConfig(flake_runs=1), bus, runner=counting_runner)
 
     report, outcome = await run_one_flow(
         _make_flow(),
@@ -1583,11 +1614,12 @@ Expected: FAIL — `run_one_flow()` does not accept `existing_content` parameter
 
 Modify `e2e_agent/coordinator/dispatch.py`:
 
-Add import:
+Add imports:
 
 ```python
 from e2e_agent.author.types import RepairContext
-from e2e_agent.debugger.classifier import classify
+from e2e_agent.enums import FailureKind
+from e2e_agent.types import ClassifiedFailure
 ```
 
 Update `run_one_flow` signature and body:
@@ -1673,9 +1705,6 @@ def _build_repair_context(existing_content: str) -> RepairContext:
     Author fixes. For M1, the Debugger's self-correcting loop handles all repair;
     the Author passes content through unchanged on UNKNOWN. Future improvement.
     """
-    from e2e_agent.enums import FailureKind
-    from e2e_agent.types import ClassifiedFailure
-
     return RepairContext(
         existing_content=existing_content,
         failure=ClassifiedFailure(
@@ -2089,17 +2118,16 @@ async def test_cmd_repair_config_error(tmp_path):
 
 
 async def test_cmd_repair_with_valid_config(tmp_path):
-    """cmd_repair should run with a valid config."""
+    """cmd_repair should run with a valid config and return an int exit code."""
+    import yaml
+
     from e2e_agent.cli.repair_cmd import cmd_repair
+    from e2e_agent.config import default_config_dict
 
     config_dir = tmp_path / ".e2e-agent"
     config_dir.mkdir()
     (config_dir / "config.yaml").write_text(
-        "version: 1\n"
-        "project_root: .\n"
-        "test_dir: tests\n"
-        "base_url: http://localhost:3000\n",
-        encoding="utf-8",
+        yaml.dump(default_config_dict()), encoding="utf-8"
     )
     spec = tmp_path / "tests" / "login.spec.ts"
     spec.parent.mkdir(parents=True)
@@ -2133,12 +2161,7 @@ from pathlib import Path
 from ulid import ULID
 
 from e2e_agent.cli.exit_codes import CONFIG_ERROR, INTERNAL_ERROR
-from e2e_agent.cli.output import (
-    format_event_human,
-    format_event_json,
-    format_job_summary,
-    is_surface_event,
-)
+from e2e_agent.cli.output import format_job_summary
 from e2e_agent.cli.run_cmd import (
     _make_event_handler,
     acquire_lock,
