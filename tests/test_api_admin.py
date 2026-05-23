@@ -146,3 +146,34 @@ class TestAdminKillJob:
             )
             entry = result.scalar_one()
             assert entry.target_id == job_id
+
+
+class TestAuditLogNullableActor:
+    async def test_log_action_with_null_actor(self, api_app):
+        from e2e_agent.service.auth.audit import log_action
+
+        async with api_app.state.session_factory() as session:
+            entry = await log_action(
+                session,
+                actor_id=None,
+                action="sandbox_crashed",
+                target_id="job-123",
+                payload={"sandbox_id": "sb-1"},
+            )
+            await session.commit()
+            assert entry.actor_id is None
+            assert entry.action == "sandbox_crashed"
+
+    async def test_log_action_still_works_with_actor(self, api_app, api_admin):
+        from e2e_agent.service.auth.audit import log_action
+
+        admin, _ = api_admin
+        async with api_app.state.session_factory() as session:
+            entry = await log_action(
+                session,
+                actor_id=admin.id,
+                action="admin_action",
+                target_id="target-1",
+            )
+            await session.commit()
+            assert entry.actor_id == admin.id

@@ -12,7 +12,7 @@ from e2e_agent.service.models import AuditLog
 async def log_action(
     session: AsyncSession,
     *,
-    actor_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
     action: str,
     target_id: str,
     payload: dict | None = None,
