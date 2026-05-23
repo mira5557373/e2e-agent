@@ -88,6 +88,10 @@ class TestPackageExports:
             "CostEvent",
             "AuditLog",
             "create_app",
+            "admin_router",
+            "jobs_router",
+            "project_router",
+            "stream_router",
         }
         assert expected == set(svc.__all__)
 

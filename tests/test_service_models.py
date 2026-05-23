@@ -187,6 +187,7 @@ class TestJobSchema:
             "scope",
             "force_rerun",
             "sandbox_id",
+            "feedback_signing_key",
             "created_at",
             "completed_at",
         }
