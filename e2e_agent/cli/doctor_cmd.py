@@ -88,6 +88,18 @@ def check_api_key() -> DoctorCheck:
     return DoctorCheck("api_key", "fail", "ANTHROPIC_API_KEY not set")
 
 
+def check_tool_registry() -> DoctorCheck:
+    try:
+        from e2e_agent.tools import ToolRegistry, register_p1_tools
+
+        registry = ToolRegistry()
+        register_p1_tools(registry)
+        count = len(registry.list_all())
+        return DoctorCheck("tool_registry", "pass", f"{count} tools registered")
+    except Exception as exc:
+        return DoctorCheck("tool_registry", "fail", f"registration failed: {exc}")
+
+
 def format_checks(checks: list[DoctorCheck]) -> str:
     lines: list[str] = []
     max_name = max(len(c.name) for c in checks)
@@ -106,6 +118,7 @@ async def cmd_doctor(*, project_root: Path) -> int:
     checks: list[DoctorCheck] = list(async_results)
     checks.append(check_config(project_root))
     checks.append(check_api_key())
+    checks.append(check_tool_registry())
 
     print(format_checks(checks))
 

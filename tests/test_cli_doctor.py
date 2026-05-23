@@ -14,6 +14,7 @@ from e2e_agent.cli.doctor_cmd import (
     check_node,
     check_npx,
     check_playwright,
+    check_tool_registry,
     cmd_doctor,
     format_checks,
 )
@@ -177,3 +178,17 @@ class TestCmdDoctor:
         ):
             code = await cmd_doctor(project_root=tmp_path)
         assert code == 1
+
+
+class TestCheckToolRegistry:
+    def test_tool_registry_check_passes(self):
+        result = check_tool_registry()
+        assert result.status == "pass"
+        assert "tools registered" in result.message.lower()
+
+    def test_tool_registry_check_reports_minimum_count(self):
+        import re
+
+        result = check_tool_registry()
+        count = int(re.search(r"(\d+)", result.message).group(1))
+        assert count >= 10, f"Expected >=10 P1 tool stubs, got {count}"
