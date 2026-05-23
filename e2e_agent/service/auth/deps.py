@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from e2e_agent.service.auth.tokens import decode_token
+from e2e_agent.service.auth.tokens import TokenPayload, decode_token
 from e2e_agent.service.config import ServiceConfig
 from e2e_agent.service.deps import get_config, get_db
 from e2e_agent.service.models import User
@@ -51,3 +51,28 @@ async def require_active_user(
     if user.status != "active":
         raise HTTPException(status_code=403, detail="account not active")
     return user
+
+
+ActiveUserDep = Annotated[User, Depends(require_active_user)]
+
+
+async def require_admin(
+    user: ActiveUserDep,
+) -> User:
+    """Reject non-admin users."""
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="admin access required")
+    return user
+
+
+def ws_authenticate(token: str, job_id: str, secret: str) -> TokenPayload:
+    """Validate a WebSocket JWT and check it is scoped to *job_id*."""
+    try:
+        payload = decode_token(token, secret)
+    except Exception:
+        raise ValueError("invalid or expired token") from None
+    if payload.type != "ws":
+        raise ValueError("invalid token type")
+    if payload.job_id != job_id:
+        raise ValueError("token not scoped to this job")
+    return payload
