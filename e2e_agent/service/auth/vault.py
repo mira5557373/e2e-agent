@@ -39,6 +39,8 @@ class PATVault:
 
     def decrypt(self, ciphertext: str) -> str:
         """Decrypt *ciphertext* produced by :meth:`encrypt`."""
-        _key_id, encrypted_dek, encrypted_data = ciphertext.split(":", 2)
+        ct_key_id, encrypted_dek, encrypted_data = ciphertext.split(":", 2)
+        if ct_key_id != self._key_id:
+            raise ValueError(f"key_id mismatch: expected {self._key_id!r}, got {ct_key_id!r}")
         dek = self._master.decrypt(encrypted_dek.encode())
         return Fernet(dek).decrypt(encrypted_data.encode()).decode()

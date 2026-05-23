@@ -74,6 +74,15 @@ class TestPATVault:
         ct, _ = vault.encrypt(long_token)
         assert vault.decrypt(ct) == long_token
 
+    def test_key_id_mismatch_raises(self):
+        from e2e_agent.service.auth.vault import PATVault
+
+        vault_v1 = PATVault(SECRET, key_id="v1")
+        vault_v2 = PATVault(SECRET, key_id="v2")
+        ct, _ = vault_v1.encrypt("ghp_secret")
+        with pytest.raises(ValueError, match="key_id mismatch"):
+            vault_v2.decrypt(ct)
+
     def test_plaintext_not_in_ciphertext(self):
         from e2e_agent.service.auth.vault import PATVault
 
