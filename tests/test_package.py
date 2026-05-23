@@ -64,3 +64,29 @@ class TestIndexerExports:
             "build_generic_index",
         }
         assert expected.issubset(set(idx_all))
+
+
+class TestEventProtocol:
+    def test_all_events_have_base_fields(self):
+        from e2e_agent.events import Event
+
+        base_field_names = {f.name for f in dataclasses.fields(Event)}
+        for name, cls in inspect.getmembers(e2e_agent.events, inspect.isclass):
+            if issubclass(cls, Event) and cls is not Event:
+                child_field_names = {f.name for f in dataclasses.fields(cls)}
+                missing = base_field_names - child_field_names
+                assert not missing, f"{name} missing base fields: {missing}"
+
+    def test_all_events_have_event_type_default(self):
+        from e2e_agent.events import Event
+
+        for name, cls in inspect.getmembers(e2e_agent.events, inspect.isclass):
+            if issubclass(cls, Event) and cls is not Event:
+                fields = {f.name: f for f in dataclasses.fields(cls)}
+                if "event_type" in fields:
+                    f = fields["event_type"]
+                    has_default = (
+                        f.default is not dataclasses.MISSING
+                        or f.default_factory is not dataclasses.MISSING
+                    )
+                    assert has_default, f"{name}.event_type has no default"
