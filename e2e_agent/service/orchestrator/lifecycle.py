@@ -84,6 +84,67 @@ class SandboxLifecycle:
             cwd="/workspace",
         )
 
+    async def write_env(self, sandbox_id: str, env_vars: dict[str, str]) -> None:
+        content = "\n".join(f"{k}={v}" for k, v in env_vars.items())
+        await self._backend.write_file(
+            sandbox_id,
+            "/workspace/.env.e2e",
+            content.encode(),
+        )
+
+    async def run_agent(
+        self,
+        sandbox_id: str,
+        *,
+        mode: str = "run",
+        prompt: str | None = None,
+        scope: list[str] | None = None,
+    ) -> ExecResult:
+        cmd = ["e2e-agent", mode, "--json-events"]
+        if prompt:
+            cmd.extend(["--prompt", prompt])
+        if scope:
+            for s in scope:
+                cmd.extend(["--scope", s])
+        return await self._backend.exec_command(
+            sandbox_id,
+            cmd,
+            timeout_s=self._config.exec_timeout_s,
+            cwd="/workspace",
+        )
+
+    async def create_branch_and_push(
+        self,
+        sandbox_id: str,
+        job_id: str,
+        *,
+        max_retries: int = 3,
+    ) -> ExecResult:
+        for attempt in range(max_retries):
+            suffix = f"-{attempt}" if attempt > 0 else ""
+            branch = f"e2e-agent/{job_id}{suffix}"
+            steps = [
+                ["git", "checkout", "-b", branch],
+                ["git", "add", "."],
+                ["git", "commit", "-m", f"test: add e2e tests (job {job_id})"],
+                ["git", "push", "origin", branch],
+            ]
+            result = ExecResult(exit_code=0, stdout="", stderr="", duration_ms=0)
+            for cmd in steps:
+                result = await self._backend.exec_command(sandbox_id, cmd, cwd="/workspace")
+                if result.exit_code != 0:
+                    break
+            if result.exit_code == 0:
+                return result
+            if "already exists" not in result.stderr:
+                return result
+            await self._backend.exec_command(
+                sandbox_id,
+                ["git", "checkout", "-"],
+                cwd="/workspace",
+            )
+        return result
+
     async def teardown(self, sandbox_id: str, bus: EventBus) -> None:
         await self._backend.destroy(sandbox_id)
         bus.emit(

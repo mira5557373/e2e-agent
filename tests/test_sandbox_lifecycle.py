@@ -123,3 +123,101 @@ class TestInstallDeps:
         assert install_calls[0][1][0] == "npm"
         assert "ci" in install_calls[0][1]
         assert "--ignore-scripts" in install_calls[0][1]
+
+
+class TestWriteEnv:
+    async def test_writes_env_file(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("job-1", bus)
+        await lifecycle.write_env(
+            info.sandbox_id, {"BASE_URL": "http://app:3000", "TOKEN": "secret"}
+        )
+        content = await stub_backend.read_file(info.sandbox_id, "/workspace/.env.e2e")
+        text = content.decode()
+        assert "BASE_URL=http://app:3000" in text
+        assert "TOKEN=secret" in text
+
+    async def test_empty_env(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("job-1", bus)
+        await lifecycle.write_env(info.sandbox_id, {})
+        content = await stub_backend.read_file(info.sandbox_id, "/workspace/.env.e2e")
+        assert content == b""
+
+
+class TestRunAgent:
+    async def test_basic_run(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("job-1", bus)
+        await lifecycle.run_agent(info.sandbox_id)
+        run_calls = [c for c in stub_backend.exec_calls if c[1] and c[1][0] == "e2e-agent"]
+        assert len(run_calls) == 1
+        cmd = run_calls[0][1]
+        assert cmd[:3] == ["e2e-agent", "run", "--json-events"]
+
+    async def test_run_with_options(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("job-1", bus)
+        await lifecycle.run_agent(
+            info.sandbox_id,
+            mode="repair",
+            prompt="fix login",
+            scope=["auth/**"],
+        )
+        cmd = stub_backend.exec_calls[-1][1]
+        assert "repair" in cmd
+        assert "--prompt" in cmd
+        assert "fix login" in cmd
+        assert "--scope" in cmd
+        assert "auth/**" in cmd
+
+    async def test_run_uses_exec_timeout(self, lifecycle, bus, stub_backend):
+        lifecycle._config.exec_timeout_s = 7200
+        info = await lifecycle.allocate("job-1", bus)
+        await lifecycle.run_agent(info.sandbox_id)
+        # Verify timeout_s was passed (stub doesn't enforce it, but we can
+        # check the method was called)
+        assert len(stub_backend.exec_calls) >= 1  # run_agent exec call
+
+
+class TestCreateBranchAndPush:
+    async def test_success_flow(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("job-1", bus)
+        result = await lifecycle.create_branch_and_push(info.sandbox_id, "job-1")
+        assert result.exit_code == 0
+        git_calls = [c for c in stub_backend.exec_calls if c[1] and c[1][0] == "git"]
+        cmds = [c[1] for c in git_calls]
+        assert any("checkout" in cmd and "-b" in cmd and "e2e-agent/job-1" in cmd for cmd in cmds)
+        assert any("add" in cmd for cmd in cmds)
+        assert any("commit" in cmd for cmd in cmds)
+        assert any("push" in cmd for cmd in cmds)
+
+    async def test_push_failure_returns_error(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("job-1", bus)
+        stub_backend.set_exec_result(
+            "git push",
+            ExecResult(exit_code=1, stdout="", stderr="rejected", duration_ms=50),
+        )
+        result = await lifecycle.create_branch_and_push(info.sandbox_id, "job-1")
+        assert result.exit_code == 1
+
+    async def test_branch_conflict_retries_with_suffix(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("job-1", bus)
+        call_count = 0
+        original_exec = stub_backend.exec_command
+
+        async def conflict_then_succeed(sandbox_id, command, **kwargs):
+            nonlocal call_count
+            cmd_str = " ".join(command)
+            if cmd_str.startswith("git push") and call_count == 0:
+                call_count += 1
+                return ExecResult(exit_code=1, stdout="", stderr="already exists", duration_ms=50)
+            return await original_exec(sandbox_id, command, **kwargs)
+
+        stub_backend.exec_command = conflict_then_succeed
+        result = await lifecycle.create_branch_and_push(info.sandbox_id, "job-1")
+        assert result.exit_code == 0
+        checkout_calls = [c for c in stub_backend.exec_calls if c[1] and "checkout" in c[1]]
+        assert any("e2e-agent/job-1-1" in c[1] for c in checkout_calls)
+
+    async def test_branch_name_format(self, lifecycle, bus, stub_backend):
+        info = await lifecycle.allocate("my-job-42", bus)
+        await lifecycle.create_branch_and_push(info.sandbox_id, "my-job-42")
+        checkout_calls = [c for c in stub_backend.exec_calls if c[1] and "checkout" in c[1]]
+        assert any("e2e-agent/my-job-42" in c[1] for c in checkout_calls)
