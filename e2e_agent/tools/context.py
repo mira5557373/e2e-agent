@@ -27,3 +27,4 @@ class ToolContext:
     store: KnowledgeStore | None = None
     config: Any = None
     correlation_id: str = ""
+    cdp_client: Any = None
