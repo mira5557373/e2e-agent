@@ -23,12 +23,31 @@ jobs/
 *.sqlite-shm
 """
 
+_ROOT_GITIGNORE_ENTRIES = [
+    "# e2e-agent",
+    ".env.e2e",
+]
+
 _FRAMEWORK_BASE_URLS: dict[str, str] = {
     "nextjs": "http://localhost:3000",
     "remix": "http://localhost:3000",
     "vite": "http://localhost:5173",
     "generic": "http://localhost:3000",
 }
+
+
+def _ensure_root_gitignore(project_root: Path) -> list[str]:
+    """Ensure project root .gitignore includes .env.e2e. Returns added entries."""
+    gi_path = project_root / ".gitignore"
+    existing = gi_path.read_text(encoding="utf-8") if gi_path.exists() else ""
+    existing_lines = set(existing.splitlines())
+    missing = [e for e in _ROOT_GITIGNORE_ENTRIES if e not in existing_lines]
+    if missing:
+        with gi_path.open("a", encoding="utf-8") as f:
+            if existing and not existing.endswith("\n"):
+                f.write("\n")
+            f.write("\n".join(missing) + "\n")
+    return [m for m in missing if not m.startswith("#")]
 
 
 def detect_playwright(project_root: Path) -> bool:
@@ -104,6 +123,7 @@ async def cmd_init(*, project_root: Path, yes: bool = False) -> int:
 
     if config_path.exists():
         _scaffold_skill_md(project_root)
+        _ensure_root_gitignore(project_root)
         print(f"Already initialized: {config_path}")
         return SUCCESS
 
@@ -138,6 +158,7 @@ async def cmd_init(*, project_root: Path, yes: bool = False) -> int:
 
     scaffold_playwright_config(project_root, base_url=base_url)
     _scaffold_skill_md(project_root)
+    _ensure_root_gitignore(project_root)
 
     print(f"Detected framework: {fingerprint.name}")
     print(f"Initialized e2e-agent config at {config_path}")

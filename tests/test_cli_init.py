@@ -116,6 +116,41 @@ class TestScaffoldPlaywrightConfig:
         assert "http://localhost:5173" in content
 
 
+class TestRootGitignore:
+    async def test_init_adds_env_e2e_to_root_gitignore(self, bare_project: Path):
+        await cmd_init(project_root=bare_project, yes=True)
+        gi = bare_project / ".gitignore"
+        assert gi.exists()
+        content = gi.read_text(encoding="utf-8")
+        assert ".env.e2e" in content
+
+    async def test_init_preserves_existing_root_gitignore(self, bare_project: Path):
+        gi = bare_project / ".gitignore"
+        gi.write_text("node_modules/\n.next/\n", encoding="utf-8")
+        await cmd_init(project_root=bare_project, yes=True)
+        content = gi.read_text(encoding="utf-8")
+        assert "node_modules/" in content
+        assert ".env.e2e" in content
+
+    async def test_init_does_not_duplicate_env_e2e(self, bare_project: Path):
+        gi = bare_project / ".gitignore"
+        gi.write_text(".env.e2e\n", encoding="utf-8")
+        await cmd_init(project_root=bare_project, yes=True)
+        content = gi.read_text(encoding="utf-8")
+        assert content.count(".env.e2e") == 1
+
+    async def test_init_adds_gitignore_on_reinit(self, bare_project: Path):
+        """Already-initialized projects must also get root .gitignore update."""
+        await cmd_init(project_root=bare_project, yes=True)
+        gi = bare_project / ".gitignore"
+        if gi.exists():
+            gi.unlink()
+        # Re-init hits early-return path (config exists)
+        await cmd_init(project_root=bare_project, yes=True)
+        assert gi.exists()
+        assert ".env.e2e" in gi.read_text(encoding="utf-8")
+
+
 class TestCmdInitPlaywright:
     async def test_scaffolds_playwright_config(self, bare_project: Path):
         await cmd_init(project_root=bare_project, yes=True)
