@@ -1,51 +1,45 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 0,
+  "architectural_gaps": 2,
   "important_gaps": 0,
-  "minor_gaps": 0,
-  "deferred_gaps": 5,
-  "total_gaps_found": 28,
-  "gaps_fixed_this_pass": 23,
+  "minor_gaps": 4,
+  "deferred_gaps": 6,
+  "total_gaps_found": 22,
+  "gaps_fixed_this_pass": 10,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
   "details": {
-    "fixed_mechanical": [
-      "map_exit_code 'failed' always returned BUDGET_EXHAUSTED — now distinguishes cancelled (budget) vs abandoned (internal)",
-      "init command now prompts/installs Playwright per spec §8.4 with --yes flag and npm install",
-      "output.py Task 2→3 import conflict resolved — Task 3 shows complete rewrite with merged imports",
-      "init command now calls detect_framework() and sets framework-specific base_url per spec §8.4",
-      "Task 15 integration tests now include missing JobResult/BudgetUsage imports"
+    "fixed": [
+      "Scattered imports across test file - restructured Task 3 with comprehensive import block",
+      "Unused FailureSummary import removed from Task 8",
+      "Duplicate per-task import statements consolidated into Task 3",
+      "run_context fixture uses build_run_context factory for consistency",
+      "Missing edge case: abandoned-only + no results -> failed status",
+      "Missing test for confirm_overrun_or_stop idempotency (multiple calls)",
+      "Factory independence test added (separate BudgetLedgers)",
+      "Tightened duration_ms assertion from >= 0 to 0 <= x < 5000",
+      "Added P1/P2 documentation to continue_with_topup cancel fallback",
+      "Task 9 step description clarified for non-TDD test-only task"
     ],
-    "fixed_important": [
-      "Added SURFACE_TYPES filtering in event handler — human mode only shows spec §8.7 surface events",
-      "Added test_cmd_run_fails_when_locked covering locked project scenario",
-      "Added is_surface_event() function and used in _make_event_handler",
-      "format_job_summary now includes USD cost from BudgetUsage.usd",
-      "acquire_lock now detects stale PIDs via os.kill(pid, 0) and cleans dead locks",
-      "Added BudgetWarning and BudgetExhausted tests in test_cli_output.py",
-      "test_json_events_outputs_json now verifies each stdout line is valid JSON with 'type' key"
-    ],
-    "fixed_minor": [
-      "Removed redundant KeyboardInterrupt catch in cmd_run (async_main handles it)",
-      "Added test_internal_error_on_unhandled_exception in TestAsyncMain",
-      "_format_duration now handles hours (>60min runs)",
-      "Added __all__ exports to output.py",
-      "Added 'P1 enforces sequential — spec §12' comment on concurrency=1",
-      "Tightened test_format_job_summary_includes_timing assertion to check '1m 30s'",
-      "Strengthened test_format_event_human_generic_event to check 'Event' and 'info'",
-      "Added SURFACE_TYPES export and is_surface_event tests",
-      "Simplified .gitignore — removed unnecessary negation patterns for unignored files",
-      "Added test_format_duration_hours covering 0s, 5s, 1m30s, 1h1m1s",
-      "Added TestAsyncMain error propagation test"
+    "architectural_flagged": [
+      "build_run_context does not validate config.project_root vs path_policy.project_root consistency",
+      "run_context.py imports from coordinator.budgets and coordinator.types (upward dependency)"
     ],
     "deferred": [
-      "Doctor returns 1 instead of spec-defined exit code — acceptable for diagnostic tool",
-      "TOCTOU race in lock file — acceptable for P1 single-machine use",
-      "No specific CoordinatorError → exit code mapping — acceptable for P1",
-      "No --test-dir customization in init — defer to P1.M14 polish",
-      "Tests use real SqliteStore in tmpdir — acceptable overhead for P1"
+      "request_cancel thread safety (CPython GIL sufficient for P1, P2.M3 for true concurrency)",
+      "ProjectConfig vs CoordinatorConfig friction (future coordinator refactoring milestone)",
+      "Shallow copy of results in build_result (consistent with coordinator pattern)",
+      "store field non-optional (spec-correct, deliberate difference from coordinator)",
+      "No ConfirmationRequired redaction test (covered by EventBus general tests)",
+      "pricing_overrides dict Pydantic-to-dataclass (BudgetLedger never mutates)"
+    ],
+    "minor_remaining": [
+      "_make_report status parameter typed str not Literal (runtime irrelevant in test helper)",
+      "No behavioral test for force_rerun=True (just a flag, behavior in coordinator)",
+      "No top-level e2e_agent/__init__.py update (consistent with direct module import pattern)",
+      "Event construction boilerplate (consistent with codebase style)"
     ]
   }
 }
