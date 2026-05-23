@@ -171,3 +171,102 @@ class TestHeadless:
         assert len(requested) == 1
         assert len(resolved) == 1
         assert requested[0].choice_id == resolved[0].choice_id
+
+
+class TestEdgeCases:
+    async def test_submit_unknown_choice_id_returns_false(self, manager):
+        assert manager.submit_response("nonexistent", "x") is False
+
+    async def test_submit_invalid_option_returns_false(self, manager, plain_bus):
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        async def try_invalid_then_valid():
+            await asyncio.sleep(0.01)
+            req = [e for e in events if isinstance(e, ChoiceRequested)]
+            cid = req[0].choice_id
+            assert manager.submit_response(cid, "invalid") is False
+            assert manager.submit_response(cid, "a") is True
+
+        task = asyncio.create_task(try_invalid_then_valid())
+        response = await manager.request_choice(
+            prompt="Pick", options=["a", "b"], default="a", timeout_s=5.0
+        )
+        await task
+        assert response.selected == "a"
+
+    async def test_cancel_all_resolves_to_defaults(self, manager, plain_bus):
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        async def do_cancel():
+            await asyncio.sleep(0.01)
+            count = manager.cancel_all()
+            assert count == 1
+
+        task = asyncio.create_task(do_cancel())
+        response = await manager.request_choice(
+            prompt="Pick", options=["a", "b"], default="a", timeout_s=5.0
+        )
+        await task
+        assert response.selected == "a"
+        assert response.resolved_by == "default"
+
+    async def test_cancel_all_returns_zero_when_empty(self, manager):
+        assert manager.cancel_all() == 0
+
+    async def test_pending_count_tracks_active(self, manager, plain_bus):
+        assert manager.pending_count == 0
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        async def check_and_respond():
+            await asyncio.sleep(0.01)
+            assert manager.pending_count == 1
+            req = [e for e in events if isinstance(e, ChoiceRequested)]
+            manager.submit_response(req[0].choice_id, "a")
+
+        task = asyncio.create_task(check_and_respond())
+        await manager.request_choice(prompt="Pick", options=["a", "b"], default="a", timeout_s=5.0)
+        await task
+        assert manager.pending_count == 0
+
+    async def test_get_oldest_pending_returns_none_when_empty(self, manager):
+        assert manager.get_oldest_pending() is None
+
+    async def test_get_oldest_pending_returns_request(self, manager, plain_bus):
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        async def check_and_respond():
+            await asyncio.sleep(0.01)
+            pending = manager.get_oldest_pending()
+            assert pending is not None
+            cid, request = pending
+            assert request.prompt == "Pick"
+            assert request.options == ["a", "b"]
+            manager.submit_response(cid, "b")
+
+        task = asyncio.create_task(check_and_respond())
+        response = await manager.request_choice(
+            prompt="Pick", options=["a", "b"], default="a", timeout_s=5.0
+        )
+        await task
+        assert response.selected == "b"
+
+    async def test_double_submit_returns_false(self, manager, plain_bus):
+        events: list = []
+        plain_bus.subscribe(events.append)
+
+        async def double_submit():
+            await asyncio.sleep(0.01)
+            req = [e for e in events if isinstance(e, ChoiceRequested)]
+            cid = req[0].choice_id
+            assert manager.submit_response(cid, "a") is True
+            # Second submit on already-resolved future
+            await asyncio.sleep(0.01)
+            assert manager.submit_response(cid, "b") is False
+
+        task = asyncio.create_task(double_submit())
+        await manager.request_choice(prompt="Pick", options=["a", "b"], default="a", timeout_s=5.0)
+        await task
