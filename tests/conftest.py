@@ -24,6 +24,8 @@ from e2e_agent.knowledge.adapters.sqlite_store import SqliteStore
 from e2e_agent.knowledge.store import KnowledgeStore
 from e2e_agent.policies import NetworkPolicy, PathPolicy, RedactionPolicy, Redactor
 from e2e_agent.run_context import RunContext, build_run_context
+from e2e_agent.service.orchestrator.stub_backend import StubSandboxBackend
+from e2e_agent.service.orchestrator.types import PoolConfig, SandboxConfig
 from e2e_agent.tools.context import ToolContext
 from e2e_agent.tools.registry import ToolRegistry
 from e2e_agent.types import JobSpec
@@ -422,3 +424,18 @@ class MockCdpClient:
 @pytest.fixture
 def mock_cdp() -> MockCdpClient:
     return MockCdpClient()
+
+
+@pytest.fixture
+def sandbox_config():
+    return SandboxConfig()
+
+
+@pytest.fixture
+def pool_config():
+    return PoolConfig()
+
+
+@pytest.fixture
+def stub_backend():
+    return StubSandboxBackend()
