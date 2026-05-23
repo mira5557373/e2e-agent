@@ -312,6 +312,37 @@ class ScreencastFrame(Event):
     timestamp_cdp: float = 0.0
 
 
+@dataclass
+class SandboxAllocated(Event):
+    """Emitted when a sandbox is allocated for a job (spec §9.4 step 1)."""
+
+    sandbox_id: str = ""
+    region: str = ""
+
+
+@dataclass
+class SandboxReleased(Event):
+    """Emitted when a sandbox is torn down after job completion (spec §9.4 step 8)."""
+
+    sandbox_id: str = ""
+
+
+@dataclass
+class SandboxCrashed(Event):
+    """Emitted when a sandbox is detected as crashed via heartbeat timeout (spec §9.7)."""
+
+    sandbox_id: str = ""
+    reason: str = ""
+
+
+@dataclass
+class PullRequestOpened(Event):
+    """Emitted when a pull request is opened for job results (spec §9.4 step 7)."""
+
+    url: str = ""
+    number: int = 0
+
+
 logger = logging.getLogger(__name__)
 
 
