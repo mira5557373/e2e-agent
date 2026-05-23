@@ -7,7 +7,8 @@ import pytest
 
 from e2e_agent.cdp.session import ScreencastSession
 from e2e_agent.cdp.types import ScreencastConfig
-from e2e_agent.events import EventBus
+from e2e_agent.enums import ErrorKind
+from e2e_agent.events import Event, EventBus, ScreencastFrame
 
 
 class TestScreencastSessionStart:
@@ -61,3 +62,118 @@ class TestScreencastSessionStart:
         assert session.active is False
         await session.start()
         assert session.active is True
+
+
+class TestScreencastSessionFrameHandling:
+    @pytest.mark.asyncio
+    async def test_frame_emits_screencast_event(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        captured: list[Event] = []
+        bus.subscribe(captured.append)
+
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=0.0),
+            bus=bus,
+            page_id="page-1",
+            flow_id="flow-1",
+        )
+        await session.start()
+        mock_cdp.simulate_frame(data_b64="AQID", session_id=1)
+
+        frames = [e for e in captured if isinstance(e, ScreencastFrame)]
+        assert len(frames) == 1
+        assert frames[0].page_id == "page-1"
+        assert frames[0].flow_id == "flow-1"
+        assert frames[0].jpeg_base64 == "AQID"
+        assert frames[0].artifact_url is None
+        assert frames[0].width == 1280
+        assert frames[0].height == 720
+        assert frames[0].level == "debug"
+
+    @pytest.mark.asyncio
+    async def test_frame_queues_ack(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=0.0),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        mock_cdp.simulate_frame(session_id=7)
+
+        assert len(session._pending_acks) == 1
+        assert session._pending_acks[0] == 7
+
+    @pytest.mark.asyncio
+    async def test_throttled_frame_dropped_but_still_queues_ack(
+        self, mock_cdp, redactor
+    ):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        captured: list[Event] = []
+        bus.subscribe(captured.append)
+
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=1.0),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+
+        # First frame accepted (buffer._last_accepted = 0.0, monotonic >= 0)
+        mock_cdp.simulate_frame(data_b64="AA", session_id=1)
+        # Second frame immediately — should be throttled
+        mock_cdp.simulate_frame(data_b64="BB", session_id=2)
+
+        frames = [e for e in captured if isinstance(e, ScreencastFrame)]
+        assert len(frames) == 1
+        assert session.frames_captured == 1
+        assert session.frames_dropped == 1
+        # Both frames queued an ack
+        assert len(session._pending_acks) == 2
+
+    @pytest.mark.asyncio
+    async def test_frame_metadata_extracted(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        captured: list[Event] = []
+        bus.subscribe(captured.append)
+
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=0.0),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+        mock_cdp.simulate_frame(
+            device_width=800, device_height=600, timestamp=12345.678
+        )
+
+        frames = [e for e in captured if isinstance(e, ScreencastFrame)]
+        assert frames[0].width == 800
+        assert frames[0].height == 600
+        assert frames[0].timestamp_cdp == 12345.678
+
+    @pytest.mark.asyncio
+    async def test_multiple_frames_accepted_at_rate(self, mock_cdp, redactor):
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        captured: list[Event] = []
+        bus.subscribe(captured.append)
+
+        session = ScreencastSession(
+            client=mock_cdp,
+            config=ScreencastConfig(max_fps=0.0),
+            bus=bus,
+            page_id="page-1",
+        )
+        await session.start()
+
+        for i in range(5):
+            mock_cdp.simulate_frame(data_b64=f"frame-{i}", session_id=i)
+
+        frames = [e for e in captured if isinstance(e, ScreencastFrame)]
+        assert len(frames) == 5
+        assert session.frames_captured == 5
+        assert session.frames_dropped == 0
