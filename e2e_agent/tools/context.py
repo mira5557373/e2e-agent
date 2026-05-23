@@ -28,3 +28,4 @@ class ToolContext:
     config: Any = None
     correlation_id: str = ""
     cdp_client: Any = None
+    choice_manager: Any = None
