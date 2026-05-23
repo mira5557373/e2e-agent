@@ -54,6 +54,7 @@ class TestUserSchema:
             "created_at",
             "status",
             "telemetry_opt_in",
+            "is_admin",
         }
 
     def test_email_unique(self):
@@ -73,6 +74,14 @@ class TestUserSchema:
         assert fetched.status == "active"
         assert fetched.telemetry_opt_in is False
         assert fetched.mfa_secret is None
+
+    async def test_create_user_default_not_admin(self, model_session):
+        user = User(email="admin-check@example.com", password_hash="h")
+        model_session.add(user)
+        await model_session.commit()
+        result = await model_session.execute(select(User))
+        fetched = result.scalar_one()
+        assert fetched.is_admin is False
 
 
 class TestProjectSchema:

@@ -23,6 +23,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     status: Mapped[str] = mapped_column(String(20), default="active")
     telemetry_opt_in: Mapped[bool] = mapped_column(default=False)
+    is_admin: Mapped[bool] = mapped_column(default=False)
 
     projects: Mapped[list[Project]] = relationship(back_populates="user")
     pats: Mapped[list[PAT]] = relationship(back_populates="user")
