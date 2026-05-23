@@ -279,6 +279,18 @@ class LighthouseReport(Event):
     link: str = ""
 
 
+@dataclass
+class ScreencastFrame(Event):
+    """Emitted per captured CDP screencast frame (spec section 7.2, subscribed only)."""
+
+    page_id: str = ""
+    jpeg_base64: str | None = None
+    artifact_url: str | None = None
+    width: int = 0
+    height: int = 0
+    timestamp_cdp: float = 0.0
+
+
 logger = logging.getLogger(__name__)
 
 
