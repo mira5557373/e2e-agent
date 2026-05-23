@@ -1,15 +1,27 @@
 """Tests for run_one_flow dispatch logic."""
 
+import asyncio
+
 import pytest
 
 from e2e_agent.author.session import AuthorSession
 from e2e_agent.author.types import AuthorConfig, AuthorResult, ValidationResult
 from e2e_agent.coordinator.budgets import BudgetLedger
 from e2e_agent.coordinator.dispatch import run_one_flow
+from e2e_agent.coordinator.parallel import dispatch_parallel
+from e2e_agent.coordinator.queue import FlowQueue
 from e2e_agent.debugger.session import DebuggerSession
 from e2e_agent.debugger.types import DebuggerConfig, DebuggerResult, RunResult
 from e2e_agent.enums import ErrorKind
-from e2e_agent.events import EventBus, FlowAbandoned, FlowCompleted, FlowStarted
+from e2e_agent.events import (
+    BudgetWarning,
+    ChoiceRequested,
+    EventBus,
+    FlowAbandoned,
+    FlowCompleted,
+    FlowStarted,
+)
+from e2e_agent.human.manager import ChoiceManager
 from e2e_agent.types import BudgetConfig, FlowSpec
 
 
@@ -384,3 +396,74 @@ class TestDebuggerCompileErrorSafety:
         abandoned = [e for e in captured if isinstance(e, FlowAbandoned)]
         assert len(abandoned) == 1
         assert abandoned[0].reason == "compile_error"
+
+
+class TestDispatchParallelWithChoiceManager:
+    async def test_soft_overrun_topup_continue(self, dispatch_bus):
+        """When user chooses 'continue', budget warning is emitted, flow is not cancelled."""
+        mgr = ChoiceManager(dispatch_bus)
+        events: list = []
+        dispatch_bus.subscribe(events.append)
+
+        budgets = BudgetConfig(tokens_per_job=100, usd_per_job_soft=0.01)
+        ledger = BudgetLedger(budgets)
+        ledger.record_tokens("author", 85)  # exceed soft cap (80%) but not hard cap (100)
+
+        flow = FlowSpec(
+            id="f1",
+            title="Login",
+            start_url="http://localhost:3000/login",
+            role=None,
+            priority="p0",
+            prerequisites=[],
+            required_data={},
+            required_fixtures=[],
+            must_assert=["visible login form"],
+            related_routes=["/login"],
+            related_files=[],
+            estimated_tokens=1000,
+            tags=[],
+        )
+        queue = FlowQueue(maxsize=2)
+        await queue.put(flow)
+        await queue.close()
+
+        from unittest.mock import AsyncMock, create_autospec
+
+        mock_author = create_autospec(AuthorSession, instance=True)
+        mock_author.author_flow = AsyncMock(return_value=None)
+        mock_debugger = create_autospec(DebuggerSession, instance=True)
+        mock_debugger.debug_flow = AsyncMock(return_value=None)
+
+        async def respond_continue():
+            for _ in range(200):
+                await asyncio.sleep(0.01)
+                req = [e for e in events if isinstance(e, ChoiceRequested)]
+                if req:
+                    mgr.submit_response(req[0].choice_id, "continue")
+                    return
+
+        task = asyncio.create_task(respond_continue())
+
+        results, abandoned, cancelled_count = await dispatch_parallel(
+            queue,
+            concurrency=1,
+            build_author=lambda: mock_author,
+            build_debugger=lambda: mock_debugger,
+            bus=dispatch_bus,
+            ledger=ledger,
+            store=None,
+            mode="run",
+            force_overwrite=False,
+            force_rerun=False,
+            on_soft_overrun="continue_with_topup",
+            is_cancelled=lambda: False,
+            set_cancelled=lambda: None,
+            choice_manager=mgr,
+        )
+
+        await task
+        # Flow was not cancelled — budget warning emitted instead of exhausted
+        assert cancelled_count == 0
+        warnings = [e for e in events if isinstance(e, BudgetWarning)]
+        assert len(warnings) >= 1

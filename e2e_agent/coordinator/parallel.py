@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from typing import Literal
+from typing import Any, Literal
 
 from e2e_agent.author.session import AuthorSession
 from e2e_agent.coordinator.budgets import BudgetLedger
@@ -41,6 +41,7 @@ async def dispatch_parallel(
     on_soft_overrun: Literal["stop", "continue_with_topup", "continue_unbounded"],
     is_cancelled: Callable[[], bool],
     set_cancelled: Callable[[], None],
+    choice_manager: Any | None = None,
 ) -> tuple[list[RunReport], int, int]:
     """Dispatch flows from queue with bounded concurrency.
 
@@ -82,6 +83,20 @@ async def dispatch_parallel(
                         _emit_flow_cancelled(bus, flow, "budget_exhausted")
                         cancelled += 1
                         return
+                    if on_soft_overrun == "continue_with_topup" and choice_manager is not None:
+                        response = await choice_manager.request_choice(
+                            prompt="Soft budget cap reached. Continue with additional budget?",
+                            options=["stop", "continue"],
+                            default="stop",
+                            timeout_s=30.0,
+                            context="budget_overrun",
+                        )
+                        if response.selected == "stop":
+                            _emit_budget_exhausted(bus, ledger)
+                            set_cancelled()
+                            _emit_flow_cancelled(bus, flow, "budget_exhausted")
+                            cancelled += 1
+                            return
                     _emit_budget_warning(bus, ledger)
 
                 if coverage_skip(flow, store, force_rerun):
@@ -119,6 +134,19 @@ async def dispatch_parallel(
                     if on_soft_overrun == "stop":
                         _emit_budget_exhausted(bus, ledger)
                         set_cancelled()
+                    elif on_soft_overrun == "continue_with_topup" and choice_manager is not None:
+                        response = await choice_manager.request_choice(
+                            prompt="Soft budget cap reached. Continue with additional budget?",
+                            options=["stop", "continue"],
+                            default="stop",
+                            timeout_s=30.0,
+                            context="budget_overrun",
+                        )
+                        if response.selected == "stop":
+                            _emit_budget_exhausted(bus, ledger)
+                            set_cancelled()
+                        else:
+                            _emit_budget_warning(bus, ledger)
                     else:
                         _emit_budget_warning(bus, ledger)
         except Exception:

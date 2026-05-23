@@ -222,6 +222,7 @@ class CoordinatorSession:
             on_soft_overrun=self._config.on_soft_overrun,
             is_cancelled=lambda: self._cancelled,
             set_cancelled=self.cancel,
+            choice_manager=self._choice_manager,
         )
 
     # ------------------------------------------------------------------
