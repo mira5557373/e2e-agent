@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
-from e2e_agent.recipes.matcher import check_dep_match, parse_dep_constraint
-from e2e_agent.recipes.types import DepConstraint
+from e2e_agent.indexer.types import FrameworkFingerprint
+from e2e_agent.recipes.matcher import check_dep_match, parse_dep_constraint, score_recipe
+from e2e_agent.recipes.types import DepConstraint, Recipe, RecipeConcern, RecipeMatch
 
 
 class TestParseDepConstraint:
@@ -138,3 +139,129 @@ class TestCheckDepMatch:
     def test_lte_match(self):
         dc = DepConstraint(name="react", op="<=", version=(18,))
         assert check_dep_match(dc, {"react": "^18.0.0"}) is True
+
+
+class TestScoreRecipe:
+    def test_all_match(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(
+                dependencies=[DepConstraint(name="next-auth", op=">=", version=(4,))],
+                framework="nextjs",
+            ),
+        )
+        fp = FrameworkFingerprint(
+            name="nextjs", dependencies={"next-auth": "^4.22.1", "next": "^14.0.0"}
+        )
+        result = score_recipe(recipe, fp)
+        assert result.matched is True
+        assert result.score == 2
+
+    def test_framework_mismatch(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(framework="nextjs"),
+        )
+        fp = FrameworkFingerprint(name="generic")
+        result = score_recipe(recipe, fp)
+        assert result.matched is False
+        assert "framework" in result.unmatched[0]
+
+    def test_dep_mismatch(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(
+                dependencies=[DepConstraint(name="next-auth", op=">=", version=(5,))],
+            ),
+        )
+        fp = FrameworkFingerprint(name="nextjs", dependencies={"next-auth": "^4.22.1"})
+        result = score_recipe(recipe, fp)
+        assert result.matched is False
+
+    def test_config_file_mismatch(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(config_files=["next.config.js"]),
+        )
+        fp = FrameworkFingerprint(name="nextjs", config_files=[])
+        result = score_recipe(recipe, fp)
+        assert result.matched is False
+        assert "config_file" in result.unmatched[0]
+
+    def test_no_constraints_matches_score_zero(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(),
+        )
+        fp = FrameworkFingerprint(name="generic")
+        result = score_recipe(recipe, fp)
+        assert result.matched is True
+        assert result.score == 0
+
+    def test_config_file_match(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(config_files=["next.config.js"]),
+        )
+        fp = FrameworkFingerprint(name="nextjs", config_files=["next.config.js", "tsconfig.json"])
+        result = score_recipe(recipe, fp)
+        assert result.matched is True
+        assert result.score == 1
+
+    def test_multiple_deps_all_must_match(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(
+                dependencies=[
+                    DepConstraint(name="next-auth", op=">=", version=(4,)),
+                    DepConstraint(name="next", op="any", version=None),
+                ],
+            ),
+        )
+        fp = FrameworkFingerprint(
+            name="nextjs", dependencies={"next-auth": "^4.22.1", "next": "^14.0.0"}
+        )
+        result = score_recipe(recipe, fp)
+        assert result.matched is True
+        assert result.score == 2
+
+    def test_partial_dep_match_fails(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(
+                dependencies=[
+                    DepConstraint(name="next-auth", op=">=", version=(4,)),
+                    DepConstraint(name="missing-pkg", op="any", version=None),
+                ],
+            ),
+        )
+        fp = FrameworkFingerprint(name="nextjs", dependencies={"next-auth": "^4.22.1"})
+        result = score_recipe(recipe, fp)
+        assert result.matched is False
+
+    def test_all_three_constraint_types(self):
+        recipe = Recipe(
+            name="test",
+            concern=RecipeConcern.AUTH,
+            match=RecipeMatch(
+                dependencies=[DepConstraint(name="next-auth", op=">=", version=(4,))],
+                config_files=["next.config.js"],
+                framework="nextjs",
+            ),
+        )
+        fp = FrameworkFingerprint(
+            name="nextjs",
+            dependencies={"next-auth": "^4.22.1"},
+            config_files=["next.config.js", "tsconfig.json"],
+        )
+        result = score_recipe(recipe, fp)
+        assert result.matched is True
+        assert result.score == 3

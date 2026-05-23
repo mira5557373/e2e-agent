@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from e2e_agent.recipes.types import DepConstraint
+from e2e_agent.indexer.types import FrameworkFingerprint
+from e2e_agent.recipes.types import DepConstraint, MatchResult, Recipe
 
 _OPS = (">=", "<=", ">", "<", "=")
 
@@ -90,3 +91,46 @@ def _compare_versions(actual: tuple[int, ...], op: str, required: tuple[int, ...
     if op == "<":
         return a < r
     return False
+
+
+def score_recipe(recipe: Recipe, fingerprint: FrameworkFingerprint) -> MatchResult:
+    """Score how well a recipe matches a FrameworkFingerprint.
+
+    All constraints use AND logic. Score = number of matched constraints.
+    """
+    score = 0
+
+    if recipe.match.framework is not None:
+        if fingerprint.name == recipe.match.framework:
+            score += 1
+        else:
+            return MatchResult(
+                recipe_name=recipe.name,
+                matched=False,
+                score=0,
+                unmatched=[f"framework: expected {recipe.match.framework}, got {fingerprint.name}"],
+            )
+
+    for dep in recipe.match.dependencies:
+        if check_dep_match(dep, fingerprint.dependencies):
+            score += 1
+        else:
+            return MatchResult(
+                recipe_name=recipe.name,
+                matched=False,
+                score=0,
+                unmatched=[f"dependency: {dep.name}"],
+            )
+
+    for cf in recipe.match.config_files:
+        if cf in fingerprint.config_files:
+            score += 1
+        else:
+            return MatchResult(
+                recipe_name=recipe.name,
+                matched=False,
+                score=0,
+                unmatched=[f"config_file: {cf}"],
+            )
+
+    return MatchResult(recipe_name=recipe.name, matched=True, score=score)
