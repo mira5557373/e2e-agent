@@ -19,7 +19,6 @@ import {
   isBudgetWarning,
   isBudgetExhausted,
   isConfirmationRequired,
-  type TypedJobEvent,
 } from "../api/events";
 
 /** Helper: builds a raw JSON event string with base fields + overrides. */

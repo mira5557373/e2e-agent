@@ -28,15 +28,26 @@ vi.mock("../api/ws", () => ({
   })),
 }));
 
-const BASE_EVENT = {
+const BASE_EVENT: {
+  event_id: string;
+  seq: number;
+  parent_event_id: null;
+  job_id: string;
+  flow_id: null;
+  subagent: null;
+  timestamp: number;
+  level: "info";
+  schema_version: number;
+  event_version: number;
+} = {
   event_id: "e1",
   seq: 1,
   parent_event_id: null,
   job_id: "job-1",
   flow_id: null,
-  subagent: null as const,
+  subagent: null,
   timestamp: 1700000000,
-  level: "info" as const,
+  level: "info",
   schema_version: 1,
   event_version: 1,
 };
