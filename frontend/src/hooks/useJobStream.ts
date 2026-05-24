@@ -2,17 +2,22 @@ import { useEffect, useRef } from "react";
 import { api } from "../api/client";
 import { JobWebSocket } from "../api/ws";
 import { useEventStore } from "../stores/eventStore";
+import { useScreencastStore } from "../stores/screencastStore";
+import { useScreencast } from "./useScreencast";
 
 export function useJobStream(jobId: string | undefined): void {
   const addEvent = useEventStore((s) => s.addEvent);
   const setConnected = useEventStore((s) => s.setConnected);
   const clear = useEventStore((s) => s.clear);
+  const clearScreencast = useScreencastStore((s) => s.clear);
+  const { handleFrame } = useScreencast(jobId);
   const wsRef = useRef<JobWebSocket | null>(null);
 
   useEffect(() => {
     if (!jobId) return;
 
     clear();
+    clearScreencast();
     let cancelled = false;
     const client = new JobWebSocket();
     wsRef.current = client;
@@ -26,6 +31,7 @@ export function useJobStream(jobId: string | undefined): void {
           token,
           (event) => addEvent(event),
           (state) => setConnected(state === "connected"),
+          (event) => handleFrame(event),
         );
       } catch {
         // Token fetch failed — stay disconnected
@@ -39,5 +45,5 @@ export function useJobStream(jobId: string | undefined): void {
       client.disconnect();
       wsRef.current = null;
     };
-  }, [jobId, addEvent, setConnected, clear]);
+  }, [jobId, addEvent, setConnected, clear, clearScreencast, handleFrame]);
 }

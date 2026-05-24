@@ -3,6 +3,7 @@ import { renderHook, act, waitFor } from "@testing-library/react";
 
 let capturedOnEvent: ((event: unknown) => void) | null = null;
 let capturedOnStateChange: ((state: string) => void) | null = null;
+let capturedOnScreencastFrame: ((event: unknown) => void) | null = null;
 const mockDisconnect = vi.fn();
 const mockConnect = vi.fn(
   (
@@ -10,9 +11,11 @@ const mockConnect = vi.fn(
     _token: string,
     onEvent: (event: unknown) => void,
     onStateChange?: (state: string) => void,
+    onScreencastFrame?: (event: unknown) => void,
   ) => {
     capturedOnEvent = onEvent;
     capturedOnStateChange = onStateChange ?? null;
+    capturedOnScreencastFrame = onScreencastFrame ?? null;
   },
 );
 
@@ -65,6 +68,7 @@ describe("useJobStream", () => {
     mockDisconnect.mockClear();
     capturedOnEvent = null;
     capturedOnStateChange = null;
+    capturedOnScreencastFrame = null;
     const { useEventStore } = await import("../stores/eventStore");
     useEventStore.getState().clear();
   });
@@ -78,6 +82,7 @@ describe("useJobStream", () => {
       expect(mockConnect).toHaveBeenCalledWith(
         "job-1",
         "ws-tok",
+        expect.any(Function),
         expect.any(Function),
         expect.any(Function),
       );
@@ -115,6 +120,20 @@ describe("useJobStream", () => {
 
     act(() => capturedOnStateChange!("disconnected"));
     expect(useEventStore.getState().isConnected).toBe(false);
+  });
+
+  it("passes an onScreencastFrame callback as 5th argument to JobWebSocket.connect", async () => {
+    const { useJobStream } = await import("../hooks/useJobStream");
+
+    renderHook(() => useJobStream("job-1"));
+
+    await waitFor(() => {
+      expect(mockConnect).toHaveBeenCalled();
+    });
+
+    // Verify 5th argument (onScreencastFrame callback) was captured
+    expect(capturedOnScreencastFrame).not.toBeNull();
+    expect(typeof capturedOnScreencastFrame).toBe("function");
   });
 
   it("adds events to store when messages arrive", async () => {
