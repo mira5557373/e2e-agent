@@ -9,7 +9,11 @@ import { AgentBanner } from "../components/AgentBanner";
 import { StatusLine } from "../components/StatusLine";
 import { LazyMonacoEditor } from "../components/MonacoEditor";
 import { ConfirmationModal } from "../components/ConfirmationModal";
+import { ScreencastCanvas } from "../components/ScreencastCanvas";
+import { ViewportSwitcher } from "../components/ViewportSwitcher";
 import { isConfirmationRequired } from "../api/events";
+import { useScreencastStore } from "../stores/screencastStore";
+import { useScreencast } from "../hooks/useScreencast";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-800",
@@ -40,6 +44,8 @@ export default function LiveEditorPage() {
   const fileVersion = useEventStore((s) => s.fileVersion);
   const isConnected = useEventStore((s) => s.isConnected);
   const setFileContent = useEventStore((s) => s.setFileContent);
+  const latestFrame = useScreencastStore((s) => s.latestFrame);
+  const { changeViewport, fpsLevel, viewport } = useScreencast(jobId);
 
   const pendingConfirmation = events.findLast((e) => isConfirmationRequired(e));
 
@@ -139,11 +145,15 @@ export default function LiveEditorPage() {
             />
           </div>
         </div>
-        {/* Right: Screencast placeholder */}
-        <div className="flex w-1/2 items-center justify-center bg-gray-900 text-gray-500">
-          <div className="text-center">
-            <p className="text-lg">Live Browser</p>
-            <p className="text-sm">CDP screencast — coming in P4-M2</p>
+        {/* Right: Screencast */}
+        <div className="flex w-1/2 flex-col">
+          <ViewportSwitcher
+            active={viewport}
+            onChange={changeViewport}
+            fpsLevel={fpsLevel}
+          />
+          <div className="min-h-0 flex-1">
+            <ScreencastCanvas frame={latestFrame} />
           </div>
         </div>
       </div>

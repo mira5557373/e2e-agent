@@ -40,6 +40,34 @@ vi.mock("../stores/eventStore", async () => {
   return { useEventStore: store };
 });
 
+vi.mock("../hooks/useScreencast", () => ({
+  useScreencast: () => ({
+    handleFrame: vi.fn(),
+    changeViewport: vi.fn(),
+    fpsLevel: "high" as const,
+    viewport: "desktop" as const,
+  }),
+}));
+
+vi.mock("../stores/screencastStore", async () => {
+  const { create } = await import("zustand");
+  const store = create(() => ({
+    latestFrame: null,
+    viewport: "desktop",
+    fpsLevel: "high",
+    isStreaming: false,
+    bytesPerSecond: 0,
+    frameCount: 0,
+    pushFrame: vi.fn(),
+    setViewport: vi.fn(),
+    setFpsLevel: vi.fn(),
+    setStreaming: vi.fn(),
+    setBytesPerSecond: vi.fn(),
+    clear: vi.fn(),
+  }));
+  return { useScreencastStore: store };
+});
+
 const JOB = {
   id: "j1",
   project_id: "p1",
@@ -115,13 +143,24 @@ describe("LiveEditorPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the screencast placeholder", async () => {
+  it("renders ScreencastCanvas in the right panel instead of placeholder", async () => {
     const { default: LiveEditorPage } = await import(
       "../pages/LiveEditorPage"
     );
     render(<LiveEditorPage />, { wrapper: Wrapper });
 
-    expect(await screen.findByText(/live browser/i)).toBeInTheDocument();
+    expect(screen.queryByText("CDP screencast — coming in P4-M2")).not.toBeInTheDocument();
+    expect(await screen.findByText("No signal")).toBeInTheDocument();
+  });
+
+  it("renders ViewportSwitcher with Desktop and Mobile buttons", async () => {
+    const { default: LiveEditorPage } = await import(
+      "../pages/LiveEditorPage"
+    );
+    render(<LiveEditorPage />, { wrapper: Wrapper });
+
+    await screen.findByRole("button", { name: /desktop/i });
+    expect(screen.getByRole("button", { name: /mobile/i })).toBeInTheDocument();
   });
 
   it("renders tab bar with Live tab active", async () => {
