@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "./auth/AuthContext";
@@ -10,6 +11,8 @@ import { ProjectDetailPage } from "./pages/ProjectDetailPage";
 import { JobSubmitPage } from "./pages/JobSubmitPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { SettingsPage } from "./pages/SettingsPage";
+
+const LiveEditorPage = lazy(() => import("./pages/LiveEditorPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -37,6 +40,14 @@ export default function App() {
                 element={<JobSubmitPage />}
               />
               <Route path="jobs/:jobId" element={<JobDetailPage />} />
+              <Route
+                path="jobs/:jobId/live"
+                element={
+                  <Suspense fallback={<div className="p-4 text-gray-500">Loading editor...</div>}>
+                    <LiveEditorPage />
+                  </Suspense>
+                }
+              />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Routes>

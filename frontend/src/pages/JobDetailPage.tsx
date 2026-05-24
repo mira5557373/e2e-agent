@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { JobEvent } from "../api/types";
 
@@ -80,6 +80,14 @@ export function JobDetailPage() {
           {job.completed_at &&
             ` • Completed ${new Date(job.completed_at).toLocaleString()}`}
         </p>
+        {(job.status === "running" || job.status === "queued") && (
+          <Link
+            to={`/jobs/${jobId}/live`}
+            className="mt-2 inline-block rounded bg-blue-100 px-3 py-1 text-sm text-blue-700 hover:bg-blue-200"
+          >
+            Open Live Editor
+          </Link>
+        )}
       </div>
 
       <section>
