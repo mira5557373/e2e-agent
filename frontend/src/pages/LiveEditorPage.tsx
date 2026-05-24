@@ -25,6 +25,7 @@ import { useHistoryStore } from "../stores/historyStore";
 import { useHistoryPlayback } from "../hooks/useHistoryPlayback";
 import { HistoryScrubber } from "../components/HistoryScrubber";
 import { RestartButton } from "../components/RestartButton";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-800",
@@ -175,14 +176,22 @@ export default function LiveEditorPage() {
       {/* Main editor + screencast split */}
       <div className="flex min-h-0 flex-1">
         {/* Left: Monaco */}
-        <div className="flex w-1/2 flex-col border-r">
+        <div className="flex w-1/2 flex-col border-r dark:border-gray-700">
           <AgentBanner filePath={currentFilePath} connected={isConnected} />
           <div className="min-h-0 flex-1">
-            <LazyMonacoEditor
-              content={effectiveContent}
-              language="typescript"
-              onChange={isReadOnly ? undefined : handleEditorChange}
-            />
+            <ErrorBoundary
+              fallback={
+                <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                  Editor failed to load. Refresh the page.
+                </div>
+              }
+            >
+              <LazyMonacoEditor
+                content={effectiveContent}
+                language="typescript"
+                onChange={isReadOnly ? undefined : handleEditorChange}
+              />
+            </ErrorBoundary>
           </div>
         </div>
         {/* Right: Screencast */}
@@ -193,17 +202,19 @@ export default function LiveEditorPage() {
             fpsLevel={fpsLevel}
           />
           <div className="min-h-0 flex-1">
-            {frozenFrameUrl ? (
-              <div className="flex h-full w-full items-center justify-center bg-gray-900">
-                <img
-                  src={frozenFrameUrl}
-                  alt="Frozen screencast frame"
-                  className="max-h-full max-w-full object-contain"
-                />
-              </div>
-            ) : (
-              <ScreencastCanvas frame={latestFrame} />
-            )}
+            <ErrorBoundary>
+              {frozenFrameUrl ? (
+                <div className="flex h-full w-full items-center justify-center bg-gray-900">
+                  <img
+                    src={frozenFrameUrl}
+                    alt="Frozen screencast frame"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <ScreencastCanvas frame={latestFrame} />
+              )}
+            </ErrorBoundary>
           </div>
         </div>
       </div>
