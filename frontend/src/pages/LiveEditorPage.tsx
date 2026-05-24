@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useParams } from "react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useJobStream } from "../hooks/useJobStream";
 import { useEventStore } from "../stores/eventStore";
+import { useTimelineStore, type ActiveTab } from "../stores/timelineStore";
+import { buildTimelineTree } from "../lib/timeline-tree";
 import { extractHints } from "../lib/hints";
 import { AgentBanner } from "../components/AgentBanner";
 import { StatusLine } from "../components/StatusLine";
@@ -11,6 +13,11 @@ import { LazyMonacoEditor } from "../components/MonacoEditor";
 import { ConfirmationModal } from "../components/ConfirmationModal";
 import { ScreencastCanvas } from "../components/ScreencastCanvas";
 import { ViewportSwitcher } from "../components/ViewportSwitcher";
+import { CostTicker } from "../components/CostTicker";
+import { EventTimeline } from "../components/EventTimeline";
+import { TimelineFilters } from "../components/TimelineFilters";
+import { DiffView } from "../components/DiffView";
+import { ArtifactsPanel } from "../components/ArtifactsPanel";
 import { isConfirmationRequired } from "../api/events";
 import { useScreencastStore } from "../stores/screencastStore";
 import { useScreencast } from "../hooks/useScreencast";
@@ -24,12 +31,12 @@ const STATUS_COLORS: Record<string, string> = {
   awaiting_feedback: "bg-purple-100 text-purple-800",
 };
 
-const TABS = [
+const TABS: { id: ActiveTab | "history"; label: string; enabled: boolean }[] = [
   { id: "live", label: "Live", enabled: true },
-  { id: "diff", label: "Diff", enabled: false },
-  { id: "artifacts", label: "Artifacts", enabled: false },
+  { id: "diff", label: "Diff", enabled: true },
+  { id: "artifacts", label: "Artifacts", enabled: true },
   { id: "history", label: "History", enabled: false },
-] as const;
+];
 
 export default function LiveEditorPage() {
   const { jobId } = useParams<{ jobId: string }>();
@@ -46,6 +53,13 @@ export default function LiveEditorPage() {
   const setFileContent = useEventStore((s) => s.setFileContent);
   const latestFrame = useScreencastStore((s) => s.latestFrame);
   const { changeViewport, fpsLevel, viewport } = useScreencast(jobId);
+  const activeTab = useTimelineStore((s) => s.activeTab);
+  const setActiveTab = useTimelineStore((s) => s.setActiveTab);
+
+  const parentEventIds = useMemo(() => {
+    const tree = buildTimelineTree(events);
+    return tree.filter((n) => n.hasChildren).map((n) => n.event.event_id);
+  }, [events]);
 
   const pendingConfirmation = events.findLast((e) => isConfirmationRequired(e));
 
@@ -118,6 +132,7 @@ export default function LiveEditorPage() {
             {job.status}
           </span>
           <span className="text-sm text-gray-500">{job.mode}</span>
+          <CostTicker events={events} />
         </div>
         <div className="flex items-center gap-2">
           {isActive && (
@@ -164,10 +179,15 @@ export default function LiveEditorPage() {
           <button
             key={tab.id}
             role="tab"
-            aria-selected={tab.id === "live"}
+            aria-selected={activeTab === tab.id}
             disabled={!tab.enabled}
+            onClick={() =>
+              tab.enabled &&
+              tab.id !== "history" &&
+              setActiveTab(tab.id as ActiveTab)
+            }
             className={`px-4 py-2 text-sm font-medium ${
-              tab.id === "live"
+              activeTab === tab.id
                 ? "border-b-2 border-blue-500 text-blue-600"
                 : "text-gray-400"
             } ${!tab.enabled ? "cursor-not-allowed opacity-50" : ""}`}
@@ -180,29 +200,14 @@ export default function LiveEditorPage() {
       {/* Status line */}
       <StatusLine events={events} />
 
-      {/* Event timeline */}
-      <div className="max-h-48 overflow-y-auto border-t bg-white">
-        {events.length === 0 ? (
-          <p className="p-3 text-sm text-gray-500">No events yet.</p>
-        ) : (
-          <ul className="divide-y text-xs">
-            {events.map((ev) => (
-              <li
-                key={ev.event_id}
-                className="flex items-center gap-2 px-3 py-1.5"
-              >
-                <span className="text-gray-400">#{ev.seq}</span>
-                <span className="font-mono font-medium">{ev.type}</span>
-                {ev.subagent && (
-                  <span className="rounded bg-gray-100 px-1 text-gray-500">
-                    {ev.subagent}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {activeTab === "live" && (
+        <>
+          <TimelineFilters parentEventIds={parentEventIds} />
+          <EventTimeline events={events} />
+        </>
+      )}
+      {activeTab === "diff" && jobId && <DiffView jobId={jobId} />}
+      {activeTab === "artifacts" && jobId && <ArtifactsPanel jobId={jobId} />}
 
       {/* Confirmation modal */}
       {pendingConfirmation && (

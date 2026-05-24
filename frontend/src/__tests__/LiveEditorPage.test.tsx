@@ -68,6 +68,40 @@ vi.mock("../stores/screencastStore", async () => {
   return { useScreencastStore: store };
 });
 
+vi.mock("../stores/timelineStore", async () => {
+  const { create } = await import("zustand");
+  const store = create(() => ({
+    activeTab: "live" as string,
+    subagentFilters: new Set<string>(),
+    levelFilters: new Set<string>(),
+    typeFilters: new Set<string>(),
+    expandedNodes: new Set<string>(),
+    setActiveTab: vi.fn(),
+    toggleSubagent: vi.fn(),
+    toggleLevel: vi.fn(),
+    toggleType: vi.fn(),
+    toggleExpanded: vi.fn(),
+    expandAll: vi.fn(),
+    collapseAll: vi.fn(),
+    clear: vi.fn(),
+  }));
+  return { useTimelineStore: store };
+});
+
+vi.mock("@tanstack/react-virtual", () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, i) => ({
+        index: i,
+        start: i * 36,
+        size: 36,
+        key: i,
+      })),
+    getTotalSize: () => count * 36,
+    measureElement: () => {},
+  }),
+}));
+
 const JOB = {
   id: "j1",
   project_id: "p1",
@@ -183,5 +217,53 @@ describe("LiveEditorPage", () => {
     expect(
       await screen.findByRole("button", { name: /cancel/i }),
     ).toBeInTheDocument();
+  });
+
+  it("renders CostTicker in the job header", async () => {
+    const { useEventStore } = await import("../stores/eventStore");
+    useEventStore.setState({
+      events: [
+        {
+          event_id: "e1",
+          seq: 1,
+          parent_event_id: null,
+          job_id: "j1",
+          flow_id: null,
+          subagent: null,
+          timestamp: 1700000000,
+          level: "info",
+          schema_version: 1,
+          event_version: 1,
+          type: "CostUpdate",
+          total_usd: 0.42,
+          total_tokens: 1500,
+          breakdown: {},
+        },
+      ],
+    });
+    const { default: LiveEditorPage } = await import("../pages/LiveEditorPage");
+    render(<LiveEditorPage />, { wrapper: Wrapper });
+    expect(await screen.findByText("$0.42")).toBeInTheDocument();
+  });
+
+  it("renders Diff tab as enabled", async () => {
+    const { default: LiveEditorPage } = await import("../pages/LiveEditorPage");
+    render(<LiveEditorPage />, { wrapper: Wrapper });
+    const diffTab = await screen.findByRole("tab", { name: /diff/i });
+    expect(diffTab).not.toBeDisabled();
+  });
+
+  it("renders Artifacts tab as enabled", async () => {
+    const { default: LiveEditorPage } = await import("../pages/LiveEditorPage");
+    render(<LiveEditorPage />, { wrapper: Wrapper });
+    const artTab = await screen.findByRole("tab", { name: /artifacts/i });
+    expect(artTab).not.toBeDisabled();
+  });
+
+  it("keeps History tab disabled", async () => {
+    const { default: LiveEditorPage } = await import("../pages/LiveEditorPage");
+    render(<LiveEditorPage />, { wrapper: Wrapper });
+    const histTab = await screen.findByRole("tab", { name: /history/i });
+    expect(histTab).toBeDisabled();
   });
 });
