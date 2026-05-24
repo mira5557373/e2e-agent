@@ -69,4 +69,48 @@ describe("ConfirmationModal", () => {
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
+
+  it("traps focus within modal — Tab cycles through buttons", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <ConfirmationModal
+        prompt="Continue?"
+        options={["continue", "cancel"]}
+        onSelect={onSelect}
+      />,
+    );
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[0]).toHaveFocus();
+    await user.tab();
+    expect(buttons[1]).toHaveFocus();
+    await user.tab();
+    expect(buttons[0]).toHaveFocus();
+  });
+
+  it("closes on Escape key", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <ConfirmationModal
+        prompt="Continue?"
+        options={["continue", "cancel"]}
+        onSelect={onSelect}
+        onDismiss={() => onSelect("__dismiss")}
+      />,
+    );
+    await user.keyboard("{Escape}");
+    expect(onSelect).toHaveBeenCalledWith("__dismiss");
+  });
+
+  it("auto-focuses the first button on mount", async () => {
+    render(
+      <ConfirmationModal
+        prompt="Continue?"
+        options={["continue", "cancel"]}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole("button")[0]).toHaveFocus();
+  });
 });
