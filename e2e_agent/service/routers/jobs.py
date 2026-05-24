@@ -24,6 +24,8 @@ from e2e_agent.service.enums import JobStatus
 from e2e_agent.service.models import ArtifactMeta, EventRow, Job
 from e2e_agent.service.routers.deps import load_user_job
 from e2e_agent.service.routers.schemas import (
+    ArtifactItemResponse,
+    ArtifactListResponse,
     CancelResponse,
     EventListResponse,
     EventResponse,
@@ -215,6 +217,30 @@ def _verify_hmac(body: bytes, signature: str, key: bytes, max_age: int = 600) ->
         return False
     expected = _hmac.new(key, f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
     return _hmac.compare_digest(sig, expected)
+
+
+@jobs_router.get("/jobs/{job_id}/artifacts")
+async def list_artifacts(
+    job_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+    config: ConfigDep,
+) -> ArtifactListResponse:
+    job, _ = await load_user_job(job_id, user, db)
+    stmt = select(ArtifactMeta).where(ArtifactMeta.job_id == job.id)
+    result = await db.execute(stmt)
+    artifacts = result.scalars().all()
+    items = [
+        ArtifactItemResponse(
+            id=str(a.id),
+            kind=a.kind,
+            size_bytes=a.size_bytes,
+            content_type=a.content_type,
+            url=_generate_signed_url(config, a.s3_key),
+        )
+        for a in artifacts
+    ]
+    return ArtifactListResponse(artifacts=items)
 
 
 @jobs_router.get("/jobs/{job_id}/artifacts/{name}")

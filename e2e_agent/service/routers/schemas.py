@@ -203,6 +203,18 @@ class AuthResponse(BaseModel):
     user: AuthUserResponse
 
 
+class ArtifactItemResponse(BaseModel):
+    id: str
+    kind: str
+    size_bytes: int
+    content_type: str
+    url: str
+
+
+class ArtifactListResponse(BaseModel):
+    artifacts: list[ArtifactItemResponse]
+
+
 def project_response_from_model(project: Project) -> ProjectResponse:
     """Convert a SQLAlchemy Project model to a ProjectResponse schema."""
     return ProjectResponse(
