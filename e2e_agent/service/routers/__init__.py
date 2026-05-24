@@ -47,7 +47,12 @@ from e2e_agent.service.routers.schemas import (
     job_response_from_model,
     project_response_from_model,
 )
-from e2e_agent.service.routers.screencast import screencast_router
+from e2e_agent.service.routers.screencast import (
+    SCREENCAST_CTRL_PREFIX,
+    ScreencastConfigRequest,
+    ScreencastConfigResponse,
+    screencast_router,
+)
 from e2e_agent.service.routers.stream import stream_router
 
 __all__ = [
@@ -76,6 +81,9 @@ __all__ = [
     "QuotaUsageResponse",
     "RegisterRequest",
     "ResumeResponse",
+    "SCREENCAST_CTRL_PREFIX",
+    "ScreencastConfigRequest",
+    "ScreencastConfigResponse",
     "admin_router",
     "auth_router",
     "check_artifact_storage",

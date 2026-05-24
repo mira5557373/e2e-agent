@@ -26,12 +26,17 @@ from e2e_agent.service.workers.lifecycle import (
     mark_running,
 )
 from e2e_agent.service.workers.relay import EVENTS_CHANNEL_PREFIX, EventRelay, serialize_event
+from e2e_agent.service.workers.screencast_ctrl import (
+    FPS_LEVEL_MAP,
+    ScreencastControlWatcher,
+)
 
 __all__ = [
     "CANCEL_KEY_PREFIX",
     "CANCEL_TTL",
     "EVENTS_CHANNEL_PREFIX",
     "EventRelay",
+    "FPS_LEVEL_MAP",
     "HEARTBEAT_PREFIX",
     "Heartbeat",
     "JOB_QUEUE",
@@ -49,6 +54,7 @@ __all__ = [
     "mark_job_crashed",
     "mark_running",
     "request_cancel",
+    "ScreencastControlWatcher",
     "serialize_event",
     "watch_cancel",
 ]

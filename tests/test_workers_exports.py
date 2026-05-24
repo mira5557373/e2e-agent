@@ -22,6 +22,7 @@ EXPECTED_EXPORTS = {
     "CANCEL_TTL",
     "EVENTS_CHANNEL_PREFIX",
     "EventRelay",
+    "FPS_LEVEL_MAP",
     "HEARTBEAT_PREFIX",
     "Heartbeat",
     "JOB_QUEUE",
@@ -39,6 +40,7 @@ EXPECTED_EXPORTS = {
     "mark_job_crashed",
     "mark_running",
     "request_cancel",
+    "ScreencastControlWatcher",
     "serialize_event",
     "watch_cancel",
 }
