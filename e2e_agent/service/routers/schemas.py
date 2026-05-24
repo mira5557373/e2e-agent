@@ -222,6 +222,12 @@ class DiffResponse(BaseModel):
     is_repair: bool
 
 
+class FileAtResponse(BaseModel):
+    path: str
+    event_seq: int
+    event_type: str
+
+
 def project_response_from_model(project: Project) -> ProjectResponse:
     """Convert a SQLAlchemy Project model to a ProjectResponse schema."""
     return ProjectResponse(
