@@ -139,7 +139,55 @@ describe("EventTimeline", () => {
       ev("e2", "DraftStarted", "e1"),
     ];
     render(<EventTimeline events={events} />);
-    const items = screen.getAllByRole("listitem");
+    const items = screen.getAllByRole("treeitem");
     expect(items.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("has role=tree on the list container", async () => {
+    const { EventTimeline } = await import("../components/EventTimeline");
+    render(<EventTimeline events={[ev("e1", "JobStarted")]} />);
+    expect(screen.getByRole("tree")).toBeInTheDocument();
+  });
+
+  it("items have role=treeitem", async () => {
+    const { EventTimeline } = await import("../components/EventTimeline");
+    render(<EventTimeline events={[ev("e1", "JobStarted")]} />);
+    expect(screen.getByRole("treeitem")).toBeInTheDocument();
+  });
+
+  it("ArrowDown moves focus to next item", async () => {
+    const user = userEvent.setup();
+    const { EventTimeline } = await import("../components/EventTimeline");
+    const events = [ev("e1", "JobStarted"), ev("e2", "FlowStarted")];
+    render(<EventTimeline events={events} />);
+    const items = screen.getAllByRole("treeitem");
+    items[0].focus();
+    await user.keyboard("{ArrowDown}");
+    expect(items[1]).toHaveFocus();
+  });
+
+  it("ArrowUp moves focus to previous item", async () => {
+    const user = userEvent.setup();
+    const { EventTimeline } = await import("../components/EventTimeline");
+    const events = [ev("e1", "JobStarted"), ev("e2", "FlowStarted")];
+    render(<EventTimeline events={events} />);
+    const items = screen.getAllByRole("treeitem");
+    items[1].focus();
+    await user.keyboard("{ArrowUp}");
+    expect(items[0]).toHaveFocus();
+  });
+
+  it("Enter toggles expand on parent node", async () => {
+    const user = userEvent.setup();
+    const { EventTimeline } = await import("../components/EventTimeline");
+    const events = [
+      ev("e1", "JobStarted"),
+      ev("e2", "FlowStarted", "e1"),
+    ];
+    render(<EventTimeline events={events} />);
+    const items = screen.getAllByRole("treeitem");
+    items[0].focus();
+    await user.keyboard("{Enter}");
+    expect(mockToggleExpanded).toHaveBeenCalledWith("e1");
   });
 });

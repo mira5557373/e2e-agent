@@ -68,6 +68,30 @@ export function EventTimeline({ events }: EventTimelineProps) {
     scrollToBottom();
   }, [events.length, scrollToBottom]);
 
+  const handleItemKeyDown = useCallback(
+    (e: React.KeyboardEvent, index: number, node: TimelineNode) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = parentRef.current?.querySelector(
+          `[data-index="${index + 1}"]`,
+        ) as HTMLElement | null;
+        next?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = parentRef.current?.querySelector(
+          `[data-index="${index - 1}"]`,
+        ) as HTMLElement | null;
+        prev?.focus();
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (node.hasChildren) {
+          toggleExpanded(node.event.event_id);
+        }
+      }
+    },
+    [toggleExpanded],
+  );
+
   if (events.length === 0) {
     return <p className="p-3 text-sm text-gray-500">No events yet.</p>;
   }
@@ -75,7 +99,8 @@ export function EventTimeline({ events }: EventTimelineProps) {
   return (
     <div ref={parentRef} className="max-h-64 overflow-y-auto bg-white dark:bg-gray-900">
       <ul
-        role="list"
+        role="tree"
+        aria-label="Event timeline"
         style={{
           height: `${virtualizer.getTotalSize()}px`,
           position: "relative",
@@ -88,9 +113,12 @@ export function EventTimeline({ events }: EventTimelineProps) {
           return (
             <li
               key={ev.event_id}
-              role="listitem"
+              role="treeitem"
+              tabIndex={0}
+              aria-expanded={node.hasChildren ? expandedNodes.has(ev.event_id) : undefined}
               data-index={vItem.index}
               ref={virtualizer.measureElement}
+              onKeyDown={(e) => handleItemKeyDown(e, vItem.index, node)}
               style={{
                 position: "absolute",
                 top: 0,
@@ -98,7 +126,7 @@ export function EventTimeline({ events }: EventTimelineProps) {
                 width: "100%",
                 transform: `translateY(${vItem.start}px)`,
               }}
-              className="border-b px-3 py-1.5 text-xs dark:border-gray-700 dark:text-gray-300"
+              className="border-b px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400 dark:border-gray-700 dark:text-gray-300"
             >
               <div
                 className="flex items-center gap-2"
