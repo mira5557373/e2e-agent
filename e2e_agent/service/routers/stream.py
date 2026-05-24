@@ -37,11 +37,13 @@ async def _send_missed_events(
     total = count_result.scalar() or 0
 
     if total > MAX_BATCH_SIZE:
-        await websocket.send_json({
-            "type": "EventStreamReset",
-            "reason": "too_many_events",
-            "snapshot_url": f"/api/jobs/{job_id}/events",
-        })
+        await websocket.send_json(
+            {
+                "type": "EventStreamReset",
+                "reason": "too_many_events",
+                "snapshot_url": f"/api/jobs/{job_id}/events",
+            }
+        )
         return
 
     stmt = (

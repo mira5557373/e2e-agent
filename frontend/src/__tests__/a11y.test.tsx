@@ -104,7 +104,7 @@ describe("Accessibility (axe)", () => {
 
   it("ErrorBoundary fallback is axe-clean", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    function Boom() {
+    function Boom(): React.ReactNode {
       throw new Error("test");
     }
     const { ErrorBoundary } = await import("../components/ErrorBoundary");

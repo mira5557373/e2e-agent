@@ -1,12 +1,16 @@
 // @vitest-environment node
+/// <reference types="node" />
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "fs";
-import { resolve } from "path";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dir = dirname(fileURLToPath(import.meta.url));
 
 describe("Bundle split verification", () => {
   it("Monaco lazy wrapper uses React.lazy with Suspense", () => {
     const content = readFileSync(
-      resolve(__dirname, "../components/MonacoEditor.tsx"),
+      resolve(__dir, "../components/MonacoEditor.tsx"),
       "utf-8",
     );
     expect(content).toContain("lazy(");
@@ -14,14 +18,14 @@ describe("Bundle split verification", () => {
   });
 
   it("App.tsx lazy-loads LiveEditorPage", () => {
-    const content = readFileSync(resolve(__dirname, "../App.tsx"), "utf-8");
+    const content = readFileSync(resolve(__dir, "../App.tsx"), "utf-8");
     expect(content).toContain(
       'lazy(() => import("./pages/LiveEditorPage"))',
     );
   });
 
   it("LiveEditorPage is not statically imported in App.tsx", () => {
-    const content = readFileSync(resolve(__dirname, "../App.tsx"), "utf-8");
+    const content = readFileSync(resolve(__dir, "../App.tsx"), "utf-8");
     expect(content).not.toMatch(
       /import\s+.*LiveEditorPage.*from\s+["']\.\/pages\/LiveEditorPage["']/,
     );

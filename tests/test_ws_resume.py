@@ -148,9 +148,7 @@ class TestWebSocketResume:
         job_id, token = ws_job
         client, _ = _enter_test_client(api_app)
         try:
-            with client.websocket_connect(
-                f"/api/jobs/{job_id}/stream?token={token}"
-            ) as ws:
+            with client.websocket_connect(f"/api/jobs/{job_id}/stream?token={token}") as ws:
                 ws.send_json({"type": "Hello", "last_seq": 0})
                 data = ws.receive_json()
                 assert data["type"] == "EventBatch"
@@ -163,9 +161,7 @@ class TestWebSocketResume:
         job_id, token = ws_job_with_events
         client, _ = _enter_test_client(api_app)
         try:
-            with client.websocket_connect(
-                f"/api/jobs/{job_id}/stream?token={token}"
-            ) as ws:
+            with client.websocket_connect(f"/api/jobs/{job_id}/stream?token={token}") as ws:
                 ws.send_json({"type": "Hello", "last_seq": 2})
                 data = ws.receive_json()
                 assert data["type"] == "EventBatch"
@@ -179,9 +175,7 @@ class TestWebSocketResume:
         job_id, token = ws_job_past_end
         client, _ = _enter_test_client(api_app)
         try:
-            with client.websocket_connect(
-                f"/api/jobs/{job_id}/stream?token={token}"
-            ) as ws:
+            with client.websocket_connect(f"/api/jobs/{job_id}/stream?token={token}") as ws:
                 ws.send_json({"type": "Hello", "last_seq": 999})
                 data = ws.receive_json()
                 assert data["type"] == "EventBatch"
@@ -194,9 +188,7 @@ class TestWebSocketResume:
         job_id, token = ws_job_many_events
         client, _ = _enter_test_client(api_app)
         try:
-            with client.websocket_connect(
-                f"/api/jobs/{job_id}/stream?token={token}"
-            ) as ws:
+            with client.websocket_connect(f"/api/jobs/{job_id}/stream?token={token}") as ws:
                 ws.send_json({"type": "Hello", "last_seq": 0})
                 data = ws.receive_json()
                 assert data["type"] == "EventStreamReset"
@@ -205,16 +197,12 @@ class TestWebSocketResume:
         finally:
             client.__exit__(None, None, None)
 
-    def test_screencast_frames_excluded_from_batch(
-        self, api_app, ws_job_with_screencast
-    ):
+    def test_screencast_frames_excluded_from_batch(self, api_app, ws_job_with_screencast):
         """ScreencastFrame events are excluded from the EventBatch replay."""
         job_id, token = ws_job_with_screencast
         client, _ = _enter_test_client(api_app)
         try:
-            with client.websocket_connect(
-                f"/api/jobs/{job_id}/stream?token={token}"
-            ) as ws:
+            with client.websocket_connect(f"/api/jobs/{job_id}/stream?token={token}") as ws:
                 ws.send_json({"type": "Hello", "last_seq": 0})
                 data = ws.receive_json()
                 assert data["type"] == "EventBatch"
