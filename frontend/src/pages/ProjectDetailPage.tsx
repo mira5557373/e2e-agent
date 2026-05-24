@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
+import { TemplateSaveModal } from "../components/TemplateSaveModal";
+import { TemplateList } from "../components/TemplateList";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-800",
@@ -26,6 +29,11 @@ export function ProjectDetailPage() {
     enabled: !!projectId,
   });
 
+  const navigate = useNavigate();
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [applyTemplateId, setApplyTemplateId] = useState<string | null>(null);
+  const [applyPat, setApplyPat] = useState("");
+
   if (projectQ.isLoading) return <p className="text-gray-500">Loading...</p>;
   if (projectQ.error) return <p className="text-red-600">Project not found</p>;
 
@@ -39,12 +47,20 @@ export function ProjectDetailPage() {
           <h1 className="text-2xl font-bold">{project.git_url}</h1>
           <p className="mt-1 text-sm text-gray-500">{project.base_url}</p>
         </div>
-        <Link
-          to={`/projects/${projectId}/submit`}
-          className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
-        >
-          New job
-        </Link>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setShowSaveModal(true)}
+            className="rounded border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+          >
+            Save as template
+          </button>
+          <Link
+            to={`/projects/${projectId}/submit`}
+            className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+          >
+            New job
+          </Link>
+        </div>
       </div>
 
       <section>
@@ -96,6 +112,56 @@ export function ProjectDetailPage() {
           ))}
         </div>
       </section>
+
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">Templates</h2>
+        <TemplateList onApply={(tid) => setApplyTemplateId(tid)} />
+      </section>
+
+      {showSaveModal && (
+        <TemplateSaveModal
+          project={project}
+          onClose={() => setShowSaveModal(false)}
+        />
+      )}
+      {applyTemplateId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl">
+            <h2 className="mb-3 text-lg font-semibold">Create Project from Template</h2>
+            <label htmlFor="apply-pat" className="block text-sm font-medium text-gray-700">
+              PAT (Personal Access Token)
+            </label>
+            <input
+              id="apply-pat"
+              type="password"
+              value={applyPat}
+              onChange={(e) => setApplyPat(e.target.value)}
+              className="mt-1 w-full rounded border px-3 py-1.5 text-sm"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => { setApplyTemplateId(null); setApplyPat(""); }}
+                className="rounded px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={!applyPat.trim()}
+                onClick={() => {
+                  api
+                    .createProjectFromTemplate(applyTemplateId, applyPat)
+                    .then((p) => navigate(`/projects/${p.id}`))
+                    .catch(() => {})
+                    .finally(() => { setApplyTemplateId(null); setApplyPat(""); });
+                }}
+                className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                Create
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
