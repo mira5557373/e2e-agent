@@ -1,43 +1,13 @@
 {
   "pass": 1,
   "critical_gaps": 0,
-  "architectural_gaps": 1,
-  "important_gaps": 3,
-  "minor_gaps": 0,
-  "deferred_gaps": 4,
-  "total_gaps_found": 22,
-  "gaps_fixed_this_pass": 14,
+  "architectural_gaps": 2,
+  "important_gaps": 2,
+  "minor_gaps": 6,
+  "deferred_gaps": 1,
+  "total_gaps_found": 16,
+  "gaps_fixed_this_pass": 6,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true,
-  "details": {
-    "fixed": [
-      "🔴-mechanical: FailureClassified modification instruction clarified as edit-existing, not add-new",
-      "🔴-mechanical: TypedJobEvent union update now has explicit code block with all members",
-      "🔴-mechanical: LiveEditorPage test BASE_EVENT constant now defined in test additions",
-      "🔴-mechanical: Backend schema imports (ArtifactItemResponse, ArtifactListResponse, DiffResponse) shown as explicit import lines",
-      "🔴-mechanical: Backend diff endpoint path derivation fixed (was parsing s3_key, now uses artifact kind)",
-      "🔴-mechanical: Backend test fixtures changed from sync asyncio.get_event_loop() to proper async fixtures",
-      "🔴-architectural: EventTimeline now builds tree from ALL events then filters the visible flat list, preserving parent-child hierarchy",
-      "🔴-architectural: EventTimeline uses measureElement for dynamic row heights (FailureCard rows are taller)",
-      "🔵-minor: CostTicker breakdown popup now has role='tooltip' for ARIA compliance",
-      "🔵-minor: EventTimeline now auto-scrolls to bottom when new events arrive",
-      "🔵-minor: typeFilters left in store for future use, documented as intentionally deferred from UI",
-      "🔵-minor: Backend test async fixture patterns aligned with pytest-asyncio conventions"
-    ],
-    "remaining_architectural": [
-      "EventTimeline filter-after-flatten approach loses ancestor context: when subagent filter hides a parent FlowStarted event, its children appear as roots. Full ancestor-inclusive filtering would require a recursive tree walk. Deferred — correct behavior for P4 is sufficient, full tree-walk filter is polish."
-    ],
-    "remaining_important": [
-      "Backend diff endpoint returns stub content (original=None, modified=signed_url) — full implementation requires coordinator changes to store prior-green content as artifact during repair. Documented as future backend wiring, not a frontend blocker.",
-      "CostTicker hover test uses userEvent.hover() which may be unreliable in jsdom — consider fireEvent.mouseEnter as fallback if tests flake.",
-      "No elapsed time display in job header per spec §10.2 layout — deferred to p4-m4-history-controls where run controls are also scoped."
-    ],
-    "deferred": [
-      "🟢 ArtifactsPanel emoji icons — use proper SVG icons in p4-m5-polish",
-      "🟢 Tab buttons missing detailed ARIA state labels — polish in p4-m5",
-      "🟢 DiffView first-run shows empty left pane instead of 'New file' label — polish in p4-m5",
-      "🟢 CostUpdate/FileDiff not yet added to root __init__.py __all__ — polish"
-    ]
-  }
+  "converged": true
 }
