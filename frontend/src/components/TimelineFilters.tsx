@@ -21,6 +21,7 @@ export function TimelineFilters({ parentEventIds }: TimelineFiltersProps) {
         <button
           key={sa}
           onClick={() => toggleSubagent(sa)}
+          aria-pressed={subagentFilters.has(sa)}
           className={`rounded px-2 py-0.5 ${
             subagentFilters.has(sa)
               ? "bg-blue-500 text-white"
@@ -35,6 +36,7 @@ export function TimelineFilters({ parentEventIds }: TimelineFiltersProps) {
         <button
           key={lv}
           onClick={() => toggleLevel(lv)}
+          aria-pressed={levelFilters.has(lv)}
           className={`rounded px-2 py-0.5 ${
             levelFilters.has(lv)
               ? "bg-blue-500 text-white"

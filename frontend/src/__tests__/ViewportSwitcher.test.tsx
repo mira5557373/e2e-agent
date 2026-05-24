@@ -37,6 +37,12 @@ describe("ViewportSwitcher", () => {
     expect(onChange).toHaveBeenCalledWith("desktop");
   });
 
+  it("active viewport button has aria-pressed=true", () => {
+    render(<ViewportSwitcher active="desktop" onChange={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /desktop/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /mobile/i })).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("displays FPS level badge when provided", () => {
     render(
       <ViewportSwitcher active="desktop" onChange={vi.fn()} fpsLevel="medium" />,

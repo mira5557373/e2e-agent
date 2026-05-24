@@ -24,6 +24,7 @@ export function ViewportSwitcher({
           <button
             key={mode}
             onClick={() => onChange(mode)}
+            aria-pressed={active === mode}
             className={`px-3 py-1 text-xs font-medium transition-colors ${
               active === mode
                 ? "bg-blue-600 text-white"

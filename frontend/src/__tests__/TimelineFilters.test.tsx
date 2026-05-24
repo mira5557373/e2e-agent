@@ -51,6 +51,22 @@ describe("TimelineFilters", () => {
     expect(screen.getByRole("button", { name: /^warn$/i })).toBeInTheDocument();
   });
 
+  it("subagent buttons have aria-pressed", async () => {
+    const { TimelineFilters } = await import("../components/TimelineFilters");
+    render(<TimelineFilters parentEventIds={[]} />);
+    const coordBtn = screen.getByRole("button", { name: /coordinator/i });
+    expect(coordBtn).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("active subagent button has aria-pressed=true", async () => {
+    const { useTimelineStore } = await import("../stores/timelineStore");
+    useTimelineStore.setState({ subagentFilters: new Set(["coordinator"]) });
+    const { TimelineFilters } = await import("../components/TimelineFilters");
+    render(<TimelineFilters parentEventIds={[]} />);
+    const coordBtn = screen.getByRole("button", { name: /coordinator/i });
+    expect(coordBtn).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("renders expand/collapse buttons", async () => {
     const user = userEvent.setup();
     const { TimelineFilters } = await import("../components/TimelineFilters");
