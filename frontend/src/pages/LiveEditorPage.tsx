@@ -24,6 +24,7 @@ import { useScreencast } from "../hooks/useScreencast";
 import { useHistoryStore } from "../stores/historyStore";
 import { useHistoryPlayback } from "../hooks/useHistoryPlayback";
 import { HistoryScrubber } from "../components/HistoryScrubber";
+import { RestartButton } from "../components/RestartButton";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-800",
@@ -158,6 +159,7 @@ export default function LiveEditorPage() {
           <CostTicker events={events} />
         </div>
         <div className="flex items-center gap-2">
+          <RestartButton jobId={jobId!} jobStatus={job.status} />
           {isActive && (
             <button
               className="rounded bg-red-100 px-3 py-1 text-sm text-red-700 hover:bg-red-200"
