@@ -87,3 +87,22 @@ export interface ScreencastConfigRequest {
 export interface ScreencastConfigResponse {
   status: string;
 }
+
+export interface ArtifactItem {
+  id: string;
+  kind: string;
+  size_bytes: number;
+  content_type: string;
+  url: string;
+}
+
+export interface ArtifactListResponse {
+  artifacts: ArtifactItem[];
+}
+
+export interface DiffContentResponse {
+  path: string;
+  original: string | null;
+  modified: string;
+  is_repair: boolean;
+}

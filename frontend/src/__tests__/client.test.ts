@@ -194,3 +194,66 @@ describe("editor API methods", () => {
     );
   });
 });
+
+describe("artifacts and diff API methods", () => {
+  let originalFetch: typeof globalThis.fetch;
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("getJobArtifacts fetches artifact list", async () => {
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    client.setToken("test-token");
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          artifacts: [
+            { id: "a1", kind: "trace", size_bytes: 1024, content_type: "application/zip", url: "https://s3.example.com/trace.zip" },
+          ],
+        }),
+    } as Response);
+
+    const result = await client.getJobArtifacts("j1");
+    expect(result.artifacts).toHaveLength(1);
+    expect(result.artifacts[0].kind).toBe("trace");
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/jobs/j1/artifacts",
+      expect.anything(),
+    );
+  });
+
+  it("getJobDiff fetches diff content", async () => {
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    client.setToken("test-token");
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          path: "tests/login.spec.ts",
+          original: "old content",
+          modified: "new content",
+          is_repair: true,
+        }),
+    } as Response);
+
+    const result = await client.getJobDiff("j1");
+    expect(result.path).toBe("tests/login.spec.ts");
+    expect(result.original).toBe("old content");
+    expect(result.modified).toBe("new content");
+    expect(result.is_repair).toBe(true);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/jobs/j1/diff",
+      expect.anything(),
+    );
+  });
+});

@@ -1,5 +1,7 @@
 import type {
+  ArtifactListResponse,
   AuthResponse,
+  DiffContentResponse,
   EventListResponse,
   FileContentResponse,
   HintsResponse,
@@ -136,6 +138,14 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify(config),
     });
+  }
+
+  getJobArtifacts(jobId: string): Promise<ArtifactListResponse> {
+    return this.request(`/api/jobs/${jobId}/artifacts`);
+  }
+
+  getJobDiff(jobId: string): Promise<DiffContentResponse> {
+    return this.request(`/api/jobs/${jobId}/diff`);
   }
 }
 
