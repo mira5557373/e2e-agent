@@ -1,51 +1,45 @@
 {
-  "milestone": "p4-m4-history-controls",
-  "reviewed_files": 30,
+  "pass": 1,
   "critical_gaps": 0,
+  "architectural_gaps": 0,
   "important_gaps": 0,
-  "architectural_gaps": 3,
+  "minor_gaps": 7,
+  "deferred_gaps": 2,
+  "total_gaps_found": 24,
+  "gaps_fixed_this_pass": 15,
   "tests_green": true,
   "lint_clean": true,
-  "fixes_applied": [
-    {
-      "severity": "critical",
-      "file": "frontend/src/stores/historyStore.ts",
-      "description": "seekTo sets isPlaying=false, breaking auto-advance in useHistoryPlayback. Added advanceTo action that updates frozenSeq without stopping playback."
-    },
-    {
-      "severity": "critical",
-      "file": "frontend/src/hooks/useHistoryPlayback.ts",
-      "description": "Auto-advance interval used seekTo (which pauses) instead of advanceTo. Playback stopped after one step. Switched to advanceTo."
-    },
-    {
-      "severity": "important",
-      "file": "frontend/src/components/MonacoEditorInner.tsx",
-      "description": "readOnly hardcoded to false. Editor remained editable in history mode even though onChange is not passed. Changed to derive readOnly from !onChange."
-    },
-    {
-      "severity": "important",
-      "file": "frontend/src/__tests__/historyStore.test.ts",
-      "description": "Added test for advanceTo: verifies frozenSeq updates without stopping playback."
-    },
-    {
-      "severity": "important",
-      "file": "frontend/src/__tests__/useHistoryPlayback.test.ts",
-      "description": "Updated mock store and assertion to use advanceTo instead of seekTo for auto-advance."
-    },
-    {
-      "severity": "important",
-      "file": "frontend/src/__tests__/HistoryScrubber.test.tsx",
-      "description": "Updated mock store to include advanceTo."
-    },
-    {
-      "severity": "important",
-      "file": "frontend/src/__tests__/LiveEditorPage.test.tsx",
-      "description": "Updated mock store to include advanceTo."
-    }
-  ],
-  "architectural_gaps_detail": [
-    "jobs.py:201 — submit_feedback sets completed_at for AWAITING_FEEDBACK status (pre-existing, not in p4-m4 scope)",
-    "useHistoryPlayback.ts:46-48 — as-any casts for ScreencastFrame event fields (artifact_url, jpeg_base64) bypass TypeScript safety; event type union should include these fields",
-    "jobs.py:358 — _generate_signed_url is a placeholder stub without AWS SigV4 (pre-existing, known P4 simplification)"
-  ]
+  "converged": true,
+  "details": {
+    "fixed": [
+      "CRITICAL: Missing EventStreamReset handling — spec §10.7 says resume can yield EventBatch OR EventStreamReset. Added count check in stream.py, EventStreamReset response, frontend onStreamReset callback, and backend test.",
+      "CRITICAL: a11y.test.tsx syntax error — 'type ActiveTab = \"live\"' in mock return is invalid TypeScript. Fixed to plain object return.",
+      "IMPORTANT: EventTimeline keyboard tests referenced undeclared ev() helper and mockToggleExpanded. Added full test setup code.",
+      "IMPORTANT: FailureCard dark mode changes listed in Task 3 Files but no code shown. Added specific class changes for all elements.",
+      "IMPORTANT: AgentBanner dark mode changes listed in Task 3 Files but no code shown. Added specific class changes for container, file path, label, and waiting text.",
+      "IMPORTANT: TimelineFilters dark mode — 'Apply the same dark variant to LEVELS buttons and expand/collapse buttons' was vague. Replaced with specific class changes for each button.",
+      "IMPORTANT: HistoryScrubber dark mode — 'Change the step buttons' was vague. Replaced with specific line-by-line class changes for step backward, step forward, and speed buttons.",
+      "IMPORTANT: bundle-perf.test.ts used fs module in jsdom environment. Added @vitest-environment node pragma and resolve() for paths.",
+      "IMPORTANT: bundle-perf BandwidthMonitor test checked hardcoded constant instead of accessing monitor instance. Changed to check monitor.highThreshold.",
+      "IMPORTANT: Added third bundle verification test — LiveEditorPage is not statically imported in App.tsx.",
+      "MINOR: Task 3 step numbering corrected after inserting FailureCard and AgentBanner steps.",
+      "MINOR: Task 3 commit command missing FailureCard.tsx and AgentBanner.tsx in git add. Fixed.",
+      "MINOR: Task 7 test count updated from 4 to 5 after adding EventStreamReset test.",
+      "MINOR: ws.ts connect() signature updated with onStreamReset callback parameter.",
+      "MINOR: ws.ts class added onStreamReset private field."
+    ],
+    "remaining_minor": [
+      "HistoryScrubber aria-valuemin/aria-valuemax redundant with native min/max on input[type=range]. Harmless.",
+      "themeStore test matchMedia mock at module level — could interfere with parallel tests. Low risk with Vitest file isolation.",
+      "ErrorBoundary test 'try again' uses rerender pattern that may be fragile with React 19 class component setState.",
+      "ws.ts tests use setTimeout for async assertions — fragile but functional. Could use vi.advanceTimersByTime.",
+      "Missing test for themeStore system theme change listener (media query change event).",
+      "Spec says 'verified via Lighthouse' for Monaco bundle check — plan uses static file content check instead. Acceptable for CI.",
+      "Missing dark mode for index.html body — could cause flash of white on initial load in dark mode."
+    ],
+    "deferred": [
+      "Dark mode for non-editor pages (LoginPage, RegisterPage, ProjectListPage, ProjectDetailPage, SettingsPage, JobDetailPage, JobSubmitPage) — spec §10.8 says 'the live editor itself targets WCAG AA', so other pages are lower priority.",
+      "Theme preference saved per-user (account) vs per-browser (localStorage) — localStorage is reasonable for v1, per-account persistence deferred to v2."
+    ]
+  }
 }
