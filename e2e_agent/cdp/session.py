@@ -61,6 +61,9 @@ class ScreencastSession:
     def frames_dropped(self) -> int:
         return self._buffer.frames_dropped
 
+    def set_fps(self, fps: float) -> None:
+        self._buffer.set_max_fps(fps)
+
     async def start(self) -> ToolResult[ScreencastStartResult]:
         if self._active:
             return ToolResult(

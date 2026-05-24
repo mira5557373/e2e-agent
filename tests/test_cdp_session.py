@@ -332,3 +332,27 @@ class TestScreencastSessionErrors:
         # Verify handler was re-registered after restart
         handlers = mock_cdp._handlers.get("Page.screencastFrame", [])
         assert len(handlers) == 1
+
+
+class TestScreencastSessionDynamicFps:
+    @pytest.mark.asyncio
+    async def test_set_fps_delegates_to_frame_buffer(self, mock_cdp, redactor):
+        """set_fps updates the underlying FrameBuffer's max FPS."""
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        config = ScreencastConfig(max_fps=2.0)
+        session = ScreencastSession(client=mock_cdp, config=config, bus=bus, page_id="p1")
+        await session.start()
+
+        session.set_fps(10.0)
+
+        # The FrameBuffer's min interval should now be 0.1s (10 FPS)
+        assert session._buffer._min_interval == pytest.approx(0.1)
+
+    @pytest.mark.asyncio
+    async def test_set_fps_on_inactive_session_still_works(self, mock_cdp, redactor):
+        """set_fps can be called even before start — pre-configures the buffer."""
+        bus = EventBus(job_id="sc-test", redactor=redactor)
+        config = ScreencastConfig(max_fps=2.0)
+        session = ScreencastSession(client=mock_cdp, config=config, bus=bus, page_id="p1")
+        session.set_fps(5.0)
+        assert session._buffer._min_interval == pytest.approx(0.2)
