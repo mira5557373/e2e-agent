@@ -162,6 +162,15 @@ class TestCdpPerfStub:
         assert "not yet implemented" in result.error
 
 
+class TestScreencastSessionRegistry:
+    def test_register_returns_sessions_dict(self):
+        """register_cdp_screencast_tools returns the sessions dict."""
+        registry = ToolRegistry()
+        sessions = register_cdp_screencast_tools(registry)
+        assert isinstance(sessions, dict)
+        assert len(sessions) == 0
+
+
 class TestCdpToolRegistration:
     def test_all_three_tools_registered(self, cdp_registry):
         tools = cdp_registry.list_group(ToolGroup.CDP)

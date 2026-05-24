@@ -15,7 +15,7 @@ from e2e_agent.types import ToolResult
 __all__ = ["register_cdp_screencast_tools"]
 
 
-def register_cdp_screencast_tools(registry: ToolRegistry) -> None:
+def register_cdp_screencast_tools(registry: ToolRegistry) -> dict[str, ScreencastSession]:
     """Register CDP screencast tools (P2) into a ToolRegistry."""
     sessions: dict[str, ScreencastSession] = {}
 
@@ -95,3 +95,4 @@ def register_cdp_screencast_tools(registry: ToolRegistry) -> None:
 
     for fn in [screencast_start, screencast_stop, cdp_perf]:
         registry.register(fn._tool_def)
+    return sessions
