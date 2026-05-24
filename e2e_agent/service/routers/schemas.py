@@ -215,6 +215,13 @@ class ArtifactListResponse(BaseModel):
     artifacts: list[ArtifactItemResponse]
 
 
+class DiffResponse(BaseModel):
+    path: str
+    original: str | None
+    modified: str
+    is_repair: bool
+
+
 def project_response_from_model(project: Project) -> ProjectResponse:
     """Convert a SQLAlchemy Project model to a ProjectResponse schema."""
     return ProjectResponse(

@@ -27,6 +27,7 @@ from e2e_agent.service.routers.schemas import (
     ArtifactItemResponse,
     ArtifactListResponse,
     CancelResponse,
+    DiffResponse,
     EventListResponse,
     EventResponse,
     FeedbackRequest,
@@ -241,6 +242,31 @@ async def list_artifacts(
         for a in artifacts
     ]
     return ArtifactListResponse(artifacts=items)
+
+
+@jobs_router.get("/jobs/{job_id}/diff")
+async def get_diff(
+    job_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+    config: ConfigDep,
+) -> DiffResponse:
+    job, _ = await load_user_job(job_id, user, db)
+    stmt = select(ArtifactMeta).where(
+        ArtifactMeta.job_id == job.id,
+        ArtifactMeta.kind == "diff_content",
+    )
+    result = await db.execute(stmt)
+    artifact = result.scalar_one_or_none()
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="no diff available")
+    url = _generate_signed_url(config, artifact.s3_key)
+    return DiffResponse(
+        path=artifact.s3_key,
+        original=None,
+        modified=url,
+        is_repair=job.mode == "repair",
+    )
 
 
 @jobs_router.get("/jobs/{job_id}/artifacts/{name}")
