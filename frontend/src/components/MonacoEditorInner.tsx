@@ -3,7 +3,7 @@ import Editor from "@monaco-editor/react";
 interface MonacoEditorInnerProps {
   content: string;
   language: string;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
 }
 
 export default function MonacoEditorInner({
@@ -26,7 +26,7 @@ export default function MonacoEditorInner({
         automaticLayout: true,
       }}
       onChange={(value) => {
-        if (value !== undefined) {
+        if (value !== undefined && onChange) {
           onChange(value);
         }
       }}

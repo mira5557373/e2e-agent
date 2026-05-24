@@ -5,7 +5,7 @@ const MonacoEditorInner = lazy(() => import("./MonacoEditorInner"));
 interface MonacoEditorProps {
   content: string;
   language: string;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
 }
 
 export function LazyMonacoEditor(props: MonacoEditorProps) {

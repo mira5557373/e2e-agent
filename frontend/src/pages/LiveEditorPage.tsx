@@ -21,6 +21,9 @@ import { ArtifactsPanel } from "../components/ArtifactsPanel";
 import { isConfirmationRequired } from "../api/events";
 import { useScreencastStore } from "../stores/screencastStore";
 import { useScreencast } from "../hooks/useScreencast";
+import { useHistoryStore } from "../stores/historyStore";
+import { useHistoryPlayback } from "../hooks/useHistoryPlayback";
+import { HistoryScrubber } from "../components/HistoryScrubber";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-800",
@@ -31,11 +34,11 @@ const STATUS_COLORS: Record<string, string> = {
   awaiting_feedback: "bg-purple-100 text-purple-800",
 };
 
-const TABS: { id: ActiveTab | "history"; label: string; enabled: boolean }[] = [
-  { id: "live", label: "Live", enabled: true },
-  { id: "diff", label: "Diff", enabled: true },
-  { id: "artifacts", label: "Artifacts", enabled: true },
-  { id: "history", label: "History", enabled: false },
+const TABS: { id: ActiveTab; label: string }[] = [
+  { id: "live", label: "Live" },
+  { id: "diff", label: "Diff" },
+  { id: "artifacts", label: "Artifacts" },
+  { id: "history", label: "History" },
 ];
 
 export default function LiveEditorPage() {
@@ -55,6 +58,13 @@ export default function LiveEditorPage() {
   const { changeViewport, fpsLevel, viewport } = useScreencast(jobId);
   const activeTab = useTimelineStore((s) => s.activeTab);
   const setActiveTab = useTimelineStore((s) => s.setActiveTab);
+
+  const frozenSeq = useHistoryStore((s) => s.frozenSeq);
+  const frozenFileContent = useHistoryStore((s) => s.frozenFileContent);
+  const frozenFrameUrl = useHistoryStore((s) => s.frozenFrameUrl);
+  const exitHistory = useHistoryStore((s) => s.exitHistory);
+
+  useHistoryPlayback(jobId, events);
 
   const parentEventIds = useMemo(() => {
     const tree = buildTimelineTree(events);
@@ -77,6 +87,16 @@ export default function LiveEditorPage() {
     mutationFn: () => api.cancelJob(jobId!),
     onSuccess: () => jobQ.refetch(),
   });
+
+  const handleTabChange = useCallback(
+    (tab: ActiveTab) => {
+      if (activeTab === "history" && tab !== "history") {
+        exitHistory();
+      }
+      setActiveTab(tab);
+    },
+    [activeTab, exitHistory, setActiveTab],
+  );
 
   useEffect(() => {
     if (!currentFilePath || !jobId) return;
@@ -113,6 +133,9 @@ export default function LiveEditorPage() {
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
     };
   }, []);
+
+  const effectiveContent = frozenSeq !== null ? (frozenFileContent ?? "") : (fileContent ?? "");
+  const isReadOnly = frozenSeq !== null;
 
   if (jobQ.isLoading) return <p className="p-4 text-gray-500">Loading...</p>;
   if (jobQ.error) return <p className="p-4 text-red-600">Job not found</p>;
@@ -154,9 +177,9 @@ export default function LiveEditorPage() {
           <AgentBanner filePath={currentFilePath} connected={isConnected} />
           <div className="min-h-0 flex-1">
             <LazyMonacoEditor
-              content={fileContent ?? ""}
+              content={effectiveContent}
               language="typescript"
-              onChange={handleEditorChange}
+              onChange={isReadOnly ? undefined : handleEditorChange}
             />
           </div>
         </div>
@@ -168,7 +191,17 @@ export default function LiveEditorPage() {
             fpsLevel={fpsLevel}
           />
           <div className="min-h-0 flex-1">
-            <ScreencastCanvas frame={latestFrame} />
+            {frozenFrameUrl ? (
+              <div className="flex h-full w-full items-center justify-center bg-gray-900">
+                <img
+                  src={frozenFrameUrl}
+                  alt="Frozen screencast frame"
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+            ) : (
+              <ScreencastCanvas frame={latestFrame} />
+            )}
           </div>
         </div>
       </div>
@@ -180,17 +213,12 @@ export default function LiveEditorPage() {
             key={tab.id}
             role="tab"
             aria-selected={activeTab === tab.id}
-            disabled={!tab.enabled}
-            onClick={() =>
-              tab.enabled &&
-              tab.id !== "history" &&
-              setActiveTab(tab.id as ActiveTab)
-            }
+            onClick={() => handleTabChange(tab.id)}
             className={`px-4 py-2 text-sm font-medium ${
               activeTab === tab.id
                 ? "border-b-2 border-blue-500 text-blue-600"
                 : "text-gray-400"
-            } ${!tab.enabled ? "cursor-not-allowed opacity-50" : ""}`}
+            }`}
           >
             {tab.label}
           </button>
@@ -208,6 +236,7 @@ export default function LiveEditorPage() {
       )}
       {activeTab === "diff" && jobId && <DiffView jobId={jobId} />}
       {activeTab === "artifacts" && jobId && <ArtifactsPanel jobId={jobId} />}
+      {activeTab === "history" && <HistoryScrubber events={events} />}
 
       {/* Confirmation modal */}
       {pendingConfirmation && (

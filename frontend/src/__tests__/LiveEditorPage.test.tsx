@@ -88,6 +88,33 @@ vi.mock("../stores/timelineStore", async () => {
   return { useTimelineStore: store };
 });
 
+const mockExitHistory = vi.fn();
+
+vi.mock("../stores/historyStore", async () => {
+  const { create } = await import("zustand");
+  const store = create(() => ({
+    frozenSeq: null as number | null,
+    isPlaying: false,
+    playbackSpeed: 1,
+    frozenFilePath: null,
+    frozenFileContent: null,
+    frozenFrameUrl: null,
+    frozenFrameSeq: null,
+    seekTo: vi.fn(),
+    play: vi.fn(),
+    pause: vi.fn(),
+    setSpeed: vi.fn(),
+    setFrozenFile: vi.fn(),
+    setFrozenFrame: vi.fn(),
+    exitHistory: mockExitHistory,
+  }));
+  return { useHistoryStore: store };
+});
+
+vi.mock("../hooks/useHistoryPlayback", () => ({
+  useHistoryPlayback: vi.fn(),
+}));
+
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getVirtualItems: () =>
@@ -260,10 +287,25 @@ describe("LiveEditorPage", () => {
     expect(artTab).not.toBeDisabled();
   });
 
-  it("keeps History tab disabled", async () => {
+  it("renders History tab as enabled", async () => {
     const { default: LiveEditorPage } = await import("../pages/LiveEditorPage");
     render(<LiveEditorPage />, { wrapper: Wrapper });
     const histTab = await screen.findByRole("tab", { name: /history/i });
-    expect(histTab).toBeDisabled();
+    expect(histTab).not.toBeDisabled();
+  });
+
+  it("shows HistoryScrubber when History tab is active", async () => {
+    const { useTimelineStore } = await import("../stores/timelineStore");
+    const { useEventStore } = await import("../stores/eventStore");
+    useTimelineStore.setState({ activeTab: "history" });
+    useEventStore.setState({
+      events: [
+        { event_id: "e1", seq: 1, type: "JobStarted", parent_event_id: null, job_id: "j1", flow_id: null, subagent: null, timestamp: 1700000000, level: "info", schema_version: 1, event_version: 1 },
+        { event_id: "e2", seq: 10, type: "JobCompleted", parent_event_id: null, job_id: "j1", flow_id: null, subagent: null, timestamp: 1700000001, level: "info", schema_version: 1, event_version: 1 },
+      ] as any,
+    });
+    const { default: LiveEditorPage } = await import("../pages/LiveEditorPage");
+    render(<LiveEditorPage />, { wrapper: Wrapper });
+    expect(await screen.findByRole("slider")).toBeInTheDocument();
   });
 });
