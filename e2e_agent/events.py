@@ -172,6 +172,9 @@ class FailureClassified(Event):
     top_kind: str = ""
     top_confidence: float = 0.0
     total_classifications: int = 0
+    screenshot_url: str | None = None
+    fix_summary: str | None = None
+    trace_url: str | None = None
 
 
 @dataclass
@@ -349,6 +352,23 @@ class FeedbackReceived(Event):
 
     feedback_status: str = ""
     has_report: bool = False
+
+
+@dataclass
+class CostUpdate(Event):
+    """Live cost ticker update, throttled to <= 1/s (spec §7.2, §10.3)."""
+
+    total_usd: float = 0.0
+    total_tokens: int = 0
+    breakdown: dict[str, dict[str, float]] = field(default_factory=dict)
+
+
+@dataclass
+class FileDiff(Event):
+    """Emitted when a diff between prior-green and current draft is available (spec §7.2)."""
+
+    path: str = ""
+    artifact_url: str = ""
 
 
 logger = logging.getLogger(__name__)
