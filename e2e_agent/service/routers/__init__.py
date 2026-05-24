@@ -47,6 +47,7 @@ from e2e_agent.service.routers.schemas import (
     job_response_from_model,
     project_response_from_model,
 )
+from e2e_agent.service.routers.screencast import screencast_router
 from e2e_agent.service.routers.stream import stream_router
 
 __all__ = [
@@ -92,6 +93,7 @@ __all__ = [
     "me_router",
     "project_response_from_model",
     "project_router",
+    "screencast_router",
     "stream_router",
     "sum_artifact_storage",
     "sum_daily_walltime",
