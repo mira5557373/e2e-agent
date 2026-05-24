@@ -121,6 +121,37 @@ async def resume_job(
     return ResumeResponse(status="resumed")
 
 
+@jobs_router.post("/jobs/{job_id}/restart", status_code=201)
+async def restart_job(
+    job_id: uuid.UUID,
+    user: ActiveUserDep,
+    db: DbDep,
+) -> JobResponse:
+    job, project = await load_user_job(job_id, user, db)
+    terminal = (JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED)
+    if job.status not in terminal:
+        raise HTTPException(status_code=409, detail="only terminal jobs can be restarted")
+    new_job = Job(
+        project_id=project.id,
+        mode=job.mode,
+        prompt=job.prompt,
+        scope=job.scope,
+        force_rerun=True,
+    )
+    if project.runner_mode == "byo":
+        from e2e_agent.service.byo.keys import generate_signing_key
+
+        new_job.feedback_signing_key = generate_signing_key()
+    db.add(new_job)
+    await db.commit()
+    await db.refresh(new_job)
+
+    from e2e_agent.service.workers.actors import dispatch_job
+
+    dispatch_job.send(str(new_job.id))
+    return job_response_from_model(new_job)
+
+
 @jobs_router.post("/jobs/{job_id}/pr")
 async def create_pr(
     job_id: uuid.UUID,
