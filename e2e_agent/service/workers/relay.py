@@ -11,7 +11,7 @@ import uuid
 from redis.asyncio import Redis as AsyncRedis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from e2e_agent.events import Event
+from e2e_agent.events import Event, ScreencastFrame
 from e2e_agent.service.models import EventRow
 
 EVENTS_CHANNEL_PREFIX = "events:"
@@ -63,10 +63,11 @@ class EventRelay:
                 await self._publish(event)
             except Exception:
                 logger.exception("Failed to publish event %s", event.event_id)
-            try:
-                await self._persist(event)
-            except Exception:
-                logger.exception("Failed to persist event %s", event.event_id)
+            if not isinstance(event, ScreencastFrame):
+                try:
+                    await self._persist(event)
+                except Exception:
+                    logger.exception("Failed to persist event %s", event.event_id)
 
     async def stop(self) -> None:
         """Signal the run loop to drain remaining events and exit."""

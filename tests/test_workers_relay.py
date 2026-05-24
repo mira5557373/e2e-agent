@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from e2e_agent.events import Event, EventBus, JobStarted
+from e2e_agent.events import Event, EventBus, JobStarted, ScreencastFrame
 from e2e_agent.service.database import Base, create_session_factory
 from e2e_agent.service.models import EventRow
 from e2e_agent.service.workers.relay import EVENTS_CHANNEL_PREFIX, EventRelay, serialize_event
@@ -252,3 +252,60 @@ class TestEventRelayErrorHandling:
         )
         await relay.stop()
         await task  # Should complete despite uuid.UUID() ValueError
+
+
+class TestScreencastFrameFiltering:
+    async def test_screencast_frame_published_but_not_persisted(
+        self, mock_redis, relay_engine, relay_sf
+    ):
+        """ScreencastFrame events are published to Redis but NOT persisted to DB."""
+        relay = EventRelay(redis=mock_redis, job_id=JOB_ID, session_factory=relay_sf)
+        bus = EventBus(job_id=JOB_ID)
+        bus.subscribe(relay.handler)
+
+        task = asyncio.create_task(relay.run())
+
+        # Emit a ScreencastFrame
+        bus.emit(
+            ScreencastFrame(
+                event_id="",
+                seq=0,
+                parent_event_id=None,
+                job_id="",
+                flow_id=None,
+                subagent=None,
+                timestamp=0.0,
+                level="debug",
+                page_id="page-1",
+                jpeg_base64="/9j/4AAQ",
+                width=1280,
+                height=720,
+                timestamp_cdp=1000.0,
+            )
+        )
+
+        # Also emit a regular event to verify it IS persisted
+        bus.emit(
+            Event(
+                event_id="",
+                seq=0,
+                parent_event_id=None,
+                job_id="",
+                flow_id=None,
+                subagent="coordinator",
+                timestamp=0.0,
+                level="info",
+            )
+        )
+
+        await relay.stop()
+        await task
+
+        # Both events should be published to Redis
+        assert mock_redis.publish.call_count == 2
+
+        # Only the regular Event should be persisted to DB (not ScreencastFrame)
+        async with relay_sf() as session:
+            rows = (await session.execute(select(EventRow))).scalars().all()
+            assert len(rows) == 1
+            assert rows[0].type == "Event"
