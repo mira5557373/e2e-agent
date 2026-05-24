@@ -168,4 +168,29 @@ describe("editor API methods", () => {
       }),
     );
   });
+
+  it("setScreencastConfig sends POST with fps_level and viewport", async () => {
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    client.setToken("test-jwt");
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ status: "applied" }),
+    });
+
+    const result = await client.setScreencastConfig("job-1", {
+      fps_level: "medium",
+      viewport: "mobile",
+    });
+    expect(result.status).toBe("applied");
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/jobs/job-1/screencast",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ fps_level: "medium", viewport: "mobile" }),
+      }),
+    );
+  });
 });

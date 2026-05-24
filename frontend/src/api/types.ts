@@ -76,3 +76,14 @@ export interface FileContentResponse {
 export interface HintsResponse {
   status: string;
 }
+
+import type { FpsLevel, ViewportMode } from "./screencast-types";
+
+export interface ScreencastConfigRequest {
+  fps_level: FpsLevel;
+  viewport: ViewportMode;
+}
+
+export interface ScreencastConfigResponse {
+  status: string;
+}

@@ -8,6 +8,8 @@ import type {
   Project,
   ProjectListResponse,
   QuotaUsage,
+  ScreencastConfigRequest,
+  ScreencastConfigResponse,
   WsTokenResponse,
 } from "./types";
 
@@ -123,6 +125,16 @@ export class ApiClient {
     return this.request(`/api/jobs/${jobId}/hints`, {
       method: "POST",
       body: JSON.stringify({ hints }),
+    });
+  }
+
+  setScreencastConfig(
+    jobId: string,
+    config: ScreencastConfigRequest,
+  ): Promise<ScreencastConfigResponse> {
+    return this.request(`/api/jobs/${jobId}/screencast`, {
+      method: "POST",
+      body: JSON.stringify(config),
     });
   }
 }
