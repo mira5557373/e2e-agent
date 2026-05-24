@@ -77,6 +77,11 @@ export function HistoryScrubber({ events }: HistoryScrubberProps) {
         <input
           type="range"
           role="slider"
+          aria-label="Timeline position"
+          aria-valuemin={minSeq}
+          aria-valuemax={maxSeq}
+          aria-valuenow={frozenSeq ?? minSeq}
+          aria-valuetext={`Event #${frozenSeq ?? minSeq}`}
           min={minSeq}
           max={maxSeq}
           value={frozenSeq ?? minSeq}

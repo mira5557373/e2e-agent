@@ -19,7 +19,7 @@ export function ViewportSwitcher({
 }: ViewportSwitcherProps) {
   return (
     <div className="flex items-center gap-2 border-b bg-gray-800 px-3 py-1.5">
-      <div className="flex rounded bg-gray-700" role="group">
+      <div className="flex rounded bg-gray-700" role="group" aria-label="Viewport mode">
         {VIEWPORTS.map(({ mode, label }) => (
           <button
             key={mode}
