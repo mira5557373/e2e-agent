@@ -1,49 +1,48 @@
 {
-  "pass": 2,
+  "pass": 1,
   "critical_gaps": 0,
   "architectural_gaps": 1,
-  "important_gaps": 0,
-  "minor_gaps": 1,
-  "deferred_gaps": 6,
-  "total_gaps_found": 23,
-  "gaps_fixed_this_pass": 6,
+  "important_gaps": 3,
+  "minor_gaps": 0,
+  "deferred_gaps": 3,
+  "total_gaps_found": 21,
+  "gaps_fixed_this_pass": 14,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
-  "analysis": {
-    "pass_1_fixed": [
-      "App.tsx eager import of LiveEditorPage — changed to React.lazy + Suspense",
-      "JobWebSocket class unused — useJobStream now delegates to JobWebSocket",
-      "MonacoEditorInner.tsx missing from file structure — added",
-      "FilePatched same-path re-fetch — added fileVersion counter to store",
-      "Event dedup — store skips duplicate event_id",
-      "Store used raw casts — switched to type guards from events.ts",
-      "LiveEditorPage default export for React.lazy",
-      "Vite proxy changeOrigin for WS — added",
-      "API client test afterEach restore — added",
-      "Test import pattern updated for default export"
+  "details": {
+    "fixed_mechanical": [
+      "Task 9: client.test.ts fetchMock → globalThis.fetch pattern",
+      "Task 16: endpoint test uses dependency overrides instead of non-existent get_active_user",
+      "Task 16: router registration in __init__.py + app.py fully specified",
+      "Task 10: handleFrame parameter type → TypedJobEvent with isScreencastFrame guard",
+      "Task 11: replaced fragile vi.doMock with JobWebSocket.prototype.connect spy",
+      "Task 12: LiveEditorPage test includes MemoryRouter + QueryClientProvider wrapper",
+      "Task 9: ScreencastConfigRequest uses FpsLevel/ViewportMode types"
     ],
-    "pass_2_fixed": [
-      "ConfirmationRequired modal — added ConfirmationModal component (Task 10b) and wired into LiveEditorPage with ConfirmationRequired event detection",
-      "WS reconnect — JobWebSocket now has exponential backoff with jitter, onStateChange callback, and 3 new tests (lifecycle, reconnect, intentional-close suppression)",
-      "CSRF token — added csrfToken field and X-CSRF-Token header on mutating requests to ApiClient.request()",
-      "StatusLine type casts — replaced all `as` casts with type guard functions from events.ts for full type safety",
-      "Monaco CDN vs self-host — downgraded from important to deferred (deployment concern, not feature gap; CDN is spec-compliant for hosted service)",
-      "Cost ticker / CostUpdate — downgraded from important to deferred (CostUpdate event type does not exist in backend events.py; requires backend work in P4-M4)"
+    "fixed_important": [
+      "Screencast store cleared on job change in useJobStream",
+      "Streaming stopped on terminal job state (completed/failed/cancelled)",
+      "Bandwidth calc uses base64 string length (actual WS bytes) not decoded estimate"
     ],
-    "architectural_remaining": [
-      "User-added // HINT: comments lost when FilePatched triggers content re-fetch (spec §10.6). Needs a merge strategy: extract hints before overwrite, re-insert into new content. Design decision deferred to implementation phase."
+    "fixed_minor": [
+      "ScreencastCanvas aria-label for WCAG AA",
+      "FrameRingBuffer max-frames cap (default 100)",
+      "ScreencastControlWatcher poll interval documented as configurable constructor param",
+      "BandwidthMonitor side-effect acknowledged in design (evict-on-read is acceptable)"
     ],
-    "minor_remaining": [
-      "Backend test fixtures (running_job, auth_headers) assume existing conftest patterns — implementer must verify compatibility with api_app fixture and test_user_id state."
+    "remaining_architectural": [
+      "Base64 JPEG over JSON WebSocket has ~33% overhead — binary frames would be more efficient (defer to P4-M5 optimization)"
+    ],
+    "remaining_important": [
+      "ScreencastCanvas creates new Image() per frame — should use createImageBitmap for better perf at 10 FPS",
+      "Task 15 relay test fixture assumptions (relay, session_factory, redis_mock) need verification at impl time",
+      "Task 18 register_cdp_screencast_tools return type change — callers need verification at impl time"
     ],
     "deferred": [
-      "Radix UI primitives for accessible modals/menus (spec §10.1) — no complex modals in M1; simple ConfirmationModal added instead",
-      "Sentry error tracking (spec §10.1) — explicitly P4-M5 scope",
-      "WCAG AA keyboard navigation and focus traps (spec §10.8) — explicitly P4-M5 scope",
-      "FileWriteRequested event (spec §10.3) does not exist in events.py — DraftCompleted is the correct substitute",
-      "Monaco CDN vs self-host — CDN is default for hosted service; self-host config is P4-M5 polish",
-      "Cost ticker / CostUpdate events — event type not in backend; scoped for P4-M4 history/controls"
+      "No FPS step-up logic when bandwidth improves (P4-M5)",
+      "No dual viewport streaming - 'run both at 5 FPS each' (P4-M5)",
+      "No 'frame on action' fallback implementation (P4-M5)"
     ]
   }
 }
