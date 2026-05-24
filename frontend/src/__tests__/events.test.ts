@@ -19,6 +19,7 @@ import {
   isBudgetWarning,
   isBudgetExhausted,
   isConfirmationRequired,
+  isScreencastFrame,
 } from "../api/events";
 
 /** Helper: builds a raw JSON event string with base fields + overrides. */
@@ -134,6 +135,7 @@ describe("parseEvent", () => {
     expect(isBudgetWarning(event)).toBe(false);
     expect(isBudgetExhausted(event)).toBe(false);
     expect(isConfirmationRequired(event)).toBe(false);
+    expect(isScreencastFrame(event)).toBe(false);
 
     // Extra fields still accessible via index signature
     expect((event as Record<string, unknown>)["custom_field"]).toBe(42);
@@ -199,6 +201,7 @@ describe("parseEvent", () => {
     expect(isBudgetWarning(event)).toBe(false);
     expect(isBudgetExhausted(event)).toBe(false);
     expect(isConfirmationRequired(event)).toBe(false);
+    expect(isScreencastFrame(event)).toBe(false);
 
     // Verify the actual fields are accessible when narrowed
     if (isJobCompleted(event)) {
@@ -368,6 +371,29 @@ describe("parseEvent — all event types roundtrip", () => {
       expect(event.options).toEqual(["yes", "no", "skip"]);
       expect(event.default).toBe("yes");
       expect(event.timeout_ms).toBe(30000);
+    }
+  });
+
+  it("ScreencastFrame", () => {
+    const event = parseEvent(
+      makeRaw({
+        type: "ScreencastFrame",
+        page_id: "page-1",
+        jpeg_base64: "/9j/4AAQSkZJRg==",
+        artifact_url: null,
+        width: 1280,
+        height: 720,
+        timestamp_cdp: 1716500001.5,
+      }),
+    );
+    expect(isScreencastFrame(event)).toBe(true);
+    if (isScreencastFrame(event)) {
+      expect(event.page_id).toBe("page-1");
+      expect(event.jpeg_base64).toBe("/9j/4AAQSkZJRg==");
+      expect(event.artifact_url).toBeNull();
+      expect(event.width).toBe(1280);
+      expect(event.height).toBe(720);
+      expect(event.timestamp_cdp).toBe(1716500001.5);
     }
   });
 });

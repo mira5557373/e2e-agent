@@ -140,6 +140,16 @@ export interface ConfirmationRequiredEvent extends BaseEvent {
   timeout_ms: number;
 }
 
+export interface ScreencastFrameEvent extends BaseEvent {
+  type: "ScreencastFrame";
+  page_id: string;
+  jpeg_base64: string | null;
+  artifact_url: string | null;
+  width: number;
+  height: number;
+  timestamp_cdp: number;
+}
+
 /** Fallback for event types not yet known to the frontend. */
 export interface GenericEvent extends BaseEvent {
   [key: string]: unknown;
@@ -166,6 +176,7 @@ export type TypedJobEvent =
   | BudgetWarningEvent
   | BudgetExhaustedEvent
   | ConfirmationRequiredEvent
+  | ScreencastFrameEvent
   | GenericEvent;
 
 // --- Parser -----------------------------------------------------------------
@@ -247,4 +258,8 @@ export function isBudgetExhausted(e: TypedJobEvent): e is BudgetExhaustedEvent {
 
 export function isConfirmationRequired(e: TypedJobEvent): e is ConfirmationRequiredEvent {
   return e.type === "ConfirmationRequired";
+}
+
+export function isScreencastFrame(e: TypedJobEvent): e is ScreencastFrameEvent {
+  return e.type === "ScreencastFrame";
 }
