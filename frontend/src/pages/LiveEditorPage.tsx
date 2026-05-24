@@ -26,6 +26,7 @@ import { useHistoryPlayback } from "../hooks/useHistoryPlayback";
 import { HistoryScrubber } from "../components/HistoryScrubber";
 import { RestartButton } from "../components/RestartButton";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { ReconnectToast } from "../components/ReconnectToast";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-800",
@@ -48,7 +49,7 @@ export default function LiveEditorPage() {
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastHintsRef = useRef<string[]>([]);
 
-  useJobStream(jobId);
+  const { isReconnecting } = useJobStream(jobId);
 
   const events = useEventStore((s) => s.events);
   const currentFilePath = useEventStore((s) => s.currentFilePath);
@@ -263,6 +264,7 @@ export default function LiveEditorPage() {
           }}
         />
       )}
+      <ReconnectToast visible={isReconnecting} />
     </div>
   );
 }

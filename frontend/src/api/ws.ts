@@ -21,9 +21,11 @@ export class JobWebSocket {
   private onEvent: ((event: TypedJobEvent) => void) | null = null;
   private onStateChange: ((state: ConnectionState) => void) | null = null;
   private onScreencastFrame: ((event: TypedJobEvent) => void) | null = null;
+  private onStreamReset: ((snapshotUrl: string) => void) | null = null;
   private retryCount = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private intentionalClose = false;
+  lastReceivedSeq = 0;
 
   /** True when the underlying socket is in the OPEN state. */
   get connected(): boolean {
@@ -40,6 +42,7 @@ export class JobWebSocket {
     onEvent: (event: TypedJobEvent) => void,
     onStateChange?: (state: ConnectionState) => void,
     onScreencastFrame?: (event: TypedJobEvent) => void,
+    onStreamReset?: (snapshotUrl: string) => void,
   ): void {
     this.disconnect();
     this.jobId = jobId;
@@ -47,6 +50,7 @@ export class JobWebSocket {
     this.onEvent = onEvent;
     this.onStateChange = onStateChange ?? null;
     this.onScreencastFrame = onScreencastFrame ?? null;
+    this.onStreamReset = onStreamReset ?? null;
     this.intentionalClose = false;
     this.retryCount = 0;
     this.openSocket();
@@ -82,17 +86,33 @@ export class JobWebSocket {
 
     this.ws.onopen = () => {
       this.retryCount = 0;
+      this.ws?.send(
+        JSON.stringify({ type: "Hello", last_seq: this.lastReceivedSeq }),
+      );
       this.onStateChange?.("connected");
     };
 
     this.ws.onmessage = (ev: MessageEvent) => {
       try {
-        const event = parseEvent(ev.data);
-        if (event.type === "ScreencastFrame" && this.onScreencastFrame) {
-          this.onScreencastFrame(event);
-        } else {
-          this.onEvent?.(event);
+        const raw = JSON.parse(ev.data);
+
+        if (raw.type === "EventBatch" && Array.isArray(raw.events)) {
+          for (const item of raw.events) {
+            const event = parseEvent(JSON.stringify(item));
+            this.trackSeq(event);
+            this.routeEvent(event);
+          }
+          return;
         }
+
+        if (raw.type === "EventStreamReset" && raw.snapshot_url) {
+          this.onStreamReset?.(raw.snapshot_url);
+          return;
+        }
+
+        const event = parseEvent(ev.data);
+        this.trackSeq(event);
+        this.routeEvent(event);
       } catch {
         /* skip malformed messages */
       }
@@ -108,6 +128,20 @@ export class JobWebSocket {
     this.ws.onerror = () => {
       /* onclose fires after onerror — handled there */
     };
+  }
+
+  private trackSeq(event: TypedJobEvent): void {
+    if (event.seq > this.lastReceivedSeq) {
+      this.lastReceivedSeq = event.seq;
+    }
+  }
+
+  private routeEvent(event: TypedJobEvent): void {
+    if (event.type === "ScreencastFrame" && this.onScreencastFrame) {
+      this.onScreencastFrame(event);
+    } else {
+      this.onEvent?.(event);
+    }
   }
 
   private scheduleReconnect(): void {

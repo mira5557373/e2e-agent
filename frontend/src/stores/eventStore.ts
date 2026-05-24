@@ -10,6 +10,7 @@ interface EventStoreState {
   isConnected: boolean;
 
   addEvent: (event: TypedJobEvent) => void;
+  addEvents: (events: TypedJobEvent[]) => void;
   setFileContent: (content: string | null) => void;
   setConnected: (connected: boolean) => void;
   clear: () => void;
@@ -41,6 +42,26 @@ export const useEventStore = create<EventStoreState>((set, get) => ({
     if (isDraftCompleted(event) || isFilePatched(event)) {
       updates.currentFilePath = event.path;
       updates.fileVersion = state.fileVersion + 1;
+    }
+
+    set(updates);
+  },
+
+  addEvents: (events: TypedJobEvent[]) => {
+    const state = get();
+    const existingIds = new Set(state.events.map((e) => e.event_id));
+    const newEvents = events.filter((e) => !existingIds.has(e.event_id));
+    if (newEvents.length === 0) return;
+
+    const updates: Partial<EventStoreState> = {
+      events: [...state.events, ...newEvents],
+    };
+
+    for (const event of newEvents) {
+      if (isDraftCompleted(event) || isFilePatched(event)) {
+        updates.currentFilePath = event.path;
+        updates.fileVersion = (updates.fileVersion ?? state.fileVersion) + 1;
+      }
     }
 
     set(updates);

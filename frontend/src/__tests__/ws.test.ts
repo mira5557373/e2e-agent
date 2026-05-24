@@ -20,6 +20,7 @@ class MockWebSocket {
   onmessage: ((ev: MessageEvent) => void) | null = null;
   onclose: ((ev: CloseEvent) => void) | null = null;
   onerror: ((ev: Event) => void) | null = null;
+  send = vi.fn();
   close = vi.fn(() => {
     this.readyState = MockWebSocket.CLOSED;
   });
@@ -444,5 +445,87 @@ describe("JobWebSocket", () => {
     mock.simulateMessage(frame);
 
     expect(onEvent).toHaveBeenCalledTimes(1);
+  });
+
+  // -----------------------------------------------------------------------
+  // 9. Resume protocol — Hello/EventBatch
+  // -----------------------------------------------------------------------
+
+  it("sends Hello with last_seq=0 on first connect", async () => {
+    const { JobWebSocket } = await import("../api/ws");
+    const ws = new JobWebSocket();
+    ws.connect("job-1", "tok", vi.fn());
+
+    const mock = MockWebSocket.instances[0];
+    mock.simulateOpen();
+
+    expect(mock.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: "Hello", last_seq: 0 }),
+    );
+  });
+
+  it("tracks lastReceivedSeq from events", async () => {
+    const { JobWebSocket } = await import("../api/ws");
+    const ws = new JobWebSocket();
+    ws.connect("job-1", "tok", vi.fn());
+
+    const mock = MockWebSocket.instances[0];
+    mock.simulateOpen();
+
+    mock.simulateMessage(makeRaw({ seq: 42 }));
+    expect(ws.lastReceivedSeq).toBe(42);
+  });
+
+  it("handles EventBatch by calling onEvent for each event", async () => {
+    const { JobWebSocket } = await import("../api/ws");
+    const onEvent = vi.fn();
+    const ws = new JobWebSocket();
+    ws.connect("job-1", "tok", onEvent);
+
+    const mock = MockWebSocket.instances[0];
+    mock.simulateOpen();
+
+    mock.simulateMessage(
+      JSON.stringify({
+        type: "EventBatch",
+        events: [
+          {
+            event_id: "e1", seq: 1, type: "JobStarted", parent_event_id: null,
+            job_id: "j1", flow_id: null, subagent: null,
+            timestamp: 0, level: "info", schema_version: 1, event_version: 1,
+            mode: "run",
+          },
+          {
+            event_id: "e2", seq: 2, type: "FlowStarted", parent_event_id: "e1",
+            job_id: "j1", flow_id: "f1", subagent: "explorer",
+            timestamp: 0, level: "info", schema_version: 1, event_version: 1,
+            flow_title: "login",
+          },
+        ],
+      }),
+    );
+
+    expect(onEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends Hello with updated last_seq on reconnect", async () => {
+    const { JobWebSocket } = await import("../api/ws");
+    const ws = new JobWebSocket();
+    ws.connect("job-1", "tok", vi.fn());
+
+    const mock1 = MockWebSocket.instances[0];
+    mock1.simulateOpen();
+    mock1.simulateMessage(makeRaw({ seq: 10 }));
+
+    // Unexpected close → reconnect
+    mock1.simulateClose();
+    vi.advanceTimersByTime(1_500);
+
+    const mock2 = MockWebSocket.instances[1];
+    mock2.simulateOpen();
+
+    expect(mock2.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: "Hello", last_seq: 10 }),
+    );
   });
 });

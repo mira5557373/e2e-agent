@@ -21,7 +21,7 @@ vi.mock("@monaco-editor/react", () => ({
 }));
 
 vi.mock("../hooks/useJobStream", () => ({
-  useJobStream: vi.fn(),
+  useJobStream: vi.fn(() => ({ isReconnecting: false })),
 }));
 
 vi.mock("../stores/eventStore", async () => {

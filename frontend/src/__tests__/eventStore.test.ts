@@ -184,4 +184,25 @@ describe("eventStore", () => {
 
     expect(useEventStore.getState().events).toHaveLength(1);
   });
+
+  it("addEvents adds multiple events at once", async () => {
+    const { useEventStore } = await import("../stores/eventStore");
+    useEventStore.getState().clear();
+    useEventStore.getState().addEvents([
+      { ...BASE_EVENT, event_id: "e1", seq: 1, type: "JobStarted", mode: "run" } as any,
+      { ...BASE_EVENT, event_id: "e2", seq: 2, type: "FlowStarted", flow_title: "login" } as any,
+    ]);
+    expect(useEventStore.getState().events).toHaveLength(2);
+  });
+
+  it("addEvents deduplicates against existing events", async () => {
+    const { useEventStore } = await import("../stores/eventStore");
+    useEventStore.getState().clear();
+    useEventStore.getState().addEvent({ ...BASE_EVENT, event_id: "e1", seq: 1, type: "JobStarted", mode: "run" } as any);
+    useEventStore.getState().addEvents([
+      { ...BASE_EVENT, event_id: "e1", seq: 1, type: "JobStarted", mode: "run" } as any,
+      { ...BASE_EVENT, event_id: "e2", seq: 2, type: "FlowStarted", flow_title: "login" } as any,
+    ]);
+    expect(useEventStore.getState().events).toHaveLength(2);
+  });
 });
