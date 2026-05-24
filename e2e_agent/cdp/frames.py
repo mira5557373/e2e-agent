@@ -54,6 +54,9 @@ class FrameBuffer:
     def drop(self) -> None:
         self._dropped += 1
 
+    def set_max_fps(self, fps: float) -> None:
+        self._min_interval = 1.0 / fps if fps > 0 else 0.0
+
     @property
     def frames_accepted(self) -> int:
         return self._accepted

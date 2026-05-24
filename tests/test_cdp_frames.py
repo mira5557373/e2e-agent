@@ -6,6 +6,8 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
+import pytest
+
 from e2e_agent.cdp.frames import FrameBuffer
 from e2e_agent.events import Event, EventBus, ScreencastFrame
 
@@ -198,3 +200,33 @@ class TestFrameBufferCounters:
         buf.drop()
         assert buf.frames_accepted == 2
         assert buf.frames_dropped == 3
+
+
+class TestFrameBufferDynamicFps:
+    def test_set_max_fps_changes_throttle_interval(self):
+        """set_max_fps updates the minimum interval between accepted frames."""
+        buf = FrameBuffer(max_fps=2.0)
+        assert buf._min_interval == pytest.approx(0.5)
+
+        buf.set_max_fps(10.0)
+        assert buf._min_interval == pytest.approx(0.1)
+
+    def test_set_max_fps_zero_disables_throttle(self):
+        """set_max_fps(0) sets interval to 0, accepting all frames."""
+        buf = FrameBuffer(max_fps=10.0)
+        buf.set_max_fps(0)
+        assert buf._min_interval == 0.0
+
+    def test_set_max_fps_affects_should_accept(self):
+        """After set_max_fps, should_accept uses the new interval."""
+        buf = FrameBuffer(max_fps=1.0)  # 1 FPS = 1.0s interval
+        buf.accept("AAAA", now=0.0)
+
+        # At 0.5s: too early for 1 FPS
+        assert not buf.should_accept(now=0.5)
+
+        # Change to 5 FPS = 0.2s interval
+        buf.set_max_fps(5.0)
+
+        # At 0.5s: now OK for 5 FPS (0.5 > 0.2)
+        assert buf.should_accept(now=0.5)
