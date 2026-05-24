@@ -20,7 +20,10 @@ import {
   isBudgetExhausted,
   isConfirmationRequired,
   isScreencastFrame,
+  isCostUpdate,
+  isFileDiff,
 } from "../api/events";
+import type { CostUpdateEvent, FileDiffEvent, FailureClassifiedEvent } from "../api/events";
 
 /** Helper: builds a raw JSON event string with base fields + overrides. */
 function makeRaw(overrides: Record<string, unknown>): string {
@@ -395,5 +398,73 @@ describe("parseEvent — all event types roundtrip", () => {
       expect(event.height).toBe(720);
       expect(event.timestamp_cdp).toBe(1716500001.5);
     }
+  });
+});
+
+describe("CostUpdateEvent", () => {
+  it("parses a CostUpdate event", () => {
+    const raw = makeRaw({
+      type: "CostUpdate",
+      total_usd: 1.23,
+      total_tokens: 4500,
+      breakdown: { author: { usd: 0.8, tokens: 3000 } },
+    });
+    const ev = parseEvent(raw);
+    expect(isCostUpdate(ev)).toBe(true);
+    const cost = ev as CostUpdateEvent;
+    expect(cost.total_usd).toBe(1.23);
+    expect(cost.total_tokens).toBe(4500);
+    expect(cost.breakdown.author.usd).toBe(0.8);
+  });
+
+  it("isCostUpdate returns false for other events", () => {
+    const ev = parseEvent(makeRaw({ type: "JobStarted", mode: "run" }));
+    expect(isCostUpdate(ev)).toBe(false);
+  });
+});
+
+describe("FileDiffEvent", () => {
+  it("parses a FileDiff event", () => {
+    const raw = makeRaw({
+      type: "FileDiff",
+      path: "tests/login.spec.ts",
+      artifact_url: "https://s3.example.com/diff.json",
+    });
+    const ev = parseEvent(raw);
+    expect(isFileDiff(ev)).toBe(true);
+    const diff = ev as FileDiffEvent;
+    expect(diff.path).toBe("tests/login.spec.ts");
+    expect(diff.artifact_url).toBe("https://s3.example.com/diff.json");
+  });
+});
+
+describe("FailureClassifiedEvent enhanced fields", () => {
+  it("includes screenshot_url, fix_summary, trace_url", () => {
+    const raw = makeRaw({
+      type: "FailureClassified",
+      top_kind: "selector_not_found",
+      top_confidence: 0.92,
+      total_classifications: 3,
+      screenshot_url: "https://s3.example.com/screenshot.png",
+      fix_summary: "Changed selector from .btn to role=button",
+      trace_url: "https://s3.example.com/trace.zip",
+    });
+    const ev = parseEvent(raw) as FailureClassifiedEvent;
+    expect(ev.screenshot_url).toBe("https://s3.example.com/screenshot.png");
+    expect(ev.fix_summary).toBe("Changed selector from .btn to role=button");
+    expect(ev.trace_url).toBe("https://s3.example.com/trace.zip");
+  });
+
+  it("defaults optional fields to undefined when absent", () => {
+    const raw = makeRaw({
+      type: "FailureClassified",
+      top_kind: "timing",
+      top_confidence: 0.85,
+      total_classifications: 1,
+    });
+    const ev = parseEvent(raw) as FailureClassifiedEvent;
+    expect(ev.screenshot_url).toBeUndefined();
+    expect(ev.fix_summary).toBeUndefined();
+    expect(ev.trace_url).toBeUndefined();
   });
 });

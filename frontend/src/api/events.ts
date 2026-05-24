@@ -98,6 +98,9 @@ export interface FailureClassifiedEvent extends BaseEvent {
   top_kind: string;
   top_confidence: number;
   total_classifications: number;
+  screenshot_url?: string | null;
+  fix_summary?: string | null;
+  trace_url?: string | null;
 }
 
 export interface RepairStartedEvent extends BaseEvent {
@@ -150,6 +153,19 @@ export interface ScreencastFrameEvent extends BaseEvent {
   timestamp_cdp: number;
 }
 
+export interface CostUpdateEvent extends BaseEvent {
+  type: "CostUpdate";
+  total_usd: number;
+  total_tokens: number;
+  breakdown: Record<string, { usd: number; tokens: number }>;
+}
+
+export interface FileDiffEvent extends BaseEvent {
+  type: "FileDiff";
+  path: string;
+  artifact_url: string;
+}
+
 /** Fallback for event types not yet known to the frontend. */
 export interface GenericEvent extends BaseEvent {
   [key: string]: unknown;
@@ -177,6 +193,8 @@ export type TypedJobEvent =
   | BudgetExhaustedEvent
   | ConfirmationRequiredEvent
   | ScreencastFrameEvent
+  | CostUpdateEvent
+  | FileDiffEvent
   | GenericEvent;
 
 // --- Parser -----------------------------------------------------------------
@@ -262,4 +280,12 @@ export function isConfirmationRequired(e: TypedJobEvent): e is ConfirmationRequi
 
 export function isScreencastFrame(e: TypedJobEvent): e is ScreencastFrameEvent {
   return e.type === "ScreencastFrame";
+}
+
+export function isCostUpdate(e: TypedJobEvent): e is CostUpdateEvent {
+  return e.type === "CostUpdate";
+}
+
+export function isFileDiff(e: TypedJobEvent): e is FileDiffEvent {
+  return e.type === "FileDiff";
 }
