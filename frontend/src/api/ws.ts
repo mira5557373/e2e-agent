@@ -20,6 +20,7 @@ export class JobWebSocket {
   private token = "";
   private onEvent: ((event: TypedJobEvent) => void) | null = null;
   private onStateChange: ((state: ConnectionState) => void) | null = null;
+  private onScreencastFrame: ((event: TypedJobEvent) => void) | null = null;
   private retryCount = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private intentionalClose = false;
@@ -38,12 +39,14 @@ export class JobWebSocket {
     token: string,
     onEvent: (event: TypedJobEvent) => void,
     onStateChange?: (state: ConnectionState) => void,
+    onScreencastFrame?: (event: TypedJobEvent) => void,
   ): void {
     this.disconnect();
     this.jobId = jobId;
     this.token = token;
     this.onEvent = onEvent;
     this.onStateChange = onStateChange ?? null;
+    this.onScreencastFrame = onScreencastFrame ?? null;
     this.intentionalClose = false;
     this.retryCount = 0;
     this.openSocket();
@@ -85,7 +88,11 @@ export class JobWebSocket {
     this.ws.onmessage = (ev: MessageEvent) => {
       try {
         const event = parseEvent(ev.data);
-        this.onEvent?.(event);
+        if (event.type === "ScreencastFrame" && this.onScreencastFrame) {
+          this.onScreencastFrame(event);
+        } else {
+          this.onEvent?.(event);
+        }
       } catch {
         /* skip malformed messages */
       }

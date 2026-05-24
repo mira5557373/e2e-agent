@@ -376,4 +376,73 @@ describe("JobWebSocket", () => {
       ws.disconnect();
     }).not.toThrow();
   });
+
+  // -----------------------------------------------------------------------
+  // 8. ScreencastFrame events route to onScreencastFrame callback
+  // -----------------------------------------------------------------------
+
+  it("routes ScreencastFrame events to onScreencastFrame callback", async () => {
+    const { JobWebSocket } = await import("../api/ws");
+    const onEvent = vi.fn();
+    const onScreencast = vi.fn();
+    const ws = new JobWebSocket();
+    ws.connect("job-1", "tok", onEvent, undefined, onScreencast);
+
+    const mock = MockWebSocket.instances[0];
+    mock.simulateOpen();
+
+    const frame = makeRaw({
+      type: "ScreencastFrame",
+      page_id: "page-1",
+      jpeg_base64: "/9j/4AAQ",
+      artifact_url: null,
+      width: 1280,
+      height: 720,
+      timestamp_cdp: 1000,
+    });
+    mock.simulateMessage(frame);
+
+    expect(onScreencast).toHaveBeenCalledTimes(1);
+    expect(onScreencast.mock.calls[0][0].type).toBe("ScreencastFrame");
+    expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  it("non-ScreencastFrame events still go to onEvent when onScreencastFrame is set", async () => {
+    const { JobWebSocket } = await import("../api/ws");
+    const onEvent = vi.fn();
+    const onScreencast = vi.fn();
+    const ws = new JobWebSocket();
+    ws.connect("job-1", "tok", onEvent, undefined, onScreencast);
+
+    const mock = MockWebSocket.instances[0];
+    mock.simulateOpen();
+
+    mock.simulateMessage(makeRaw({ type: "JobStarted", mode: "run" }));
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onScreencast).not.toHaveBeenCalled();
+  });
+
+  it("ScreencastFrame falls through to onEvent when no onScreencastFrame provided", async () => {
+    const { JobWebSocket } = await import("../api/ws");
+    const onEvent = vi.fn();
+    const ws = new JobWebSocket();
+    ws.connect("job-1", "tok", onEvent);
+
+    const mock = MockWebSocket.instances[0];
+    mock.simulateOpen();
+
+    const frame = makeRaw({
+      type: "ScreencastFrame",
+      page_id: "page-1",
+      jpeg_base64: "/9j/4AAQ",
+      artifact_url: null,
+      width: 1280,
+      height: 720,
+      timestamp_cdp: 1000,
+    });
+    mock.simulateMessage(frame);
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+  });
 });
