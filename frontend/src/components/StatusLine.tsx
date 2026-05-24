@@ -41,7 +41,7 @@ export function deriveStatus(events: TypedJobEvent[]): string {
   if (isTestRunCompleted(last))
     return `Test ${last.status}: ${last.spec_path}`;
   if (isFailureClassified(last))
-    return `Failure: ${last.top_kind} (${last.top_confidence}% confidence)`;
+    return `Failure: ${last.top_kind} (${Math.round(last.top_confidence * 100)}% confidence)`;
   if (isFilePatched(last)) return `Patched: ${last.description}`;
   if (isFlowCompleted(last))
     return `Flow ${last.status} after ${last.iterations} iteration(s)`;
