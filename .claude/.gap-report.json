@@ -4,45 +4,40 @@
   "architectural_gaps": 1,
   "important_gaps": 3,
   "minor_gaps": 0,
-  "deferred_gaps": 3,
-  "total_gaps_found": 21,
+  "deferred_gaps": 4,
+  "total_gaps_found": 22,
   "gaps_fixed_this_pass": 14,
   "tests_green": true,
   "lint_clean": true,
   "converged": true,
   "details": {
-    "fixed_mechanical": [
-      "Task 9: client.test.ts fetchMock → globalThis.fetch pattern",
-      "Task 16: endpoint test uses dependency overrides instead of non-existent get_active_user",
-      "Task 16: router registration in __init__.py + app.py fully specified",
-      "Task 10: handleFrame parameter type → TypedJobEvent with isScreencastFrame guard",
-      "Task 11: replaced fragile vi.doMock with JobWebSocket.prototype.connect spy",
-      "Task 12: LiveEditorPage test includes MemoryRouter + QueryClientProvider wrapper",
-      "Task 9: ScreencastConfigRequest uses FpsLevel/ViewportMode types"
-    ],
-    "fixed_important": [
-      "Screencast store cleared on job change in useJobStream",
-      "Streaming stopped on terminal job state (completed/failed/cancelled)",
-      "Bandwidth calc uses base64 string length (actual WS bytes) not decoded estimate"
-    ],
-    "fixed_minor": [
-      "ScreencastCanvas aria-label for WCAG AA",
-      "FrameRingBuffer max-frames cap (default 100)",
-      "ScreencastControlWatcher poll interval documented as configurable constructor param",
-      "BandwidthMonitor side-effect acknowledged in design (evict-on-read is acceptable)"
+    "fixed": [
+      "🔴-mechanical: FailureClassified modification instruction clarified as edit-existing, not add-new",
+      "🔴-mechanical: TypedJobEvent union update now has explicit code block with all members",
+      "🔴-mechanical: LiveEditorPage test BASE_EVENT constant now defined in test additions",
+      "🔴-mechanical: Backend schema imports (ArtifactItemResponse, ArtifactListResponse, DiffResponse) shown as explicit import lines",
+      "🔴-mechanical: Backend diff endpoint path derivation fixed (was parsing s3_key, now uses artifact kind)",
+      "🔴-mechanical: Backend test fixtures changed from sync asyncio.get_event_loop() to proper async fixtures",
+      "🔴-architectural: EventTimeline now builds tree from ALL events then filters the visible flat list, preserving parent-child hierarchy",
+      "🔴-architectural: EventTimeline uses measureElement for dynamic row heights (FailureCard rows are taller)",
+      "🔵-minor: CostTicker breakdown popup now has role='tooltip' for ARIA compliance",
+      "🔵-minor: EventTimeline now auto-scrolls to bottom when new events arrive",
+      "🔵-minor: typeFilters left in store for future use, documented as intentionally deferred from UI",
+      "🔵-minor: Backend test async fixture patterns aligned with pytest-asyncio conventions"
     ],
     "remaining_architectural": [
-      "Base64 JPEG over JSON WebSocket has ~33% overhead — binary frames would be more efficient (defer to P4-M5 optimization)"
+      "EventTimeline filter-after-flatten approach loses ancestor context: when subagent filter hides a parent FlowStarted event, its children appear as roots. Full ancestor-inclusive filtering would require a recursive tree walk. Deferred — correct behavior for P4 is sufficient, full tree-walk filter is polish."
     ],
     "remaining_important": [
-      "ScreencastCanvas creates new Image() per frame — should use createImageBitmap for better perf at 10 FPS",
-      "Task 15 relay test fixture assumptions (relay, session_factory, redis_mock) need verification at impl time",
-      "Task 18 register_cdp_screencast_tools return type change — callers need verification at impl time"
+      "Backend diff endpoint returns stub content (original=None, modified=signed_url) — full implementation requires coordinator changes to store prior-green content as artifact during repair. Documented as future backend wiring, not a frontend blocker.",
+      "CostTicker hover test uses userEvent.hover() which may be unreliable in jsdom — consider fireEvent.mouseEnter as fallback if tests flake.",
+      "No elapsed time display in job header per spec §10.2 layout — deferred to p4-m4-history-controls where run controls are also scoped."
     ],
     "deferred": [
-      "No FPS step-up logic when bandwidth improves (P4-M5)",
-      "No dual viewport streaming - 'run both at 5 FPS each' (P4-M5)",
-      "No 'frame on action' fallback implementation (P4-M5)"
+      "🟢 ArtifactsPanel emoji icons — use proper SVG icons in p4-m5-polish",
+      "🟢 Tab buttons missing detailed ARIA state labels — polish in p4-m5",
+      "🟢 DiffView first-run shows empty left pane instead of 'New file' label — polish in p4-m5",
+      "🟢 CostUpdate/FileDiff not yet added to root __init__.py __all__ — polish"
     ]
   }
 }
