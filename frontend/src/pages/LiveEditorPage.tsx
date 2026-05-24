@@ -195,7 +195,7 @@ export default function LiveEditorPage() {
       </div>
 
       {/* Confirmation modal */}
-      {pendingConfirmation && isConfirmationRequired(pendingConfirmation) && (
+      {pendingConfirmation && (
         <ConfirmationModal
           prompt={pendingConfirmation.prompt}
           options={pendingConfirmation.options}

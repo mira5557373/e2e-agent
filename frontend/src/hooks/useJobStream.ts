@@ -21,10 +21,12 @@ export function useJobStream(jobId: string | undefined): void {
       try {
         const { token } = await api.getWsToken(jobId!);
         if (cancelled) return;
-        client.connect(jobId!, token, (event) => {
-          addEvent(event);
-        });
-        setConnected(true);
+        client.connect(
+          jobId!,
+          token,
+          (event) => addEvent(event),
+          (state) => setConnected(state === "connected"),
+        );
       } catch {
         // Token fetch failed — stay disconnected
       }
@@ -36,7 +38,6 @@ export function useJobStream(jobId: string | undefined): void {
       cancelled = true;
       client.disconnect();
       wsRef.current = null;
-      setConnected(false);
     };
   }, [jobId, addEvent, setConnected, clear]);
 }

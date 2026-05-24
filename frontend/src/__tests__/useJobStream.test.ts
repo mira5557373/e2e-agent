@@ -2,10 +2,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 
 let capturedOnEvent: ((event: unknown) => void) | null = null;
+let capturedOnStateChange: ((state: string) => void) | null = null;
 const mockDisconnect = vi.fn();
 const mockConnect = vi.fn(
-  (_jobId: string, _token: string, onEvent: (event: unknown) => void) => {
+  (
+    _jobId: string,
+    _token: string,
+    onEvent: (event: unknown) => void,
+    onStateChange?: (state: string) => void,
+  ) => {
     capturedOnEvent = onEvent;
+    capturedOnStateChange = onStateChange ?? null;
   },
 );
 
@@ -57,6 +64,7 @@ describe("useJobStream", () => {
     mockConnect.mockClear();
     mockDisconnect.mockClear();
     capturedOnEvent = null;
+    capturedOnStateChange = null;
     const { useEventStore } = await import("../stores/eventStore");
     useEventStore.getState().clear();
   });
@@ -70,6 +78,7 @@ describe("useJobStream", () => {
       expect(mockConnect).toHaveBeenCalledWith(
         "job-1",
         "ws-tok",
+        expect.any(Function),
         expect.any(Function),
       );
     });
@@ -87,6 +96,25 @@ describe("useJobStream", () => {
     unmount();
 
     expect(mockDisconnect).toHaveBeenCalled();
+  });
+
+  it("drives isConnected via onStateChange callback", async () => {
+    const { useJobStream } = await import("../hooks/useJobStream");
+    const { useEventStore } = await import("../stores/eventStore");
+
+    renderHook(() => useJobStream("job-1"));
+
+    await waitFor(() => {
+      expect(capturedOnStateChange).not.toBeNull();
+    });
+
+    expect(useEventStore.getState().isConnected).toBe(false);
+
+    act(() => capturedOnStateChange!("connected"));
+    expect(useEventStore.getState().isConnected).toBe(true);
+
+    act(() => capturedOnStateChange!("disconnected"));
+    expect(useEventStore.getState().isConnected).toBe(false);
   });
 
   it("adds events to store when messages arrive", async () => {
