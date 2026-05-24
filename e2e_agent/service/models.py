@@ -27,6 +27,7 @@ class User(Base):
 
     projects: Mapped[list[Project]] = relationship(back_populates="user")
     pats: Mapped[list[PAT]] = relationship(back_populates="user")
+    templates: Mapped[list[ProjectTemplate]] = relationship(back_populates="user")
 
 
 class Project(Base):
@@ -192,3 +193,19 @@ class AuditLog(Base):
     target_id: Mapped[str] = mapped_column(String(64))
     payload_json: Mapped[dict | None] = mapped_column(JSON, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ProjectTemplate(Base):
+    __tablename__ = "project_templates"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    git_url: Mapped[str] = mapped_column(Text)
+    base_url: Mapped[str] = mapped_column(Text)
+    runner_mode: Mapped[str] = mapped_column(String(20), default="managed")
+    network_policy: Mapped[dict | None] = mapped_column(JSON, default=None)
+    redaction_policy: Mapped[dict | None] = mapped_column(JSON, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    user: Mapped[User] = relationship(back_populates="templates")
