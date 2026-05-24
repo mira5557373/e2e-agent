@@ -1,9 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type {
   ViewportMode,
-  FpsLevel,
   FrameEntry,
-  ScreencastState,
 } from "../api/screencast-types";
 import {
   FPS_LEVELS,

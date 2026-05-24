@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { BandwidthMonitor } from "../lib/bandwidth-monitor";
-import type { FpsLevel } from "../api/screencast-types";
 
 describe("BandwidthMonitor", () => {
   beforeEach(() => vi.useFakeTimers());
