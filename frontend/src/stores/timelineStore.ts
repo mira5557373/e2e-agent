@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type ActiveTab = "live" | "diff" | "artifacts";
+export type ActiveTab = "live" | "diff" | "artifacts" | "history";
 
 interface TimelineStoreState {
   activeTab: ActiveTab;

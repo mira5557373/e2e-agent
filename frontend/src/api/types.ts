@@ -106,3 +106,34 @@ export interface DiffContentResponse {
   modified: string;
   is_repair: boolean;
 }
+
+export interface FileAtResponse {
+  path: string;
+  event_seq: number;
+  event_type: string;
+}
+
+export interface ProjectTemplate {
+  id: string;
+  name: string;
+  git_url: string;
+  base_url: string;
+  runner_mode: string;
+  network_policy: Record<string, unknown> | null;
+  redaction_policy: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface TemplateListResponse {
+  templates: ProjectTemplate[];
+  total: number;
+}
+
+export interface TemplateCreateRequest {
+  name: string;
+  git_url: string;
+  base_url: string;
+  runner_mode?: string;
+  network_policy?: Record<string, unknown> | null;
+  redaction_policy?: Record<string, unknown> | null;
+}

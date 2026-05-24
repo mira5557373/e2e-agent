@@ -3,15 +3,19 @@ import type {
   AuthResponse,
   DiffContentResponse,
   EventListResponse,
+  FileAtResponse,
   FileContentResponse,
   HintsResponse,
   Job,
   JobListResponse,
   Project,
   ProjectListResponse,
+  ProjectTemplate,
   QuotaUsage,
   ScreencastConfigRequest,
   ScreencastConfigResponse,
+  TemplateCreateRequest,
+  TemplateListResponse,
   WsTokenResponse,
 } from "./types";
 
@@ -146,6 +150,36 @@ export class ApiClient {
 
   getJobDiff(jobId: string): Promise<DiffContentResponse> {
     return this.request(`/api/jobs/${jobId}/diff`);
+  }
+
+  restartJob(jobId: string): Promise<Job> {
+    return this.request(`/api/jobs/${jobId}/restart`, { method: "POST" });
+  }
+
+  getFileAt(jobId: string, seq: number): Promise<FileAtResponse> {
+    return this.request(`/api/jobs/${jobId}/file-at?seq=${seq}`);
+  }
+
+  getTemplates(): Promise<TemplateListResponse> {
+    return this.request("/api/templates");
+  }
+
+  createTemplate(data: TemplateCreateRequest): Promise<ProjectTemplate> {
+    return this.request("/api/templates", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  deleteTemplate(templateId: string): Promise<{ status: string }> {
+    return this.request(`/api/templates/${templateId}`, { method: "DELETE" });
+  }
+
+  createProjectFromTemplate(templateId: string, pat: string): Promise<Project> {
+    return this.request(`/api/templates/${templateId}/create-project`, {
+      method: "POST",
+      body: JSON.stringify({ pat }),
+    });
   }
 }
 

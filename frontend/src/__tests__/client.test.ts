@@ -257,3 +257,152 @@ describe("artifacts and diff API methods", () => {
     );
   });
 });
+
+describe("restartJob", () => {
+  let originalFetch: typeof globalThis.fetch;
+  beforeEach(() => { originalFetch = globalThis.fetch; });
+  afterEach(() => { globalThis.fetch = originalFetch; });
+
+  it("posts to restart endpoint", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          id: "new-job-id",
+          project_id: "p1",
+          mode: "run",
+          status: "queued",
+          prompt: "test login",
+          scope: null,
+          force_rerun: true,
+          sandbox_id: null,
+          created_at: "2026-05-24T00:00:00Z",
+          completed_at: null,
+        }),
+    } as Response);
+
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    const result = await client.restartJob("j1");
+    expect(result.id).toBe("new-job-id");
+    expect(result.status).toBe("queued");
+    expect(result.force_rerun).toBe(true);
+  });
+});
+
+describe("getFileAt", () => {
+  let originalFetch: typeof globalThis.fetch;
+  beforeEach(() => { originalFetch = globalThis.fetch; });
+  afterEach(() => { globalThis.fetch = originalFetch; });
+
+  it("fetches file state at seq", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          path: "tests/login.spec.ts",
+          event_seq: 10,
+          event_type: "FilePatched",
+        }),
+    } as Response);
+
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    const result = await client.getFileAt("j1", 12);
+    expect(result.path).toBe("tests/login.spec.ts");
+    expect(result.event_seq).toBe(10);
+    expect(result.event_type).toBe("FilePatched");
+  });
+});
+
+describe("templates", () => {
+  let originalFetch: typeof globalThis.fetch;
+  beforeEach(() => { originalFetch = globalThis.fetch; });
+  afterEach(() => { globalThis.fetch = originalFetch; });
+
+  it("lists templates", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          templates: [
+            {
+              id: "t1",
+              name: "Starter",
+              git_url: "https://github.com/x/y",
+              base_url: "http://localhost:3000",
+              runner_mode: "managed",
+              network_policy: null,
+              redaction_policy: null,
+              created_at: "2026-05-24T00:00:00Z",
+            },
+          ],
+          total: 1,
+        }),
+    } as Response);
+
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    const result = await client.getTemplates();
+    expect(result.templates).toHaveLength(1);
+    expect(result.templates[0].name).toBe("Starter");
+  });
+
+  it("creates a template", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          id: "t1",
+          name: "New",
+          git_url: "https://github.com/x/y",
+          base_url: "http://localhost:3000",
+          runner_mode: "managed",
+          network_policy: null,
+          redaction_policy: null,
+          created_at: "2026-05-24T00:00:00Z",
+        }),
+    } as Response);
+
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    const result = await client.createTemplate({
+      name: "New",
+      git_url: "https://github.com/x/y",
+      base_url: "http://localhost:3000",
+    });
+    expect(result.id).toBe("t1");
+  });
+
+  it("deletes a template", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ status: "deleted" }),
+    } as Response);
+
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    const result = await client.deleteTemplate("t1");
+    expect(result.status).toBe("deleted");
+  });
+
+  it("creates a project from a template", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          id: "p1",
+          git_url: "https://github.com/x/y",
+          base_url: "http://localhost:3000",
+          runner_mode: "managed",
+          created_at: "2026-05-24T00:00:00Z",
+        }),
+    } as Response);
+
+    const { ApiClient } = await import("../api/client");
+    const client = new ApiClient();
+    const result = await client.createProjectFromTemplate("t1", "ghp_test");
+    expect(result.id).toBe("p1");
+    expect(result.git_url).toBe("https://github.com/x/y");
+  });
+});
