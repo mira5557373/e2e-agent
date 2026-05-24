@@ -51,3 +51,22 @@ export function flattenVisibleNodes(
 
   return result;
 }
+
+export function collectAllParentIds(roots: TimelineNode[]): string[] {
+  const ids: string[] = [];
+
+  function walk(node: TimelineNode): void {
+    if (node.hasChildren) {
+      ids.push(node.event.event_id);
+      for (const child of node.children) {
+        walk(child);
+      }
+    }
+  }
+
+  for (const root of roots) {
+    walk(root);
+  }
+
+  return ids;
+}

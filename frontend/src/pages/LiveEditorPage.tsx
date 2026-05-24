@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import { useJobStream } from "../hooks/useJobStream";
 import { useEventStore } from "../stores/eventStore";
 import { useTimelineStore, type ActiveTab } from "../stores/timelineStore";
-import { buildTimelineTree } from "../lib/timeline-tree";
+import { buildTimelineTree, collectAllParentIds } from "../lib/timeline-tree";
 import { extractHints } from "../lib/hints";
 import { AgentBanner } from "../components/AgentBanner";
 import { StatusLine } from "../components/StatusLine";
@@ -58,7 +58,7 @@ export default function LiveEditorPage() {
 
   const parentEventIds = useMemo(() => {
     const tree = buildTimelineTree(events);
-    return tree.filter((n) => n.hasChildren).map((n) => n.event.event_id);
+    return collectAllParentIds(tree);
   }, [events]);
 
   const pendingConfirmation = events.findLast((e) => isConfirmationRequired(e));

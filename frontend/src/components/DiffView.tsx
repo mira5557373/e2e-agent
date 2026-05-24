@@ -28,7 +28,7 @@ export function DiffView({ jobId }: DiffViewProps) {
   const diff = diffQ.data!;
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b bg-gray-50 px-3 py-1.5 text-xs">
         <span className="font-mono font-medium">{diff.path}</span>
         {diff.is_repair && (

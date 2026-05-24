@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { TypedJobEvent } from "../api/events";
-import { buildTimelineTree, flattenVisibleNodes } from "../lib/timeline-tree";
+import { buildTimelineTree, flattenVisibleNodes, collectAllParentIds } from "../lib/timeline-tree";
 
 const BASE = {
   job_id: "j1",
@@ -128,5 +128,36 @@ describe("flattenVisibleNodes", () => {
     const tree = buildTimelineTree(events);
     const flat = flattenVisibleNodes(tree, new Set(["e1", "e2"]));
     expect(flat).toHaveLength(3);
+  });
+});
+
+describe("collectAllParentIds", () => {
+  it("returns empty for no events", () => {
+    expect(collectAllParentIds([])).toEqual([]);
+  });
+
+  it("returns empty when no nodes have children", () => {
+    const events = [ev("e1", "JobStarted"), ev("e2", "FlowStarted")];
+    const tree = buildTimelineTree(events);
+    expect(collectAllParentIds(tree)).toEqual([]);
+  });
+
+  it("includes root-level parents", () => {
+    const events = [ev("e1", "FlowStarted"), ev("e2", "DraftStarted", "e1")];
+    const tree = buildTimelineTree(events);
+    expect(collectAllParentIds(tree)).toEqual(["e1"]);
+  });
+
+  it("includes nested parents recursively", () => {
+    const events = [
+      ev("e1", "FlowStarted"),
+      ev("e2", "DraftStarted", "e1"),
+      ev("e3", "FilePatched", "e2"),
+    ];
+    const tree = buildTimelineTree(events);
+    const ids = collectAllParentIds(tree);
+    expect(ids).toContain("e1");
+    expect(ids).toContain("e2");
+    expect(ids).toHaveLength(2);
   });
 });

@@ -15,7 +15,14 @@ from e2e_agent.enums import (
     SubagentRole,
     ToolGroup,
 )
-from e2e_agent.events import Event, EventBus, FeedbackReceived, PullRequestOpened
+from e2e_agent.events import (
+    CostUpdate,
+    Event,
+    EventBus,
+    FeedbackReceived,
+    FileDiff,
+    PullRequestOpened,
+)
 from e2e_agent.exceptions import (
     ConfigError,
     CoordinatorError,
@@ -59,6 +66,7 @@ __all__ = [
     "ClassifiedFailure",
     "ConfigError",
     "CoordinatorError",
+    "CostUpdate",
     "DraftSpec",
     "E2eAgentError",
     "EntryKind",
@@ -68,6 +76,7 @@ __all__ = [
     "FailureKind",
     "FailureSummary",
     "FeedbackReceived",
+    "FileDiff",
     "FlowSpec",
     "IndexerError",
     "JobSpec",
