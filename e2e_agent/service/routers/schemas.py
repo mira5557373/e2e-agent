@@ -228,6 +228,53 @@ class FileAtResponse(BaseModel):
     event_type: str
 
 
+class TemplateCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    git_url: str
+    base_url: str
+    runner_mode: str = "managed"
+    network_policy: dict | None = None
+    redaction_policy: dict | None = None
+
+    @field_validator("runner_mode")
+    @classmethod
+    def _validate_runner_mode(cls, v: str) -> str:
+        if v not in ("managed", "byo"):
+            raise ValueError("runner_mode must be 'managed' or 'byo'")
+        return v
+
+    @field_validator("base_url")
+    @classmethod
+    def _validate_base_url(cls, v: str) -> str:
+        if not v.startswith(("http://", "https://")):
+            raise ValueError("base_url must start with http:// or https://")
+        return v
+
+
+class TemplateResponse(BaseModel):
+    id: str
+    name: str
+    git_url: str
+    base_url: str
+    runner_mode: str
+    network_policy: dict | None
+    redaction_policy: dict | None
+    created_at: str
+
+
+class TemplateListResponse(BaseModel):
+    templates: list[TemplateResponse]
+    total: int
+
+
+class TemplateCreateProjectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pat: str
+
+
 def project_response_from_model(project: Project) -> ProjectResponse:
     """Convert a SQLAlchemy Project model to a ProjectResponse schema."""
     return ProjectResponse(

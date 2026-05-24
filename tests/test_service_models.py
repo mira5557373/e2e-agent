@@ -384,6 +384,7 @@ class TestAllTablesComplete:
         "users",
         "pats",
         "projects",
+        "project_templates",
         "jobs",
         "runs",
         "flows",
@@ -395,7 +396,7 @@ class TestAllTablesComplete:
     }
 
     def test_table_count(self):
-        assert len(Base.metadata.tables) == 11
+        assert len(Base.metadata.tables) == 12
 
     def test_all_table_names(self):
         assert set(Base.metadata.tables.keys()) == self.EXPECTED_TABLES

@@ -90,6 +90,10 @@ def create_app(config: ServiceConfig) -> FastAPI:
 
     app.include_router(screencast_router, prefix="/api")
 
+    from e2e_agent.service.routers.templates import template_router
+
+    app.include_router(template_router, prefix="/api")
+
     from e2e_agent.service.static import mount_frontend
 
     mount_frontend(app)
