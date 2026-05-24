@@ -10,6 +10,7 @@ interface HistoryStoreState {
   frozenFrameSeq: number | null;
 
   seekTo: (seq: number) => void;
+  advanceTo: (seq: number) => void;
   play: () => void;
   pause: () => void;
   setSpeed: (speed: number) => void;
@@ -32,6 +33,8 @@ export const useHistoryStore = create<HistoryStoreState>((set, get) => ({
   ...INITIAL_STATE,
 
   seekTo: (seq) => set({ frozenSeq: seq, isPlaying: false }),
+
+  advanceTo: (seq) => set({ frozenSeq: seq }),
 
   play: () => {
     if (get().frozenSeq !== null) {

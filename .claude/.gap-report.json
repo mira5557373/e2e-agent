@@ -1,13 +1,51 @@
 {
-  "pass": 1,
+  "milestone": "p4-m4-history-controls",
+  "reviewed_files": 30,
   "critical_gaps": 0,
-  "architectural_gaps": 2,
-  "important_gaps": 2,
-  "minor_gaps": 6,
-  "deferred_gaps": 1,
-  "total_gaps_found": 16,
-  "gaps_fixed_this_pass": 6,
+  "important_gaps": 0,
+  "architectural_gaps": 3,
   "tests_green": true,
   "lint_clean": true,
-  "converged": true
+  "fixes_applied": [
+    {
+      "severity": "critical",
+      "file": "frontend/src/stores/historyStore.ts",
+      "description": "seekTo sets isPlaying=false, breaking auto-advance in useHistoryPlayback. Added advanceTo action that updates frozenSeq without stopping playback."
+    },
+    {
+      "severity": "critical",
+      "file": "frontend/src/hooks/useHistoryPlayback.ts",
+      "description": "Auto-advance interval used seekTo (which pauses) instead of advanceTo. Playback stopped after one step. Switched to advanceTo."
+    },
+    {
+      "severity": "important",
+      "file": "frontend/src/components/MonacoEditorInner.tsx",
+      "description": "readOnly hardcoded to false. Editor remained editable in history mode even though onChange is not passed. Changed to derive readOnly from !onChange."
+    },
+    {
+      "severity": "important",
+      "file": "frontend/src/__tests__/historyStore.test.ts",
+      "description": "Added test for advanceTo: verifies frozenSeq updates without stopping playback."
+    },
+    {
+      "severity": "important",
+      "file": "frontend/src/__tests__/useHistoryPlayback.test.ts",
+      "description": "Updated mock store and assertion to use advanceTo instead of seekTo for auto-advance."
+    },
+    {
+      "severity": "important",
+      "file": "frontend/src/__tests__/HistoryScrubber.test.tsx",
+      "description": "Updated mock store to include advanceTo."
+    },
+    {
+      "severity": "important",
+      "file": "frontend/src/__tests__/LiveEditorPage.test.tsx",
+      "description": "Updated mock store to include advanceTo."
+    }
+  ],
+  "architectural_gaps_detail": [
+    "jobs.py:201 — submit_feedback sets completed_at for AWAITING_FEEDBACK status (pre-existing, not in p4-m4 scope)",
+    "useHistoryPlayback.ts:46-48 — as-any casts for ScreencastFrame event fields (artifact_url, jpeg_base64) bypass TypeScript safety; event type union should include these fields",
+    "jobs.py:358 — _generate_signed_url is a placeholder stub without AWS SigV4 (pre-existing, known P4 simplification)"
+  ]
 }

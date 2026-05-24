@@ -101,6 +101,7 @@ vi.mock("../stores/historyStore", async () => {
     frozenFrameUrl: null,
     frozenFrameSeq: null,
     seekTo: vi.fn(),
+    advanceTo: vi.fn(),
     play: vi.fn(),
     pause: vi.fn(),
     setSpeed: vi.fn(),

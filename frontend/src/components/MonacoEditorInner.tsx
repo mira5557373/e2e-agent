@@ -17,7 +17,7 @@ export default function MonacoEditorInner({
       language={language}
       theme="vs-dark"
       options={{
-        readOnly: false,
+        readOnly: !onChange,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
         fontSize: 13,

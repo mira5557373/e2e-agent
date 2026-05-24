@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
-const mockSeekTo = vi.fn();
+const mockAdvanceTo = vi.fn();
 const mockPause = vi.fn();
 const mockSetFrozenFile = vi.fn();
 const mockSetFrozenFrame = vi.fn();
@@ -16,7 +16,8 @@ vi.mock("../stores/historyStore", async () => {
     frozenFileContent: null,
     frozenFrameUrl: null,
     frozenFrameSeq: null,
-    seekTo: mockSeekTo,
+    seekTo: vi.fn(),
+    advanceTo: mockAdvanceTo,
     play: vi.fn(),
     pause: mockPause,
     setSpeed: vi.fn(),
@@ -82,7 +83,7 @@ describe("useHistoryPlayback", () => {
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    expect(mockSeekTo).toHaveBeenCalledWith(5);
+    expect(mockAdvanceTo).toHaveBeenCalledWith(5);
   });
 
   it("pauses at last event", async () => {

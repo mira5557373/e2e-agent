@@ -15,6 +15,7 @@ vi.mock("../stores/historyStore", async () => {
     isPlaying: false,
     playbackSpeed: 1,
     seekTo: mockSeekTo,
+    advanceTo: vi.fn(),
     play: mockPlay,
     pause: mockPause,
     setSpeed: mockSetSpeed,

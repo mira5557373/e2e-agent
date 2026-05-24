@@ -7,7 +7,7 @@ export function useHistoryPlayback(jobId: string | undefined, events: TypedJobEv
   const frozenSeq = useHistoryStore((s) => s.frozenSeq);
   const isPlaying = useHistoryStore((s) => s.isPlaying);
   const playbackSpeed = useHistoryStore((s) => s.playbackSpeed);
-  const seekTo = useHistoryStore((s) => s.seekTo);
+  const advanceTo = useHistoryStore((s) => s.advanceTo);
   const pause = useHistoryStore((s) => s.pause);
   const setFrozenFile = useHistoryStore((s) => s.setFrozenFile);
   const setFrozenFrame = useHistoryStore((s) => s.setFrozenFrame);
@@ -73,7 +73,7 @@ export function useHistoryPlayback(jobId: string | undefined, events: TypedJobEv
       }
       const nextSeq = seqs.find((s) => s > currentSeq);
       if (nextSeq !== undefined) {
-        seekTo(nextSeq);
+        advanceTo(nextSeq);
       } else {
         pause();
       }
@@ -85,5 +85,5 @@ export function useHistoryPlayback(jobId: string | undefined, events: TypedJobEv
         intervalRef.current = null;
       }
     };
-  }, [isPlaying, frozenSeq, playbackSpeed, seqs, seekTo, pause]);
+  }, [isPlaying, frozenSeq, playbackSpeed, seqs, advanceTo, pause]);
 }

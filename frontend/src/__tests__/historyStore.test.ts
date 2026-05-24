@@ -23,6 +23,16 @@ describe("historyStore", () => {
     expect(useHistoryStore.getState().frozenSeq).toBe(42);
   });
 
+  it("advanceTo updates frozenSeq without stopping playback", async () => {
+    const { useHistoryStore } = await import("../stores/historyStore");
+    useHistoryStore.getState().seekTo(1);
+    useHistoryStore.getState().play();
+    expect(useHistoryStore.getState().isPlaying).toBe(true);
+    useHistoryStore.getState().advanceTo(5);
+    expect(useHistoryStore.getState().frozenSeq).toBe(5);
+    expect(useHistoryStore.getState().isPlaying).toBe(true);
+  });
+
   it("play sets isPlaying to true", async () => {
     const { useHistoryStore } = await import("../stores/historyStore");
     useHistoryStore.getState().seekTo(1);
