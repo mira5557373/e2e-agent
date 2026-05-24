@@ -16,7 +16,7 @@ export function CostTicker({ events }: CostTickerProps) {
 
   return (
     <span
-      className="relative cursor-default text-sm font-medium text-gray-700"
+      className="relative cursor-default text-sm font-medium text-gray-700 dark:text-gray-300"
       onMouseEnter={() => setShowBreakdown(true)}
       onMouseLeave={() => setShowBreakdown(false)}
     >
@@ -24,7 +24,7 @@ export function CostTicker({ events }: CostTickerProps) {
       {showBreakdown && entries.length > 0 && (
         <span
           role="tooltip"
-          className="absolute left-0 top-full z-10 mt-1 rounded border bg-white p-2 shadow-md"
+          className="absolute left-0 top-full z-10 mt-1 rounded border bg-white p-2 shadow-md dark:border-gray-600 dark:bg-gray-700"
         >
           {entries.map(([name, data]) => (
             <span key={name} className="flex justify-between gap-4 text-xs">

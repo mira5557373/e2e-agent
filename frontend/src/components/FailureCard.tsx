@@ -21,12 +21,12 @@ export function FailureCard({ event }: FailureCardProps) {
   const badgeColor = KIND_COLORS[event.top_kind] ?? "bg-gray-100 text-gray-800";
 
   return (
-    <div className="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs">
+    <div className="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs dark:border-red-800 dark:bg-red-900/30">
       <div className="flex items-center gap-2">
         <span className={`rounded px-1.5 py-0.5 font-medium ${badgeColor}`}>
           {event.top_kind}
         </span>
-        <span className="text-gray-500">
+        <span className="text-gray-500 dark:text-gray-400">
           {Math.round(event.top_confidence * 100)}%
         </span>
       </div>
@@ -38,14 +38,14 @@ export function FailureCard({ event }: FailureCardProps) {
         />
       )}
       {event.fix_summary && (
-        <p className="mt-1 text-gray-600">{event.fix_summary}</p>
+        <p className="mt-1 text-gray-600 dark:text-gray-400">{event.fix_summary}</p>
       )}
       {event.trace_url && (
         <a
           href={event.trace_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 inline-block text-blue-600 underline"
+          className="mt-1 inline-block text-blue-600 underline dark:text-blue-400"
         >
           Open trace viewer
         </a>

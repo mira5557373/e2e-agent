@@ -5,15 +5,15 @@ interface AgentBannerProps {
 
 export function AgentBanner({ filePath, connected }: AgentBannerProps) {
   return (
-    <div className="flex items-center justify-between border-b bg-blue-50 px-3 py-1.5 text-sm">
+    <div className="flex items-center justify-between border-b bg-blue-50 px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-blue-900/30">
       <div className="flex items-center gap-2">
         {filePath ? (
           <>
-            <span className="font-mono text-blue-800">{filePath}</span>
-            <span className="text-blue-600">— Agent owns this file</span>
+            <span className="font-mono text-blue-800 dark:text-blue-300">{filePath}</span>
+            <span className="text-blue-600 dark:text-blue-400">— Agent owns this file</span>
           </>
         ) : (
-          <span className="text-gray-500">Waiting for agent to create a file...</span>
+          <span className="text-gray-500 dark:text-gray-400">Waiting for agent to create a file...</span>
         )}
       </div>
       <span

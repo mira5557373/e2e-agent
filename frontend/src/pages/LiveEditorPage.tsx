@@ -138,16 +138,16 @@ export default function LiveEditorPage() {
   const effectiveContent = frozenSeq !== null ? (frozenFileContent ?? "") : (fileContent ?? "");
   const isReadOnly = frozenSeq !== null;
 
-  if (jobQ.isLoading) return <p className="p-4 text-gray-500">Loading...</p>;
-  if (jobQ.error) return <p className="p-4 text-red-600">Job not found</p>;
+  if (jobQ.isLoading) return <p className="p-4 text-gray-500 dark:text-gray-400">Loading...</p>;
+  if (jobQ.error) return <p className="p-4 text-red-600 dark:text-red-400">Job not found</p>;
 
   const job = jobQ.data!;
   const isActive = job.status === "running" || job.status === "queued";
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col">
+    <div className="flex h-[calc(100vh-4rem)] flex-col bg-white dark:bg-gray-900">
       {/* Job header */}
-      <div className="flex items-center justify-between border-b bg-white px-4 py-2">
+      <div className="flex items-center justify-between border-b bg-white px-4 py-2 dark:border-gray-700 dark:bg-gray-800">
         <div className="flex items-center gap-3">
           <h1 className="text-lg font-semibold">Job</h1>
           <span
@@ -209,7 +209,7 @@ export default function LiveEditorPage() {
       </div>
 
       {/* Tab bar */}
-      <div className="flex border-t bg-white" role="tablist">
+      <div className="flex border-t bg-white dark:border-gray-700 dark:bg-gray-800" role="tablist">
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -219,7 +219,7 @@ export default function LiveEditorPage() {
             className={`px-4 py-2 text-sm font-medium ${
               activeTab === tab.id
                 ? "border-b-2 border-blue-500 text-blue-600"
-                : "text-gray-400"
+                : "text-gray-400 dark:text-gray-500"
             }`}
           >
             {tab.label}

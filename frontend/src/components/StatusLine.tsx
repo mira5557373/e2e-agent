@@ -61,7 +61,7 @@ export function deriveStatus(events: TypedJobEvent[]): string {
 
 /** Determine the background colour class based on the last event. */
 function deriveBackground(events: TypedJobEvent[]): string {
-  if (events.length === 0) return "bg-gray-100";
+  if (events.length === 0) return "bg-gray-100 dark:bg-gray-800 dark:text-gray-300";
 
   const last = events[events.length - 1];
   const errorTypes = new Set([
@@ -70,9 +70,11 @@ function deriveBackground(events: TypedJobEvent[]): string {
     "BudgetExhausted",
     "DraftFailed",
   ]);
-  if (errorTypes.has(last.type)) return "bg-red-100 text-red-900";
-  if (last.type === "JobCompleted") return "bg-green-100 text-green-900";
-  return "bg-gray-100";
+  if (errorTypes.has(last.type))
+    return "bg-red-100 text-red-900 dark:bg-red-900/30 dark:text-red-300";
+  if (last.type === "JobCompleted")
+    return "bg-green-100 text-green-900 dark:bg-green-900/30 dark:text-green-300";
+  return "bg-gray-100 dark:bg-gray-800 dark:text-gray-300";
 }
 
 export function StatusLine({ events }: StatusLineProps) {

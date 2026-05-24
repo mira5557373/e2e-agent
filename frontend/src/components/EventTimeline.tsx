@@ -73,7 +73,7 @@ export function EventTimeline({ events }: EventTimelineProps) {
   }
 
   return (
-    <div ref={parentRef} className="max-h-64 overflow-y-auto bg-white">
+    <div ref={parentRef} className="max-h-64 overflow-y-auto bg-white dark:bg-gray-900">
       <ul
         role="list"
         style={{
@@ -98,7 +98,7 @@ export function EventTimeline({ events }: EventTimelineProps) {
                 width: "100%",
                 transform: `translateY(${vItem.start}px)`,
               }}
-              className="border-b px-3 py-1.5 text-xs"
+              className="border-b px-3 py-1.5 text-xs dark:border-gray-700 dark:text-gray-300"
             >
               <div
                 className="flex items-center gap-2"
@@ -108,7 +108,7 @@ export function EventTimeline({ events }: EventTimelineProps) {
                   <button
                     onClick={() => toggleExpanded(ev.event_id)}
                     aria-label={expandedNodes.has(ev.event_id) ? "collapse" : "expand"}
-                    className="text-gray-400 hover:text-gray-600"
+                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                   >
                     {expandedNodes.has(ev.event_id) ? "▼" : "▶"}
                   </button>
@@ -116,7 +116,7 @@ export function EventTimeline({ events }: EventTimelineProps) {
                 <span className="text-gray-400">#{ev.seq}</span>
                 <span className="font-mono font-medium">{ev.type}</span>
                 {ev.subagent && (
-                  <span className="rounded bg-gray-100 px-1 text-gray-500">
+                  <span className="rounded bg-gray-100 px-1 text-gray-500 dark:bg-gray-700 dark:text-gray-400">
                     {ev.subagent}
                   </span>
                 )}

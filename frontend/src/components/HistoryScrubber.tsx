@@ -51,12 +51,12 @@ export function HistoryScrubber({ events }: HistoryScrubberProps) {
   }
 
   return (
-    <div className="flex flex-col gap-2 border-b bg-gray-50 px-3 py-2">
+    <div className="flex flex-col gap-2 border-b bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800">
       <div className="flex items-center gap-2">
         <button
           onClick={stepBackward}
           aria-label="step backward"
-          className="rounded bg-gray-200 px-2 py-1 text-xs hover:bg-gray-300"
+          className="rounded bg-gray-200 px-2 py-1 text-xs hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500"
         >
           &#x23EE;
         </button>
@@ -70,7 +70,7 @@ export function HistoryScrubber({ events }: HistoryScrubberProps) {
         <button
           onClick={stepForward}
           aria-label="step forward"
-          className="rounded bg-gray-200 px-2 py-1 text-xs hover:bg-gray-300"
+          className="rounded bg-gray-200 px-2 py-1 text-xs hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500"
         >
           &#x23ED;
         </button>
@@ -83,13 +83,13 @@ export function HistoryScrubber({ events }: HistoryScrubberProps) {
           onChange={handleSliderChange}
           className="flex-1"
         />
-        <span className="min-w-[3rem] text-center text-xs font-mono text-gray-600">
+        <span className="min-w-[3rem] text-center text-xs font-mono text-gray-600 dark:text-gray-400">
           {frozenSeq !== null ? `#${frozenSeq}` : `#${minSeq}`}
         </span>
         <button
           onClick={cycleSpeed}
           aria-label="change speed"
-          className="rounded bg-gray-200 px-2 py-1 text-xs hover:bg-gray-300"
+          className="rounded bg-gray-200 px-2 py-1 text-xs hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500"
         >
           {playbackSpeed}x
         </button>
