@@ -24,7 +24,7 @@ dev = [
 ]
 sbom = [
     "cyclonedx-bom>=4.0",
-    "jsonschema>=4.0",
+    "xmltodict>=0.13",
 ]
 
 [tool.hatch.build.targets.wheel]

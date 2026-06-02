@@ -20,6 +20,22 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+_logging_configured = False
+
+
+def _configure_logging(verbose: bool = False) -> None:
+    """Configure logging once per process."""
+    global _logging_configured
+    if _logging_configured:
+        return
+
+    level = logging.DEBUG if verbose else logging.INFO
+    logging.basicConfig(
+        level=level,
+        format="%(levelname)s:%(name)s:%(message)s",
+    )
+    _logging_configured = True
+
 
 def find_project_root(start_dir: Path | None = None) -> Path:
     """Walk up directory tree to find project root (pyproject.toml)."""
@@ -96,8 +112,11 @@ def generate_sbom_json(project_root: Path, output_dir: Path) -> Path:
         ) from e
 
     if result.returncode != 0:
-        logger.error(f"cyclonedx-bom failed: {result.stderr}")
-        raise RuntimeError(f"Failed to generate SBOM: {result.stderr}")
+        # Don't expose stderr to avoid leaking internal details
+        logger.error(f"cyclonedx-bom failed with exit code {result.returncode}")
+        if result.stderr:
+            logger.debug(f"cyclonedx-bom stderr: {result.stderr}")
+        raise RuntimeError("Failed to generate SBOM (dependency enumeration failed)")
 
     if not output_file.exists():
         raise RuntimeError(f"SBOM file not created at {output_file}")
@@ -137,6 +156,12 @@ def inject_component_metadata(sbom: dict, project_metadata: dict) -> dict:
 
     name = project_metadata["name"]
     version = project_metadata["version"]
+
+    if not name or name == "unknown":
+        raise ValueError("Project name is missing or 'unknown' in pyproject.toml")
+    if not version or version == "unknown":
+        raise ValueError("Project version is missing or 'unknown' in pyproject.toml")
+
     purl = f"pkg:pypi/{name}@{version}"
 
     sbom["metadata"]["component"] = {
@@ -156,8 +181,8 @@ def write_sbom_json(sbom: dict, output_file: Path) -> None:
         json.dump(sbom, f, indent=2)
 
 
-def write_sbom_xml(sbom: dict, output_file: Path) -> None:
-    """Write SBOM to XML file."""
+def generate_sbom_xml(sbom: dict, output_file: Path) -> Path:
+    """Generate CycloneDX 1.5 XML SBOM from JSON dict using xmltodict."""
     try:
         import xmltodict as xml_writer
     except ImportError:
@@ -165,57 +190,13 @@ def write_sbom_xml(sbom: dict, output_file: Path) -> None:
             "xmltodict not available; XML output skipped. "
             "Install with: pip install xmltodict"
         )
-        return
+        return output_file
 
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    # Convert JSON SBOM to XML structure
-    # cyclonedx-bom has a --format xml, but we'll convert from JSON for consistency
     xml_string = xml_writer.unparse({"bom": sbom}, pretty=True)
     with open(output_file, "w") as f:
         f.write(xml_string)
-
-
-def generate_sbom_xml(project_root: Path, output_dir: Path) -> Path:
-    """Generate CycloneDX 1.5 XML SBOM using cyclonedx-bom."""
-    output_file = output_dir / "sbom.xml"
-
-    try:
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "cyclonedx_py",
-                "environment",
-                "--sv",
-                "1.5",
-                "--of",
-                "XML",
-                "--output-reproducible",
-                "--pyproject",
-                str(project_root / "pyproject.toml"),
-                "-o",
-                str(output_file),
-            ],
-            cwd=str(project_root),
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-    except FileNotFoundError as e:
-        logger.error("cyclonedx command not found.")
-        raise RuntimeError(
-            "cyclonedx-bom not installed. Run: pip install -e .[sbom]"
-        ) from e
-
-    if result.returncode != 0:
-        logger.error(f"cyclonedx-bom XML generation failed: {result.stderr}")
-        raise RuntimeError(
-            f"Failed to generate XML SBOM: {result.stderr}"
-        )
-
-    if not output_file.exists():
-        raise RuntimeError(f"XML SBOM file not created at {output_file}")
 
     return output_file
 
@@ -232,11 +213,6 @@ def main():
         help="Output directory for SBOM artifacts (default: dist)",
     )
     parser.add_argument(
-        "--no-validate",
-        action="store_true",
-        help="Skip schema validation (not recommended)",
-    )
-    parser.add_argument(
         "-v",
         "--verbose",
         action="store_true",
@@ -244,23 +220,29 @@ def main():
     )
 
     args = parser.parse_args()
-
-    if args.verbose:
-        logging.basicConfig(level=logging.DEBUG)
-    else:
-        logging.basicConfig(level=logging.INFO)
+    _configure_logging(args.verbose)
 
     try:
         # Find project root
         project_root = find_project_root()
         logger.info(f"Project root: {project_root}")
 
-        # Create output directory
+        # Ensure output directory is writable
         args.output_dir.mkdir(parents=True, exist_ok=True)
+        test_file = args.output_dir / ".writability_test"
+        try:
+            test_file.write_text("")
+            test_file.unlink()
+        except OSError as e:
+            raise RuntimeError(
+                f"Output directory not writable: {args.output_dir}"
+            ) from e
 
         # Load project metadata
         metadata = load_project_metadata(project_root)
-        logger.info(f"Project: {metadata['name']} v{metadata['version']}")
+        display_name = metadata["name"][:50]  # Truncate for logging
+        display_version = metadata["version"][:20]  # Truncate for logging
+        logger.info(f"Project: {display_name} v{display_version}")
 
         # Generate JSON SBOM
         logger.info("Generating JSON SBOM...")
@@ -275,9 +257,9 @@ def main():
         sbom = inject_component_metadata(sbom, metadata)
         write_sbom_json(sbom, sbom_json_path)
 
-        # Generate XML SBOM
+        # Generate XML SBOM from injected JSON
         logger.info("Generating XML SBOM...")
-        sbom_xml_path = generate_sbom_xml(project_root, args.output_dir)
+        sbom_xml_path = generate_sbom_xml(sbom, args.output_dir / "sbom.xml")
         logger.info(f"XML SBOM: {sbom_xml_path}")
 
         logger.info("SBOM generation complete")
@@ -285,6 +267,9 @@ def main():
 
     except (FileNotFoundError, RuntimeError, ValueError) as e:
         logger.error(f"Error: {e}")
+        return 1
+    except subprocess.TimeoutExpired as e:
+        logger.error(f"SBOM generation timeout: {e}")
         return 1
     except Exception as e:
         logger.exception(f"Unexpected error: {e}")

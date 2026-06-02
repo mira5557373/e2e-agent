@@ -41,10 +41,13 @@ python scripts/gen_sbom.py --output-dir /path/to/output
 
 # Verbose logging
 python scripts/gen_sbom.py --verbose
-
-# Skip validation (not recommended)
-python scripts/gen_sbom.py --no-validate
 ```
+
+## Exit Codes
+
+- `0` — SBOM generation succeeded
+- `1` — SBOM generation failed (missing dependencies, validation error, I/O error)
+- `2` — Usage error (invalid arguments)
 
 ## Output Location
 
@@ -92,16 +95,16 @@ SBOM files are generated on release tags:
 
 ## Schema Validation
 
-The script validates the JSON output against the official CycloneDX 1.5 JSON schema. This catches:
-- Missing required fields
-- Invalid component types
-- Malformed dependency graphs
-- Version mismatches
+The script validates the JSON output by checking required CycloneDX 1.5 fields:
+- `bomFormat` == "CycloneDX"
+- `specVersion` == "1.5"
+- `version` field present
+- `metadata` section present
 
-Validation is enabled by default. If validation fails:
-1. Check the error message for which field is invalid
-2. Review the `cyclonedx-bom` version (must be ≥4.0)
-3. Ensure `pyproject.toml` is valid (run `python -m pydantic` to validate)
+Validation is performed by default. If validation fails:
+1. Check the error message for which field is missing or invalid
+2. Verify `pyproject.toml` exists and is readable
+3. Ensure the installed `cyclonedx-bom` version is ≥4.0 (check with `pip show cyclonedx-bom`)
 
 ## Troubleshooting
 
