@@ -45,3 +45,4 @@ sw-run.log
 .claude/.spec-compliance.json
 .claude/.feature-verification.json
 .claude/reports/
+sw-run*.log
