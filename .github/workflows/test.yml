@@ -1,0 +1,62 @@
+name: tests
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Cache ruff cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ruff
+            ${{ runner.temp }}/.ruff-cache
+          key: ruff-${{ runner.os }}-${{ hashFiles('**/pyproject.toml') }}
+          restore-keys: |
+            ruff-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev]
+          pip install mypy pip-audit
+
+      - name: Run tests with pytest
+        run: pytest -q
+
+      - name: Check code with ruff
+        run: ruff check .
+
+      - name: Check code formatting with ruff
+        run: ruff format --check .
+
+      - name: Type check with mypy
+        run: mypy e2e_agent --ignore-missing-imports
+        continue-on-error: true
+
+      - name: Security audit with pip-audit
+        run: pip-audit
+        continue-on-error: true
