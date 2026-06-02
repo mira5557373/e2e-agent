@@ -220,5 +220,117 @@ All runbooks reference specific monitoring dashboards and alerts (see sections o
 
 ---
 
+---
+
+## Infrastructure Requirements
+
+**Before using these runbooks, ensure the following are deployed and configured:**
+
+- **AWS**: Region (default: us-east-1), S3 buckets for backups and artifacts, Secrets Manager, KMS for encryption
+- **Kubernetes**: v1.24+, cluster size ≥3 nodes (2 vCPU min), namespace: `e2e-agent-service` (or adjust in runbook commands)
+- **Database**: Postgres 15.x, WAL archiving to S3 (enabled: `archive_mode = on`), retention ≥7 days, backups enabled
+- **Monitoring**: Prometheus (scrape e2e_agent_service:8080/metrics), Grafana dashboards, AlertManager, Slack integration
+- **On-call**: PagerDuty, OpsGenie, or similar on-call tool with escalation policy configured
+- **GitHub**: Fine-grained PATs with repo read/write scope (if PR creation is enabled)
+
+**Environment variables** (set before running runbook procedures):
+```bash
+export AWS_REGION=us-east-1                           # AWS region
+export BACKUP_BUCKET=e2e-agent-backups-prod          # S3 bucket for DB backups
+export APP_BUCKET=e2e-agent-artifacts-prod           # S3 bucket for job artifacts
+export SECONDARY_REGION=us-west-2                     # Cross-region replication target
+export K8S_NAMESPACE=e2e-agent-service               # Kubernetes namespace
+```
+
+**Verify prerequisites:**
+```bash
+# Check Kubernetes cluster
+kubectl cluster-info
+kubectl get nodes
+
+# Check Postgres
+kubectl exec -it postgres-0 -n ${K8S_NAMESPACE} -- psql -U postgres -c "SELECT version();"
+
+# Check Prometheus
+curl http://prometheus.internal:9090/-/healthy
+
+# Check Grafana
+curl http://grafana.internal:3000/api/health
+```
+
+---
+
+## Monitoring & Alerting Setup
+
+If Grafana/Prometheus is not yet configured, use the following as a template:
+
+**Prometheus AlertManager config** (prometheus.yml):
+```yaml
+global:
+  resolve_timeout: 5m
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager.internal:9093
+
+rule_files:
+  - '/etc/prometheus/rules/*.yml'
+```
+
+**Alert rules** (e2e-agent-alerts.yml):
+```yaml
+groups:
+  - name: e2e_agent_service
+    rules:
+      - alert: APIErrorRateHigh
+        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Error rate {{ $value | humanizePercentage }}"
+
+      - alert: PGDiskSpaceHigh
+        expr: pg_database_size_bytes > 950000000000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Postgres disk usage {{ $value | humanize1024 }}B"
+```
+
+---
+
+## On-Call Integration Setup
+
+**PagerDuty integration** (if using PagerDuty):
+1. Create escalation policy: Engineering Team → On-call engineer
+2. Create service: "e2e-agent-service" with escalation policy
+3. Configure AlertManager webhook:
+   ```yaml
+   receivers:
+     - name: pagerduty
+       pagerduty_configs:
+         - service_key: <YOUR_PAGERDUTY_SERVICE_KEY>
+           description: 'e2e_agent incident: {{ .GroupLabels.alertname }}'
+   ```
+
+**Slack integration** (post incident updates to #incidents):
+```bash
+# Incoming Webhook URL (configure in PagerDuty → Integrations → Slack)
+# OR configure AlertManager directly:
+receivers:
+  - name: slack
+    slack_configs:
+      - api_url: https://hooks.slack.com/services/YOUR/WEBHOOK/URL
+        channel: '#incidents'
+        title: 'Alert: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+```
+
+---
+
 **Last updated:** 2026-06-02  
 **Next review:** 2026-07-02

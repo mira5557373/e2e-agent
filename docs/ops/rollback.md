@@ -96,6 +96,13 @@ kubectl rollout history deployment/e2e-agent-api -n e2e-agent-service \
 ```
 
 ### Step 3. Execute rollback to previous release.
+
+**CONFIRMATION REQUIRED:** Before proceeding, confirm with IC that rollback is appropriate.
+```bash
+read -p "⚠️  ROLLBACK will revert to previous release. Type YES to confirm: " confirm
+if [[ "$confirm" != "YES" ]]; then echo "Rollback cancelled"; exit 1; fi
+```
+
 ```bash
 # Perform rollback (atomically)
 helm rollback e2e-agent-service \
@@ -105,6 +112,8 @@ helm rollback e2e-agent-service \
 
 # Output should show: "Rollback was a success."
 ```
+
+**AUDIT:** Log to #incidents: `Helm rollback initiated by @${USER} at $(date -u +%Y-%m-%dT%H:%M:%SZ). Reverting from $(helm status e2e-agent-service -n e2e-agent-service | grep CHART) to previous release.`
 
 ### Step 4. Monitor rollback progress.
 ```bash
@@ -134,8 +143,14 @@ curl -X POST \
   | jq '.status'
 # Expected: "created" or "pending"
 
-# Monitor error rate in Grafana (should drop to <1% within 5 min)
+# Monitor error rate AND latency in Grafana (should both improve within 5 min)
 # https://grafana.internal/d/e2e-agent-service
+# Verify:
+#   - error_rate drops to <1%
+#   - p99_latency drops to <5 seconds
+#
+# If error rate is low but p99 latency is still >10s, service is degraded (not fully recovered).
+# Investigate further or escalate to TL.
 ```
 
 ### Step 6. Investigate what went wrong in the failed release.
@@ -234,6 +249,15 @@ kubectl get deployment e2e-agent-api -n e2e-agent-service
 ```
 
 ### Step 5. Execute downgrade using Alembic.
+
+First, identify which migration to revert. Query the current migration version:
+```bash
+kubectl exec -it postgres-0 -n e2e-agent-service -- \
+  psql -U postgres -d e2e_agent -c "SELECT * FROM alembic_version;"
+# Output shows current version, e.g., "a1b2c3d4e5f6"
+```
+
+Then, downgrade one migration at a time and test after each:
 ```bash
 # Connect to Postgres and run downgrade
 # Option A: From a migration pod
@@ -251,6 +275,11 @@ alembic downgrade -1  # Downgrade one migration
 # INFO  [alembic.runtime.migration] Running downgrade a1b2c3d4e5f6 -> 9a8b7c6d5e4f, ...
 # (migration details)
 # INFO  [alembic.runtime.migration] Done.
+
+# CRITICAL: After each downgrade, verify API still broken (Step 6).
+# If API now works, you've identified the culprit migration.
+# If API still broken, repeat: alembic downgrade -1 (go to Step 5 again)
+# Stop when API is healthy or you've reverted all migrations since last known-good version.
 ```
 
 ### Step 6. Verify downgrade succeeded.

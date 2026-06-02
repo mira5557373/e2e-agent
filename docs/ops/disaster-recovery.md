@@ -5,10 +5,12 @@
 Disaster recovery (DR) procedures restore e2e_agent to a known-good state after unplanned loss of a critical component: Postgres database, S3 bucket, sandbox image repository, or entire cluster node. DR is distinct from incident response: DR handles "we lost state/data"; incident response handles "the service is slow/broken but data is safe."
 
 **RTO/RPO Targets:**
-- **Postgres database:** RTO 30 minutes, RPO 5 minutes (latest WAL archive)
+- **Postgres database:** RTO 30–90 minutes*, RPO 5 minutes (latest WAL archive)
 - **S3 object store:** RTO 1 hour, RPO 0 (versioned bucket; can restore any historical state)
 - **Sandbox image registry:** RTO 15 minutes, RPO 0 (immutable images, tagged in Terraform)
-- **Entire cluster:** RTO 2 hours, RPO 30 minutes (Terraform + Helm charts + latest DB backup)
+- **Entire cluster:** RTO 2–3 hours*, RPO 30 minutes (Terraform + Helm charts + latest DB backup)
+
+*Actual RTO depends on database size and WAL volume. Recovery time can exceed 1 hour for databases >100 GB or with >7 days of WAL files. **Verify RTO feasibility in monthly DR drills** (§Monthly DR Drill Checklist). If RTO is unachievable, consider multi-region replication or read-replicas.
 
 ## Trigger Conditions
 
@@ -19,6 +21,10 @@ Disaster recovery (DR) procedures restore e2e_agent to a known-good state after 
 - Sandbox image registry unreachable for >30 minutes.
 - Entire Kubernetes cluster node failed or network partitioned.
 - Human error: accidental `DROP DATABASE`, `DELETE FROM jobs`, or `rm -rf` on S3 bucket prefix.
+
+**Important distinction:** 
+- **Data loss from accident or hardware failure** → Use recovery procedures in this runbook.
+- **Data access loss due to credential compromise** → Use key-rotation.md + incident-response.md. Do NOT restore backups until attacker access is revoked (attacker can re-compromise during recovery). Coordinate with security team before proceeding.
 
 **Note:** If only the Postgres pod is crashing (not corrupted), this is an incident, not a disaster. See incident-response.md (§SEV-1 Pod Crash).
 
@@ -160,15 +166,31 @@ kubectl logs -n e2e-agent-service postgres-recovery -f
 **Step 7. Validate recovered data (before promoting to primary).**
 ```bash
 # Connect to recovery instance
-kubectl exec -it postgres-recovery -n e2e-agent-service -- \
-  psql -U postgres -c "SELECT COUNT(*) FROM jobs WHERE created_at >= '2026-06-02 14:30:00' LIMIT 1;"
+kubectl exec -it postgres-recovery -n e2e-agent-service -- psql -U postgres << 'EOF'
+  -- Verify database integrity
+  SELECT version();
+  SELECT datname FROM pg_database WHERE datname = 'e2e_agent_service';
+  
+  -- Verify schema exists
+  \dt jobs          -- Should list jobs table
+  SELECT COUNT(*) FROM jobs;
+  SELECT COUNT(*) FROM audit_log;
+  
+  -- Verify recent data (after recovery time)
+  SELECT MAX(created_at) FROM jobs;
+  SELECT MAX(created_at) FROM audit_log;
+EOF
 
-# Verify key tables exist
-psql -U postgres -h <recovery-instance> -c "\dt"  # List tables
-psql -U postgres -h <recovery-instance> -c "SELECT version();"  # Confirm Postgres 15
+# If output shows:
+# - "SELECT 1" succeeds (Postgres is responding)
+# - All key tables exist (\dt jobs shows table)
+# - Row counts are non-zero
+# - MAX(created_at) is AFTER recovery_target_time
+# Then schema is intact and recovery was successful; proceed to Step 8.
+
+# If any query fails (e.g., "relation 'jobs' does not exist"), recovery is incomplete:
+# Try an earlier recovery time: start over at Step 4 with an earlier `recovery_target_time`.
 ```
-- If recovered data is correct, proceed to Step 8.
-- If recovered data is still corrupted, try an earlier recovery time: start over at Step 4 with an earlier `recovery_target_time`.
 
 **Step 8. Stop the production Postgres pod and perform failover.**
 ```bash
@@ -289,12 +311,21 @@ aws s3api put-bucket-encryption --bucket ${APP_BUCKET} --region ${AWS_REGION} \
 
 **Step 5. Verify restore: List objects and confirm counts match pre-deletion state.**
 ```bash
-# Check object count (should match before-deletion count)
-aws s3 ls s3://${APP_BUCKET} --recursive --region ${AWS_REGION} | wc -l
+# Check object count (should match before-deletion count from backups)
+RESTORED_COUNT=$(aws s3 ls s3://${APP_BUCKET} --recursive --region ${AWS_REGION} | wc -l)
+echo "Restored object count: $RESTORED_COUNT"
 
-# Spot-check a known artifact
-aws s3 ls s3://${APP_BUCKET}/jobs/2026-06/job-abc123.json --region ${AWS_REGION}
+# Spot-check a known artifact (download and verify)
+aws s3 cp s3://${APP_BUCKET}/jobs/2026-06/job-abc123.json /tmp/test-restore.json \
+  --region ${AWS_REGION}
+ls -lh /tmp/test-restore.json  # Verify file size is non-zero
+
+# Verify object metadata (should match backup records)
+aws s3api head-object --bucket ${APP_BUCKET} --key jobs/2026-06/job-abc123.json \
+  --region ${AWS_REGION} | jq '.ContentLength, .LastModified'
 ```
+- If object counts match, object sizes are non-zero, and metadata is present, restore is successful.
+- If counts differ significantly or objects are empty, S3 restore may be incomplete. Check cross-region replica (Step 3) for data integrity.
 
 #### 2.2 Prefix restore (specific objects deleted)
 

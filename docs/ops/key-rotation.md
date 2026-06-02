@@ -22,6 +22,30 @@ This runbook documents procedures for rotating security credentials and keys use
 - Compliance audit requirement (SOC 2, GDPR, etc.).
 - Team member with key access departing the company.
 
+## Security: Protecting Credentials During Rotation
+
+**NEVER hardcode credentials in shell scripts or log files.** Use these patterns:
+```bash
+# ✅ CORRECT: Retrieve from AWS Secrets Manager
+OLD_PAT=$(aws secretsmanager get-secret-value --secret-id e2e-agent/pat-github-main \
+  --query 'SecretString' --output text)
+
+# ✅ CORRECT: Mask credentials in logs
+echo "Rotating PAT: ${OLD_PAT:0:10}***" >> /tmp/rotation.log
+
+# ❌ WRONG: Do not log the full credential
+echo "Old PAT: $OLD_PAT" >> /tmp/rotation.log  # SECURITY ISSUE!
+
+# ❌ WRONG: Do not hardcode
+OLD_PAT="ghp_abc123xyz789"  # If script is checked in, credential is exposed!
+```
+
+**AUDIT:** Every rotation should be logged:
+- Who: `$USER` (rotate-initiated-by)
+- When: `$(date -u +%Y-%m-%dT%H:%M:%SZ)` (rotation-timestamp)
+- What: Credential type (e.g., "GitHub PAT", "Postgres password")
+- Log: Post to #incidents: `Credential rotation initiated by @${USER} for [credential-type].`
+
 ## Decision Tree
 
 Four credential types; route based on which is being rotated:
@@ -167,18 +191,29 @@ aws secretsmanager describe-secret --secret-id e2e-agent/pat-github-main \
 ```
 
 ### Step 2. Validate scopes of old PAT (before creating new one).
+
+**Automated scope audit** (requires GitHub CLI: `gh`):
 ```bash
-# Token scopes should be:
-# - read:repo (default: public repos; in private: read repo content, metadata)
-# - repo:write (only for e2e_agent_tests branch, ideally with resource restriction)
-# - workflow (if needed for GitHub Actions; optional for e2e_agent v1)
-#
-# Inspect old PAT in GitHub:
-# 1. Log in to https://github.com/settings/tokens
-# 2. Find "e2e-agent main" token
-# 3. Verify scopes match above
-# 4. Note the token's "Last used" date
+# List current PAT's scopes
+gh api user/personal-access-tokens --jq '.[] | select(.name == "e2e-agent main") | .scopes'
+# Expected output: ["repo", "read:repo", "workflow"]
+
+# Check last-used date
+gh api user/personal-access-tokens --jq '.[] | select(.name == "e2e-agent main") | {created_at, last_used_at}'
+
+# Check for scope creep (scopes beyond expected set)
+EXPECTED_SCOPES=("repo" "read:repo" "workflow")
+ACTUAL_SCOPES=$(gh api user/personal-access-tokens --jq '.[] | select(.name == "e2e-agent main") | .scopes[]' | tr '\n' ' ')
+echo "Expected: ${EXPECTED_SCOPES[@]}"
+echo "Actual: $ACTUAL_SCOPES"
+# If ACTUAL contains scopes NOT in EXPECTED, raise alert before rotation.
 ```
+
+**Manual audit** (if `gh` CLI not available):
+1. Log in to https://github.com/settings/personal-access-tokens
+2. Find "e2e-agent main" token
+3. Verify scopes: repo, read:repo, workflow (no additional scopes)
+4. Note the token's "Last used" date (should be recent)
 
 ### Step 3. Generate new PAT on GitHub (fine-grained, narrowly scoped).
 ```bash

@@ -17,6 +17,8 @@ This runbook provides structured response procedures for e2e_agent service incid
 
 ## Monitoring Integration
 
+**PREREQUISITE:** Prometheus scrape targets and Grafana dashboards must be configured (see setup guide in README.md). If dashboards do not exist, manually query metrics via curl or integrate with observability vendor.
+
 ### Key dashboards and metrics
 
 - **Service health dashboard:** `https://grafana.internal/d/e2e-agent-service` (Prometheus targets: `e2e_agent_service:8080/metrics`)
@@ -173,6 +175,12 @@ kubectl logs -n e2e-agent-service deployment/e2e-agent-api -f --timestamps=true
 
 **Step 7. Auto-recovery failed — execute rollback.**
 - If the incident is traced to a recent deployment:
+  - **CONFIRMATION REQUIRED:** Verify with IC and TL before proceeding with rollback.
+    ```bash
+    read -p "Are you sure you want to ROLLBACK the deployment? Type YES to continue: " confirm
+    if [[ "$confirm" != "YES" ]]; then echo "Rollback cancelled"; exit 1; fi
+    ```
+  - **AUDIT:** Log to #incidents: `Rollback initiated by @${USER} at $(date -u +%Y-%m-%dT%H:%M:%SZ). Reverting from $(helm status e2e-agent-service -n e2e-agent-service | grep 'APP VERSION') to previous release.`
   - Run: `helm rollback e2e-agent-service -n e2e-agent-service --wait --timeout 5m`
   - Verify: `helm status e2e-agent-service -n e2e-agent-service` should show `STATUS: deployed`.
   - Monitor error rate post-rollback (5 min).
