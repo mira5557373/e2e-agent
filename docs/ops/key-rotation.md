@@ -22,6 +22,26 @@ This runbook documents procedures for rotating security credentials and keys use
 - Compliance audit requirement (SOC 2, GDPR, etc.).
 - Team member with key access departing the company.
 
+## Decision Tree
+
+Four credential types; route based on which is being rotated:
+
+```
+Credential rotation needed
+├─ HMAC audit-trail key (SW_AUDIT_KEY)
+│  └─ Go to: Section 1 (24-hour grace period, dual-key validation)
+│
+├─ GitHub PAT (Personal Access Token)
+│  └─ Go to: Section 2 (max 180 days, scope validation)
+│
+├─ Postgres password
+│  └─ Go to: Section 3 (zero-downtime via pgBouncer)
+│
+└─ Sandbox image registry credentials (ECR or Docker Hub)
+   └─ Go to: Section 4 (ImagePullSecret update + test)
+```
+
+
 ---
 
 ## Section 1: HMAC Audit-Trail Key Rotation (`SW_AUDIT_KEY`)

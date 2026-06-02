@@ -4,7 +4,7 @@
 
 This runbook provides structured response procedures for e2e_agent service incidents. Use severity classification to triage, escalate, and communicate; follow the decision tree to route to appropriate recovery runbooks.
 
-## Severity Classification
+## Trigger Conditions
 
 | Level | Name | Error Rate | P99 Latency | Customer Impact | SLO | Page On-Call |
 |-------|------|------------|-------------|-----------------|-----|--------------|
@@ -73,7 +73,7 @@ This runbook provides structured response procedures for e2e_agent service incid
 }
 ```
 
-## Triage Decision Tree
+## Decision Tree
 
 ```
 Incident reported
@@ -376,9 +376,9 @@ Follow-up items: [link to Jira epic]
 
 ---
 
-## Appendix: Example Worked Scenario
+## Worked Example: SEV-2 Postgres Disk Incident
 
-### SEV-2: "Postgres Disk 95% — Detection to Resolution"
+**Scenario:** "Postgres Disk 95% — Detection to Resolution"
 
 **Start: 2026-06-02T15:47:00Z**
 
