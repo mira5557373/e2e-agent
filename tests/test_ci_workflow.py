@@ -13,7 +13,9 @@ def test_workflow_yaml_valid():
     """Verify workflow YAML is valid."""
     with open(".github/workflows/test.yml") as f:
         workflow = yaml.safe_load(f)
-    assert workflow is not None, "Workflow should be valid YAML"
+    assert isinstance(workflow, dict), "Workflow should be a valid YAML dict"
+    assert "on" in workflow, "Workflow should have trigger configuration"
+    assert "jobs" in workflow, "Workflow should have jobs"
 
 
 def test_workflow_has_required_triggers():
@@ -99,4 +101,5 @@ def test_workflow_uses_pinned_actions():
             uses = step["uses"]
             assert "@master" not in uses, f"Action {uses} should not use @master"
             # Should have version pinned (e.g., @v4, @v5, sha, etc.)
-            assert "@" in uses or "/" not in uses, f"Action {uses} should be pinned"
+            if "/" in uses:
+                assert "@" in uses, f"Action {uses} should be pinned to a version"

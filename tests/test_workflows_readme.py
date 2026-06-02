@@ -13,7 +13,10 @@ def test_workflows_readme_has_content():
     content = readme_file.read_text()
 
     assert len(content) > 100, "README should have substantive content"
-    assert "pytest" in content.lower(), "Should mention pytest"
-    assert "ruff" in content.lower(), "Should mention ruff"
+    assert "pytest" in content.lower(), "Should mention pytest commands"
+    assert "ruff" in content.lower(), "Should mention ruff linting"
     assert "local" in content.lower(), "Should explain local execution"
-    assert "ci" in content.lower(), "Should mention CI"
+    assert "ci" in content.lower(), "Should mention CI execution"
+    # Verify README documents key sections
+    assert "## " in content, "README should have section headers"
+    assert "```" in content, "README should have code examples"

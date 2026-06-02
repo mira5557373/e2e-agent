@@ -18,8 +18,8 @@ Then run:
 - **Tests:** `pytest -q`
 - **Linting:** `ruff check .`
 - **Formatting:** `ruff format --check .`
-- **Type checking:** `mypy e2e_agent --ignore-missing-imports`
-- **Security audit:** `pip-audit`
+- **Type checking:** `mypy e2e_agent --ignore-missing-imports` (requires `pip install mypy`)
+- **Security audit:** `pip-audit` (requires `pip install pip-audit`)
 
 ### CI execution
 
