@@ -1,61 +1,388 @@
 {
   "schema_version": 1,
   "spec": "docs/superpowers/specs/2026-05-21-e2e-agent-design.md",
-  "model": "claude-haiku-4-5",
-  "max_total_budget_usd": 30.0,
-  "budgets": {
-    "plan": 3.0,
-    "implement": 4.0,
-    "review": 2.5,
-    "push": 0.5
+  "model": "opus",
+  "fallback_model": "haiku",
+  "effort": {
+    "plan": "max",
+    "implement": "high",
+    "review": "max",
+    "push": "low"
   },
-  "telemetry": {
-    "enabled": true,
-    "path": ".claude/sw-telemetry.jsonl"
+  "budgets": {
+    "plan": 25,
+    "implement": 100,
+    "review": 40,
+    "push": 3
+  },
+  "max_total_budget_usd": 6000,
+  "delay_between_phases_seconds": 10,
+  "convergence": {
+    "max_iterations": 5,
+    "min_gaps_for_substantial": 20,
+    "persistent_gap_downgrade_after": 3
   },
   "verify_commands": {
-    "test": "pytest -q",
-    "lint": "ruff check ."
+    "test": ".venv\\Scripts\\pytest -q",
+    "lint": ".venv\\Scripts\\ruff check .",
+    "format": ".venv\\Scripts\\ruff format --check ."
   },
-  "drift_detection": {
-    "enabled": true,
-    "mode": "observation_only",
-    "baseline_floor": 5,
-    "sample_cap": 200
-  },
-  "cost_ceilings": {
-    "daily": { "usd": 50.0, "mode": "warn" },
-    "weekly": { "usd": 150.0, "mode": "warn" }
-  },
-  "triage": {
-    "enabled": true
-  },
-  "circuit_breaker": {
-    "enabled": true,
-    "observation_only": true
-  },
-  "security": {
-    "audit_trail": true
-  },
-  "git_strategy": "branch",
+  "git_strategy": "main",
+  "notification_webhook": null,
   "milestones": [
     {
+      "name": "p1-m2-knowledgestore",
+      "spec_sections": "4.3 (KnowledgeStore), 6.1 (tool surface basics)",
+      "description": "SQLite-backed KnowledgeStore: code_summary, selector_map, coverage_map. SHA-keyed entries, CRUD + query interface.",
+      "depends_on": [
+        "p1-m1-foundations"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m3-indexer",
+      "spec_sections": "4.2 (Indexer)",
+      "description": "Next.js + generic-DOM indexer. Route discovery, component tree, API endpoint extraction. Feeds Explorer with app structure.",
+      "depends_on": [
+        "p1-m2-knowledgestore"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m4-tool-surface",
+      "spec_sections": "6 (Tool Surface)",
+      "description": "MCP tool definitions: browser.*, cdp.* subset (console + network + exceptions), source.*, fs.*, selectors.*, validation.* (typecheck + lint). ToolResult envelope enforced.",
+      "depends_on": [
+        "p1-m2-knowledgestore"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m5-explorer",
+      "spec_sections": "5.1 (Explorer subagent)",
+      "description": "Explorer subagent: takes app structure from Indexer + NL prompt, produces FlowSpec candidates. Uses browser.* and source.* tools.",
+      "depends_on": [
+        "p1-m3-indexer",
+        "p1-m4-tool-surface"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m6-author",
+      "spec_sections": "5.2 (Author subagent)",
+      "description": "Author subagent: takes FlowSpec, produces DraftSpec (Playwright TS test file). Uses selectors.*, fs.*, browser.* tools.",
+      "depends_on": [
+        "p1-m4-tool-surface",
+        "p1-m5-explorer"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m7-debugger",
+      "spec_sections": "5.3 (Debugger subagent), 4.4 (failure classifier)",
+      "description": "Debugger subagent + 6-class failure classifier (P1 subset). Self-correcting loop: run test, classify failure, apply fix, repeat. Uses cdp.*, browser.*, validation.* tools.",
+      "depends_on": [
+        "p1-m4-tool-surface",
+        "p1-m6-author"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m8-coordinator",
+      "spec_sections": "4.1 (Coordinator), 4.5 (flow lifecycle), 4.6 (budgets)",
+      "description": "Coordinator: orchestrates Explorer->Author->Debugger pipeline. PriorityQueue dispatch, budget enforcement (tokens, wall-time, iterations), cancellation propagation.",
+      "depends_on": [
+        "p1-m5-explorer",
+        "p1-m6-author",
+        "p1-m7-debugger"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m9-playwright-runner",
+      "spec_sections": "6 (playwright_runner.*, existing_tests.* tools)",
+      "description": "Playwright runner tools: execute specs, collect traces/videos/screenshots, parse results. existing_tests.* for reading current test suite.",
+      "depends_on": [
+        "p1-m4-tool-surface"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m10-cli",
+      "spec_sections": "4.7 (CLI)",
+      "description": "CLI commands: e2e-agent init, doctor, run, status. Project scaffolding, health checks, job dispatch, progress reporting.",
+      "depends_on": [
+        "p1-m8-coordinator"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m11-run-context",
+      "spec_sections": "4.3 (RunContext)",
+      "description": "RunContext: bridges pydantic config models to internal dataclasses. Wires ProjectConfig -> PathPolicy, NetworkPolicy, RedactionPolicy, BudgetConfig, Viewports. Provides the runtime environment for Coordinator.",
+      "depends_on": [
+        "p1-m8-coordinator"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m12-skill-adapter",
+      "spec_sections": "8 (Claude Code Skill Adapter)",
+      "description": "SKILL.md + chat digest integration. human.confirm tool. Translates Claude Code skill invocations into Coordinator job dispatch.",
+      "depends_on": [
+        "p1-m10-cli",
+        "p1-m11-run-context"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p1-m13-integration",
+      "spec_sections": "12 (Phase 1 success metrics)",
+      "description": "Integration testing against 3 sample open-source apps (Next.js commerce demo, Remix Indie Stack, Vite SPA). End-to-end: NL prompt -> green Playwright test.",
+      "depends_on": [
+        "p1-m12-skill-adapter"
+      ],
+      "budget_override": {
+        "implement": 150
+      }
+    },
+    {
+      "name": "p1-m14-polish",
+      "spec_sections": "12 (success metrics), 13 (risk register)",
+      "description": "Polish: error messages, CLI UX, cost tracking accuracy, p50 cost/flow <= $0.20, p95 wall time <= 5min. Dogfood survey prep.",
+      "depends_on": [
+        "p1-m13-integration"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m1-repair-mode",
+      "spec_sections": "5.3 (repair mode), 4.4 (full classifier)",
+      "description": "First-class repair mode: update existing broken specs via unified diff. Full 16-class failure classifier with vision escalation (Claude Sonnet).",
+      "depends_on": [
+        "p1-m14-polish"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m2-dimensions",
+      "spec_sections": "4.3 (dimensions), 6 (audit tools)",
+      "description": "All 3 dimensions on by default: viewport + visual regression + a11y. Audit tools: audit.a11y_axe, audit.visual_baseline. audit.lighthouse off by default.",
+      "depends_on": [
+        "p2-m1-repair-mode"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m3-parallel-flows",
+      "spec_sections": "4.6 (concurrency)",
+      "description": "Parallel flows: concurrency=3 enforced in Coordinator. asyncio.TaskGroup for concurrent flow execution. Budget tracking per-flow.",
+      "depends_on": [
+        "p2-m1-repair-mode"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m4-cdp-screencast",
+      "spec_sections": "6 (cdp.screencast)",
+      "description": "CDP screencast: local capture of browser frames during test execution. Prepared for web service streaming in P3.",
+      "depends_on": [
+        "p2-m1-repair-mode"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m5-recipes",
+      "spec_sections": "4.3 (cross-project recipes)",
+      "description": "Cross-project recipes layer: NextAuth, Stripe, Auth0, Clerk, Supabase. Reusable auth/payment flow patterns stored in KnowledgeStore.",
+      "depends_on": [
+        "p2-m1-repair-mode"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m6-kb-cli",
+      "spec_sections": "4.3 (KnowledgeStore curation)",
+      "description": "KnowledgeStore curation CLI: e2e-agent kb list, kb show, kb prune, kb export. Resume + checkpoint for interrupted runs.",
+      "depends_on": [
+        "p2-m5-recipes"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m7-human-choose",
+      "spec_sections": "6 (human.choose), 4.2 (indexer expansions)",
+      "description": "human.choose tool (in addition to P1's human.confirm). Indexer expansions: Remix, React Router, SvelteKit, Vite-SPA.",
+      "depends_on": [
+        "p2-m1-repair-mode"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p2-m8-p2-integration",
+      "spec_sections": "12 (Phase 2 success metrics)",
+      "description": "P2 integration: repair green-rate >= 60%, test maintenance reduced >= 40%, p50 cost/flow <= $0.40, KB hit rate >= 50% on second run.",
+      "depends_on": [
+        "p2-m2-dimensions",
+        "p2-m3-parallel-flows",
+        "p2-m6-kb-cli",
+        "p2-m7-human-choose"
+      ],
+      "budget_override": {
+        "implement": 150
+      }
+    },
+    {
+      "name": "p3-m1-fastapi-scaffold",
+      "spec_sections": "9.1 (web backend architecture)",
+      "description": "FastAPI + Postgres + Redis + S3 scaffold. Database models, migration framework, config, health endpoints.",
+      "depends_on": [
+        "p2-m8-p2-integration"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m2-workers",
+      "spec_sections": "9.2 (job dispatch)",
+      "description": "Dramatiq workers for async job dispatch. Job queue, status tracking, heartbeat, reaper for stuck jobs.",
+      "depends_on": [
+        "p3-m1-fastapi-scaffold"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m3-sandbox",
+      "spec_sections": "9.3 (sandbox runner)",
+      "description": "Sandbox runner: Docker + gVisor for isolated test execution. Git clone into ephemeral container, Playwright install, test run, artifact extraction.",
+      "depends_on": [
+        "p3-m2-workers"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m4-auth",
+      "spec_sections": "9.4 (auth), 11 (security)",
+      "description": "Email auth (Argon2id) + per-project PAT with envelope encryption + KMS rotation. HMAC-signed BYO callback authentication.",
+      "depends_on": [
+        "p3-m1-fastapi-scaffold"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m5-api-endpoints",
+      "spec_sections": "9.5 (endpoints)",
+      "description": "REST + WS endpoints: POST /projects, /jobs, WS stream, PR creation (idempotent), /jobs/:id/feedback.",
+      "depends_on": [
+        "p3-m3-sandbox",
+        "p3-m4-auth"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m6-quotas-admin",
+      "spec_sections": "9.6 (operational)",
+      "description": "Quotas, admin kill switch, heartbeat reaper, audit log. Rate limiting, usage tracking per tenant.",
+      "depends_on": [
+        "p3-m5-api-endpoints"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m7-minimal-ui",
+      "spec_sections": "10 (minimal UI subset)",
+      "description": "Minimal UI: project list, project detail, job submit form, job detail with text timeline. React 19, no Monaco, no live screencast.",
+      "depends_on": [
+        "p3-m5-api-endpoints"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m8-byo-deploy",
+      "spec_sections": "9.7 (BYO runner), 9.8 (self-host)",
+      "description": "BYO-runner mode v1. docker-compose.yml + Helm chart for self-hosting.",
+      "depends_on": [
+        "p3-m6-quotas-admin",
+        "p3-m7-minimal-ui"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p3-m9-p3-integration",
+      "spec_sections": "12 (Phase 3 success metrics)",
+      "description": "P3 integration: beta user registers -> submits job -> merges PR in <= 10min. p99 API latency <= 300ms. Zero PAT leaks. 99.5% dispatch success.",
+      "depends_on": [
+        "p3-m8-byo-deploy"
+      ],
+      "budget_override": {
+        "implement": 150
+      }
+    },
+    {
+      "name": "p4-m1-monaco",
+      "spec_sections": "10.1 (Monaco editor)",
+      "description": "Monaco editor binding (lazy-loaded). Inline // HINT: comments fed back to FlowSpec.human_hints. Syntax highlighting for Playwright TS.",
+      "depends_on": [
+        "p3-m9-p3-integration"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p4-m2-screencast-stream",
+      "spec_sections": "10.2 (CDP screencast streamer)",
+      "description": "CDP screencast streamer: WebSocket relay from sandbox to browser. Adaptive bandwidth, reconnect resume.",
+      "depends_on": [
+        "p4-m1-monaco"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p4-m3-timeline-diff",
+      "spec_sections": "10.3 (timeline + diff + artifacts)",
+      "description": "Nested event timeline + diff view + artifacts panel. Real-time updates via WS. Collapsible event tree.",
+      "depends_on": [
+        "p4-m1-monaco"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p4-m4-history-controls",
+      "spec_sections": "10.4 (history + controls + templates)",
+      "description": "History scrubber + run controls + project templates. Plain-language status display.",
+      "depends_on": [
+        "p4-m3-timeline-diff"
+      ],
+      "budget_override": null
+    },
+    {
+      "name": "p4-m5-p4-polish",
+      "spec_sections": "12 (Phase 4 success metrics)",
+      "description": "P4 polish: editor experience >= 4/5, bandwidth <= 250KB/s on 5Mbps, axe-clean accessibility, Monaco not loaded on non-editor routes, dark mode, Sentry.",
+      "depends_on": [
+        "p4-m2-screencast-stream",
+        "p4-m4-history-controls"
+      ],
+      "budget_override": null
+    },
+    {
       "name": "p5-m1-ga-ci",
-      "spec_sections": ["11"],
-      "description": "Add .github/workflows/test.yml — pytest + ruff + pip-audit on matrix (ubuntu-latest, windows-latest) x (Python 3.11, 3.12). Closes the no-CI gap from the spec.",
-      "depends_on": []
+      "spec_sections": "11",
+      "description": "GitHub Actions CI matrix (ubuntu, windows) x (3.11, 3.12) running pytest + ruff. Closes spec section 11 no-CI gap.",
+      "depends_on": [],
+      "budget_override": null
     },
     {
       "name": "p5-m2-sbom",
-      "spec_sections": ["11"],
-      "description": "Add scripts/gen_sbom.py + Makefile target + docs/ops/sbom.md. CycloneDX-py-based SBOM generation per spec section 11 supply-chain requirement.",
-      "depends_on": []
+      "spec_sections": "11",
+      "description": "CycloneDX-py SBOM generation: scripts/gen_sbom.py + Makefile target + docs/ops/sbom.md. Closes spec section 11 supply-chain requirement.",
+      "depends_on": [],
+      "budget_override": null
     },
     {
       "name": "p5-m3-runbooks",
-      "spec_sections": ["11"],
-      "description": "Add docs/ops/ runbooks: incident-response, disaster-recovery, key-rotation, rollback, plus README index. Closes spec section 11 'required before GA' gap.",
-      "depends_on": []
+      "spec_sections": "11",
+      "description": "Operations runbooks: incident-response, disaster-recovery, key-rotation, rollback, plus README index. Closes spec section 11 'required before GA' gap.",
+      "depends_on": [],
+      "budget_override": null
     }
   ]
 }
